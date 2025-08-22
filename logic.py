@@ -31,8 +31,8 @@ class AppLogic:
         self.blocked_for_today = self.load_blocked_state()
 
         self.tracker = ActivityTracker(initial_data=self.current_app_usage)
-
         self.last_save_time = time.time()
+        self.activities_ui_instance = None # New attribute to hold reference to ActivitiesUI
 
     def start_tracker(self):
         """Starts the activity tracker and the main monitoring loop."""
@@ -54,16 +54,16 @@ class AppLogic:
             messagebox.showerror("Error", "Please enter a valid positive number for the time limit.")
             return
 
-        # ✨ New logic to reset usage if the checkbox was unchecked
-        if not keep_usage:
-            print(f"Resetting usage time for {app_name}.")
-            self.tracker.reset_usage_for_app(app_name)
-            # Also update the local copy that the UI reads from immediately
-            if app_name in self.current_app_usage:
-                self.current_app_usage[app_name] = 0
-
         limit = int(limit_str)
-        self.blocked_apps[app_name] = limit
+        current_total_usage = self.current_app_usage.get(app_name, {}).get("total_seconds", 0.0)
+
+        if keep_usage:
+            usage_offset = 0.0 # All historical usage counts towards the new limit
+        else:
+            # Only new usage from this point forward counts towards the limit
+            usage_offset = current_total_usage
+
+        self.blocked_apps[app_name] = {"limit": limit, "usage_offset": usage_offset}
         self.save_blocked_apps()
         self.ui.update_tracked_apps_display()  # Tell the UI to refresh
         messagebox.showinfo("Success", f"Limit for {app_name} set to {limit} minutes.")
@@ -86,7 +86,22 @@ class AppLogic:
         """
         self.current_app_usage = self.tracker.get_usage_data()
 
-        all_tracked_apps = sorted(self.current_app_usage.keys())
+        # Get latest activity for the Activities UI
+        latest_activity = self.tracker.get_last_detailed_activity()
+        if latest_activity and self.activities_ui_instance:
+            self.activities_ui_instance.add_activity_entry(latest_activity)
+        # I will also implement a direct call to activities_ui_instance.add_activity_entry from UI.py in the future
+        # For now, this is a placeholder.
+
+        # Sort applications by 'last_used' timestamp in descending order and take the top 10
+        sorted_apps = sorted(
+            self.current_app_usage.items(),
+            key=lambda item: item[1].get("last_used", 0.0), # Use 0.0 as default if 'last_used' is missing
+            reverse=True
+        )
+        # Extract app names and limit to top 10
+        all_tracked_apps = [app_name for app_name, _ in sorted_apps[:10]]
+
         self.ui.update_dropdown(all_tracked_apps)
 
         self.ui.update_tracked_apps_display()
@@ -111,15 +126,20 @@ class AppLogic:
 
         running_processes = {p.name() for p in psutil.process_iter(['name'])}
 
-        for app, limit in self.blocked_apps.items():
+        for app, limit_info in self.blocked_apps.items():
+            limit = limit_info["limit"]
+            usage_offset = limit_info["usage_offset"]
+
             if self.blocked_for_today.get(app) == current_date:
                 if app in running_processes:
                     self._close_application(app)
                 continue
 
-            current_usage_seconds = self.current_app_usage.get(app, 0)
-            if (current_usage_seconds / 60) > limit:
-                print(f"Usage for {app} ({current_usage_seconds / 60:.1f} min) exceeds limit ({limit} min). Blocking.")
+            total_app_usage_seconds = self.current_app_usage.get(app, {}).get("total_seconds", 0)
+            current_usage_towards_limit = total_app_usage_seconds - usage_offset
+
+            if (current_usage_towards_limit / 60) > limit:
+                print(f"Usage for {app} ({current_usage_towards_limit / 60:.1f} min) exceeds limit ({limit} min). Blocking.")
                 self._close_application(app)
                 self.blocked_for_today[app] = current_date
                 self.save_blocked_state()
@@ -137,13 +157,20 @@ class AppLogic:
 
     def save_blocked_apps(self):
         with open(SETTINGS_FILE, "w") as f:
-            json.dump(self.blocked_apps, f)
+            json.dump(self.blocked_apps, f, indent=4)
 
     def load_blocked_apps(self):
         if not os.path.exists(SETTINGS_FILE): return {}
         try:
             with open(SETTINGS_FILE, "r") as f:
-                return json.load(f)
+                loaded_data = json.load(f)
+                processed_blocked_apps = {}
+                for app_name, limit_info in loaded_data.items():
+                    if isinstance(limit_info, dict) and "limit" in limit_info and "usage_offset" in limit_info:
+                        processed_blocked_apps[app_name] = limit_info
+                    else: # Old format: just the limit (int)
+                        processed_blocked_apps[app_name] = {"limit": limit_info, "usage_offset": 0.0}
+                return processed_blocked_apps
         except json.JSONDecodeError:
             return {}
 
@@ -163,10 +190,10 @@ class AppLogic:
         latest_usage = self.tracker.get_usage_data()
         data_to_save = {
             'date': datetime.date.today().isoformat(),
-            'usage': latest_usage
+            'usage': latest_usage # latest_usage is already in the new dict format
         }
         with open(USAGE_DATA_FILE, "w") as f:
-            json.dump(data_to_save, f)
+            json.dump(data_to_save, f, indent=4) # Added indent for readability
 
     def load_usage_data(self):
         if not os.path.exists(USAGE_DATA_FILE):
@@ -174,10 +201,23 @@ class AppLogic:
         try:
             with open(USAGE_DATA_FILE, "r") as f:
                 data = json.load(f)
+                loaded_usage = data.get('usage', {})
+
+                processed_usage = {}
+                for app_name, usage_info in loaded_usage.items():
+                    if isinstance(usage_info, dict):
+                        processed_usage[app_name] = usage_info
+                    else: # Old format
+                        processed_usage[app_name] = {"total_seconds": usage_info, "last_used": 0.0}
+
                 if data.get('date') == datetime.date.today().isoformat():
-                    return data.get('usage', {})
+                    return processed_usage
                 else:
-                    print("New day detected. Resetting usage timers.")
-                    return {}
+                    print("New day detected. Resetting usage timers and last_used timestamps.")
+                    # When resetting for a new day, all total_seconds and last_used should be 0.0
+                    # We need to ensure that the structure is maintained for all known apps
+                    reset_usage = {app: {"total_seconds": 0.0, "last_used": 0.0}
+                                   for app in processed_usage.keys()}
+                    return reset_usage
         except (json.JSONDecodeError, AttributeError):
-            return {}
+            return {} # Return empty on error, ensuring consistent data structure

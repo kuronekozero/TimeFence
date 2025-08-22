@@ -7,6 +7,9 @@ from tkinter import filedialog
 import datetime
 
 from logic import AppLogic
+from statistics_ui import StatisticsUI
+from settings_ui import SettingsUI
+from activities_ui import ActivitiesUI
 
 # --- Style Constants ---
 # 🎨 Color Palette
@@ -38,7 +41,7 @@ class App(ctk.CTk):
 
         # --- UI State ---
         self.selected_app_name = None
-        self.tracked_app_list = ["No tracked apps yet"]
+        self.tracked_app_list = ["Last detected apps"]
 
         self.tracked_app_widgets = {}
 
@@ -66,20 +69,118 @@ class App(ctk.CTk):
         # --- Sidebar ---
         sidebar_frame = ctk.CTkFrame(self, width=200, fg_color=BG_PANEL, corner_radius=0)
         sidebar_frame.grid(row=0, column=0, sticky="nsw")
-        sidebar_frame.grid_rowconfigure(4, weight=1)
+        sidebar_frame.grid_rowconfigure(5, weight=1) # Row 5 will expand, pushing content to top
 
         logo_label = ctk.CTkLabel(sidebar_frame, text="Activity\nBlocker",
                                   font=self.font_head, text_color=TEXT_HEAD)
         logo_label.grid(row=0, column=0, padx=20, pady=20)
 
-        # --- Main Content Frame ---
-        main_content_frame = ctk.CTkFrame(self, fg_color="transparent")
-        main_content_frame.grid(row=0, column=1, sticky="nsew", padx=20, pady=20)
-        main_content_frame.grid_columnconfigure(0, weight=1)
-        main_content_frame.grid_rowconfigure(1, weight=1)
+        # Dashboard Button (row 1)
+        dashboard_button = ctk.CTkButton(sidebar_frame, text="Dashboard",
+                                        command=self.show_dashboard_view,
+                                        font=ctk.CTkFont(size=16, weight="bold"), # Larger font
+                                        fg_color=BG_MAIN,  # Solid background
+                                        border_width=2, border_color=ACCENT_TEAL, # Border for button look
+                                        hover_color=ACCENT_TEAL_HOVER,
+                                        text_color=TEXT_BODY, anchor="w")
+        dashboard_button.grid(row=1, column=0, sticky="ew", pady=10, padx=20)
 
-        self._create_control_panel(main_content_frame)
-        self._create_display_panel(main_content_frame)
+        # Statistics Button (row 2)
+        stats_button = ctk.CTkButton(sidebar_frame, text="Statistics",
+                                     command=self.show_statistics_view,
+                                     font=ctk.CTkFont(size=16, weight="bold"), # Larger font
+                                     fg_color=BG_MAIN, # Solid background
+                                     border_width=2, border_color=ACCENT_TEAL, # Border for button look
+                                     hover_color=ACCENT_TEAL_HOVER,
+                                     text_color=TEXT_BODY, anchor="w")
+        stats_button.grid(row=2, column=0, sticky="ew", pady=10, padx=20)
+
+        # Settings Button (row 3)
+        settings_button = ctk.CTkButton(sidebar_frame, text="Settings",
+                                        command=self.show_settings_view,
+                                        font=ctk.CTkFont(size=16, weight="bold"), # Larger font
+                                        fg_color=BG_MAIN, # Solid background
+                                        border_width=2, border_color=ACCENT_TEAL, # Border for button look
+                                        hover_color=ACCENT_TEAL_HOVER,
+                                        text_color=TEXT_BODY, anchor="w")
+        settings_button.grid(row=3, column=0, sticky="ew", pady=10, padx=20)
+
+        # Activities Button (row 4)
+        activities_button = ctk.CTkButton(sidebar_frame, text="Activities",
+                                          command=self.show_activities_view,
+                                          font=ctk.CTkFont(size=16, weight="bold"),
+                                          fg_color=BG_MAIN,
+                                          border_width=2, border_color=ACCENT_TEAL,
+                                          hover_color=ACCENT_TEAL_HOVER,
+                                          text_color=TEXT_BODY, anchor="w")
+        activities_button.grid(row=4, column=0, sticky="ew", pady=10, padx=20)
+
+        # --- Main Content Frame ---
+        self.main_content_frame = ctk.CTkFrame(self, fg_color="transparent")
+        self.main_content_frame.grid(row=0, column=1, sticky="nsew", padx=20, pady=20)
+        self.main_content_frame.grid_columnconfigure(0, weight=1)
+        self.main_content_frame.grid_rowconfigure(0, weight=1) # Only one row for content
+
+        self.current_view = None
+        self.show_dashboard_view() # Show dashboard by default
+
+    def _create_dashboard_view(self):
+        """Creates the original control and display panels."""
+        dashboard_frame = ctk.CTkFrame(self.main_content_frame, fg_color="transparent")
+        dashboard_frame.grid(row=0, column=0, sticky="nsew")
+        dashboard_frame.grid_columnconfigure(0, weight=1)
+        dashboard_frame.grid_rowconfigure(1, weight=1)
+
+        self._create_control_panel(dashboard_frame)
+        self._create_display_panel(dashboard_frame)
+        return dashboard_frame
+
+    def _clear_main_content(self):
+        """Clears all widgets from the main content frame."""
+        if self.current_view:
+            self.current_view.grid_forget() # Use grid_forget to hide without destroying
+        # self.current_view = None # No need to set to None here if we're not destroying
+
+    def show_dashboard_view(self):
+        self._clear_main_content()
+        # Create the dashboard view if it doesn't exist, or re-use it
+        if not hasattr(self, '_dashboard_content_frame') or not self._dashboard_content_frame.winfo_exists():
+            self._dashboard_content_frame = self._create_dashboard_view()
+        self.current_view = self._dashboard_content_frame
+        self.current_view.grid(row=0, column=0, sticky="nsew")
+        # Also re-initialise the tracked_app_widgets when dashboard is shown
+        self.tracked_app_widgets = {}
+        self.update_tracked_apps_display() # Force an update of the dashboard display
+
+    def show_statistics_view(self):
+        self._clear_main_content()
+        # Create the statistics view if it doesn't exist, or re-use it
+        if not hasattr(self, '_statistics_content_frame') or not self._statistics_content_frame.winfo_exists():
+            self._statistics_content_frame = StatisticsUI(self.main_content_frame, fg_color="transparent")
+        self.current_view = self._statistics_content_frame
+        self.current_view.grid(row=0, column=0, sticky="nsew")
+
+    def show_activities_view(self):
+        self._clear_main_content()
+        # Create the activities view if it doesn't exist, or re-use it
+        if not hasattr(self, '_activities_content_frame') or not self._activities_content_frame.winfo_exists():
+            self._activities_content_frame = ActivitiesUI(self.main_content_frame, fg_color="transparent")
+            self.logic.activities_ui_instance = self._activities_content_frame # Pass instance to logic
+        self.current_view = self._activities_content_frame
+        self.current_view.grid(row=0, column=0, sticky="nsew")
+
+    def show_settings_view(self):
+        self._clear_main_content()
+        # Create the settings view if it doesn't exist, or re-use it
+        if not hasattr(self, '_settings_content_frame') or not self._settings_content_frame.winfo_exists():
+            self._settings_content_frame = SettingsUI(self.main_content_frame, fg_color="transparent")
+        self.current_view = self._settings_content_frame
+        self.current_view.grid(row=0, column=0, sticky="nsew")
+
+    def add_activity_entry(self, activity_message: str):
+        # This method is called by logic.py to update the ActivitiesUI
+        if hasattr(self, '_activities_content_frame') and self._activities_content_frame:
+            self._activities_content_frame.add_activity_entry(activity_message)
 
     def _create_control_panel(self, parent):
         """Creates the top 'card' for selecting apps and setting limits."""
@@ -213,9 +314,18 @@ class App(ctk.CTk):
 
         self.limit_entry.delete(0, tk.END)
         if self.selected_app_name in self.logic.blocked_apps:
-            self.limit_entry.insert(0, str(self.logic.blocked_apps[self.selected_app_name]))
+            # Retrieve the limit from the dictionary structure
+            limit_info = self.logic.blocked_apps.get(self.selected_app_name, {"limit": 0})
+            self.limit_entry.insert(0, str(limit_info["limit"]))
 
     def update_dropdown(self, all_tracked_apps):
+        # Only update the dropdown if the dashboard view is currently active and the dropdown widget exists
+        if not hasattr(self, '_dashboard_content_frame') or \
+           self.current_view is not self._dashboard_content_frame or \
+           not hasattr(self, 'tracked_app_dropdown') or \
+           not self.tracked_app_dropdown.winfo_exists():
+            return
+
         if all_tracked_apps and all_tracked_apps != self.tracked_app_list:
             self.tracked_app_list = all_tracked_apps
             self.tracked_app_dropdown.configure(values=self.tracked_app_list)
@@ -223,6 +333,18 @@ class App(ctk.CTk):
             self.tracked_app_dropdown.configure(values=["No tracked apps yet"])
 
     def update_tracked_apps_display(self):
+        # Only update if the dashboard view (self._dashboard_content_frame) is currently active
+        if not hasattr(self, '_dashboard_content_frame') or \
+           self.current_view is not self._dashboard_content_frame or \
+           not self._dashboard_content_frame.winfo_exists():
+            return
+        
+        # Further checks for specific widgets within the dashboard view
+        if not hasattr(self, 'tracked_apps_frame') or not self.tracked_apps_frame.winfo_exists():
+            return
+        if not hasattr(self, 'empty_label') or not self.empty_label.winfo_exists():
+            return
+
         apps_with_limits = set(self.logic.blocked_apps.keys())
         displayed_apps = set(self.tracked_app_widgets.keys())
 
@@ -232,9 +354,16 @@ class App(ctk.CTk):
             del self.tracked_app_widgets[app_name]
 
         for i, app_name in enumerate(sorted(list(apps_with_limits))):
-            limit_min = self.logic.blocked_apps.get(app_name)
-            usage_sec = self.logic.current_app_usage.get(app_name, 0)
-            usage_min = usage_sec / 60
+            # Retrieve limit and usage_offset from the new structure
+            limit_info = self.logic.blocked_apps.get(app_name, {"limit": 0, "usage_offset": 0.0})
+            limit_min = limit_info["limit"]
+            usage_offset = limit_info["usage_offset"]
+
+            app_usage_data = self.logic.current_app_usage.get(app_name, {"total_seconds": 0.0, "last_used": 0.0})
+            total_usage_sec = app_usage_data.get("total_seconds", 0.0)
+            current_usage_towards_limit_sec = total_usage_sec - usage_offset
+            usage_min_display = max(0, current_usage_towards_limit_sec / 60)
+
             is_blocked = self.logic.blocked_for_today.get(app_name) == datetime.date.today().isoformat()
 
             if app_name not in self.tracked_app_widgets:
@@ -252,28 +381,37 @@ class App(ctk.CTk):
                 )
 
                 self.tracked_app_widgets[app_name] = {
-                    'card': card, 'progress_bar': progress_bar, 'usage_label': usage_label, 'status_label': status_label
+                    'card': card, 'progress_bar': progress_bar, 'usage_label': usage_label,
+                    'status_label': status_label, 'remove_button': remove_button, 'status_frame': status_frame
                 }
 
                 card.grid(row=i, column=0, sticky="ew", padx=10, pady=5)
                 card.grid_columnconfigure(0, weight=1)
+                card.grid_columnconfigure(1, weight=0)
                 app_label.grid(row=0, column=0, padx=15, pady=(10, 0), sticky="ew")
-                progress_bar.grid(row=1, column=0, columnspan=2, padx=15, pady=5, sticky="ew")
+                progress_bar.grid(row=1, column=0, padx=15, pady=5, sticky="ew")
                 usage_label.grid(row=2, column=0, padx=15, pady=(0, 10), sticky="w")
-                status_frame.grid(row=0, column=1, rowspan=3, padx=15, pady=10, sticky="e")
-                status_label.pack(pady=(0, 5))
-                remove_button.pack(side="bottom")
+                status_frame.grid(row=0, column=1, rowspan=3, padx=15, pady=10, sticky="nsew")
 
             widgets = self.tracked_app_widgets[app_name]
             widgets['card'].grid(row=i, column=0)
-            progress = (usage_min / limit_min) if limit_min > 0 else 0
+            progress = (usage_min_display / limit_min) if limit_min > 0 else 0
             widgets['progress_bar'].set(min(progress, 1.0))
-            widgets['usage_label'].configure(text=f"Usage: {usage_min:.1f} / {limit_min} min")
+            widgets['usage_label'].configure(text=f"Usage: {usage_min_display:.1f} / {limit_min} min")
+
+            # --- Dynamic packing within status_frame for centering ---
+            status_frame = widgets['status_frame']
+            # Forget previous pack geometry to prevent conflicts
+            for child in status_frame.winfo_children():
+                child.pack_forget()
 
             if is_blocked:
                 widgets['status_label'].configure(text="BLOCKED")
+                widgets['status_label'].pack(side="top", anchor="center", pady=(0, 5))
+                widgets['remove_button'].pack(side="top", anchor="center", expand=True, pady=(5, 0))
             else:
-                widgets['status_label'].configure(text="")
+                widgets['status_label'].configure(text="") # Clear text
+                widgets['remove_button'].pack(side="top", anchor="center", expand=True, pady=(5, 0))
 
         if not apps_with_limits:
             self.empty_label.grid(row=0, column=0, padx=10, pady=10)
