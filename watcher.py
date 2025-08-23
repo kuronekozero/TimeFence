@@ -16,7 +16,7 @@ except ImportError:
 
 # --- Configuration ---
 PULSE_TIME_SECONDS = 2.0
-AFK_TIMEOUT_SECONDS = 60.0
+# AFK_TIMEOUT_SECONDS = 60.0 # This will now be configurable
 
 
 class ActivityTracker:
@@ -24,7 +24,7 @@ class ActivityTracker:
     A simple, local activity tracker designed to run in the background.
     """
 
-    def __init__(self, initial_data=None):
+    def __init__(self, initial_data=None, afk_enabled=True, afk_timeout=60.0):
         self.app_times = defaultdict(lambda: {"total_seconds": 0.0, "last_used": 0.0})
         if initial_data:
             for app_name, usage_data in initial_data.items():
@@ -39,6 +39,11 @@ class ActivityTracker:
         self.last_input_time = time.time()
         self.is_afk = False
         self.lock = threading.Lock()
+        self.current_window_title = None # New attribute to store the current window title
+
+        # AFK Settings
+        self.afk_enabled = afk_enabled
+        self.afk_timeout = float(afk_timeout)
 
         self.mouse_listener = mouse.Listener(on_move=self._on_input, on_click=self._on_input, on_scroll=self._on_input)
         self.keyboard_listener = keyboard.Listener(on_press=self._on_input)
@@ -46,6 +51,7 @@ class ActivityTracker:
 
     def _on_input(self, *args):
         self.last_input_time = time.time()
+        # Always reset is_afk to False on input, regardless of afk_enabled state
         if self.is_afk:
             print("\n--- User is back! Resuming tracking. ---\n")
             self.is_afk = False
@@ -58,6 +64,32 @@ class ActivityTracker:
                 self.app_times[self.current_app_name]["total_seconds"] += duration
                 self.app_times[self.current_app_name]["last_used"] = time.time()
             self.current_start_time = time.time()
+
+    def update_afk_settings(self, settings):
+        """Updates AFK settings dynamically."""
+        with self.lock:
+            self.afk_enabled = settings.get("afk_enabled", True)
+            self.afk_timeout = float(settings.get("afk_timeout", 60))
+            # If AFK is disabled, ensure we are not stuck in an AFK state
+            if not self.afk_enabled:
+                self.is_afk = False
+                # Also, if we're no longer AFK, resume tracking immediately
+                self.current_start_time = time.time()
+            # print(f"[ActivityTracker] AFK settings updated: Enabled={self.afk_enabled}, Timeout={self.afk_timeout}s") # Removed debug print
+
+    def sync_usage_data(self, new_usage_data):
+        """Synchronizes the tracker's internal app_times with external usage data.
+        Resets current_start_time if the active app's usage was reset to 0.
+        """
+        with self.lock:
+            self.app_times.clear() # Clear existing data
+            for app_name, usage_data in new_usage_data.items():
+                self.app_times[app_name] = usage_data.copy()
+
+            # If the currently active app's usage was reset, reset its start time in the tracker
+            if self.current_app_name and self.current_app_name in self.app_times and \
+               self.app_times[self.current_app_name]["total_seconds"] == 0.0:
+                self.current_start_time = time.time()
 
     def _get_active_window_info(self):
         try:
@@ -105,7 +137,7 @@ class ActivityTracker:
         self.last_activity_report = ""
         
         while self.running:
-            if time.time() - self.last_input_time > AFK_TIMEOUT_SECONDS:
+            if self.afk_enabled and (time.time() - self.last_input_time > self.afk_timeout):
                 if not self.is_afk:
                     print("\n--- User is AFK. Pausing timer. ---")
                     self._update_time_spent()
@@ -114,9 +146,11 @@ class ActivityTracker:
             if not self.is_afk:
                 app_name, window_title = self._get_active_window_info()
                 
-                if app_name != self.current_app_name:
+                # Check if either the app name or the window title has changed
+                if app_name != self.current_app_name or window_title != self.current_window_title:
                     self._update_time_spent()
                     self.current_app_name = app_name
+                    self.current_window_title = window_title # Update the current window title
                     self.current_start_time = time.time()
 
                     activity_message = ""
@@ -125,13 +159,11 @@ class ActivityTracker:
                     elif app_name:
                         activity_message = f"Switched to: [App: {app_name}]"
                     
-                    if activity_message and activity_message != self.last_activity_report:
-                        print(activity_message)
-                        self.last_activity_report = activity_message
-                        # This activity_message will be returned by get_last_activity for logic.py
-                        # I will add a new attribute to store this for retrieval by logic.py
-                        self._last_detailed_activity = activity_message
-                        
+                    self.last_activity_report = activity_message
+                    # This activity_message will be returned by get_last_activity for logic.py
+                    # I will add a new attribute to store this for retrieval by logic.py
+                    self._last_detailed_activity = activity_message
+            
             time.sleep(PULSE_TIME_SECONDS)
 
         self._update_time_spent()
@@ -144,6 +176,12 @@ class ActivityTracker:
 
     def start(self):
         print("Starting activity tracker in the background...")
+        # Initial load of AFK settings
+        # from logic import AppLogic # Import here to avoid circular dependency
+        # app_logic_instance = AppLogic(None) # Create a dummy instance to get settings, not ideal but works for now
+        # afk_settings = app_logic_instance.get_afk_settings()
+        # self.update_afk_settings(afk_settings)
+
         self.mouse_listener.start()
         self.keyboard_listener.start()
         self.thread = threading.Thread(target=self._tracker_loop, daemon=True)

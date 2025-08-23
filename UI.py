@@ -173,7 +173,7 @@ class App(ctk.CTk):
         self._clear_main_content()
         # Create the settings view if it doesn't exist, or re-use it
         if not hasattr(self, '_settings_content_frame') or not self._settings_content_frame.winfo_exists():
-            self._settings_content_frame = SettingsUI(self.main_content_frame, fg_color="transparent")
+            self._settings_content_frame = SettingsUI(self.main_content_frame, app_logic=self.logic)
         self.current_view = self._settings_content_frame
         self.current_view.grid(row=0, column=0, sticky="nsew")
 

@@ -7,8 +7,9 @@ import time
 from tkinter import messagebox
 
 from watcher import ActivityTracker
+from settings_ui import SETTINGS_FILE # Import SETTINGS_FILE from settings_ui.py
 
-SETTINGS_FILE = "settings.json"
+# SETTINGS_FILE = "settings.json" # This is now imported from settings_ui.py
 BLOCKED_STATE_FILE = "blocked_state.json"
 USAGE_DATA_FILE = "usage_data.json"
 
@@ -27,17 +28,79 @@ class AppLogic:
         self.ui = ui_app
 
         self.blocked_apps = self.load_blocked_apps()
-        self.current_app_usage = self.load_usage_data()
+        # self.current_app_usage = self.load_usage_data() # Move this line below daily reset settings initialization
         self.blocked_for_today = self.load_blocked_state()
 
-        self.tracker = ActivityTracker(initial_data=self.current_app_usage)
+        # Initialize daily reset settings first
+        all_settings = self.get_all_settings()
+        self.daily_reset_enabled = all_settings.get("daily_reset_enabled", True)
+        self.daily_reset_hour = all_settings.get("daily_reset_hour", 0)
+        self.daily_reset_minute = all_settings.get("daily_reset_minute", 0)
+
+        # Now load usage data, which can depend on the daily reset settings
+        self.current_app_usage = self.load_usage_data()
+
+        # Ensure all blocked apps are also in current_app_usage from the start
+        for app_name in self.blocked_apps.keys():
+            if app_name not in self.current_app_usage:
+                self.current_app_usage[app_name] = {"total_seconds": 0.0, "last_used": 0.0}
+
+        afk_settings = self.get_all_settings()
+        self.tracker = ActivityTracker(initial_data=self.current_app_usage, 
+                                       afk_enabled=afk_settings["afk_enabled"],
+                                       afk_timeout=afk_settings["afk_timeout"])
         self.last_save_time = time.time()
         self.activities_ui_instance = None # New attribute to hold reference to ActivitiesUI
+        self.last_reset_check_datetime = datetime.datetime.now() # Initialize last reset check time
+
+        # Immediately synchronize tracker with initial loaded usage data
+        self.tracker.sync_usage_data(self.current_app_usage)
 
     def start_tracker(self):
         """Starts the activity tracker and the main monitoring loop."""
         self.tracker.start()
         self.monitor_and_update_loop()
+
+    def get_all_settings(self):
+        """Loads all application settings from the settings file."""
+        if not os.path.exists(SETTINGS_FILE):
+            return {"afk_enabled": True, "afk_timeout": 60,
+                    "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0} # Default settings
+        try:
+            with open(SETTINGS_FILE, "r") as f:
+                all_settings = json.load(f)
+                return {
+                    "afk_enabled": all_settings.get("afk_enabled", True),
+                    "afk_timeout": all_settings.get("afk_timeout", 60),
+                    "daily_reset_enabled": all_settings.get("daily_reset_enabled", True),
+                    "daily_reset_hour": all_settings.get("daily_reset_hour", 0),
+                    "daily_reset_minute": all_settings.get("daily_reset_minute", 0)
+                }
+        except json.JSONDecodeError:
+            print(f"Error reading {SETTINGS_FILE}. Using default all settings.")
+            return {"afk_enabled": True, "afk_timeout": 60,
+                    "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0}
+
+    def refresh_afk_settings(self):
+        """Reloads AFK settings and updates the tracker if it's running."""
+        afk_settings = self.get_all_settings()
+        print(f"[AppLogic] Refreshing AFK settings: {afk_settings}")
+        if self.tracker:
+            # Only pass AFK-related settings to the tracker
+            self.tracker.update_afk_settings({
+                "afk_enabled": afk_settings["afk_enabled"],
+                "afk_timeout": afk_settings["afk_timeout"]
+            })
+
+    def refresh_daily_reset_settings(self):
+        """Reloads daily reset settings and applies them."""
+        all_settings = self.get_all_settings()
+        self.daily_reset_enabled = all_settings.get("daily_reset_enabled", True)
+        self.daily_reset_hour = all_settings.get("daily_reset_hour", 0)
+        self.daily_reset_minute = all_settings.get("daily_reset_minute", 0)
+        print(f"[AppLogic] Daily reset settings refreshed: Enabled={self.daily_reset_enabled}, Time={self.daily_reset_hour:02d}:{self.daily_reset_minute:02d}")
+        # Force a re-evaluation of usage data based on new reset time
+        self.current_app_usage = self.load_usage_data() # This will apply the new reset time immediately
 
     def stop_tracker(self):
         """Stops the activity tracker and saves final data when the application is closed."""
@@ -88,10 +151,33 @@ class AppLogic:
 
         # Get latest activity for the Activities UI
         latest_activity = self.tracker.get_last_detailed_activity()
-        if latest_activity and self.activities_ui_instance:
+        if self.activities_ui_instance:
             self.activities_ui_instance.add_activity_entry(latest_activity)
         # I will also implement a direct call to activities_ui_instance.add_activity_entry from UI.py in the future
         # For now, this is a placeholder.
+
+        # Check and apply daily reset if enabled and time has passed
+        if self.daily_reset_enabled:
+            current_datetime = datetime.datetime.now()
+            scheduled_reset_datetime_for_today = current_datetime.replace(hour=self.daily_reset_hour, minute=self.daily_reset_minute, second=0, microsecond=0)
+
+            # Check if current time has crossed the reset time since the last check
+            if (current_datetime >= scheduled_reset_datetime_for_today and
+                self.last_reset_check_datetime < scheduled_reset_datetime_for_today) or \
+               (current_datetime < scheduled_reset_datetime_for_today and 
+                self.last_reset_check_datetime.date() < current_datetime.date() ):
+                
+                # print("[AppLogic] Daily reset triggered by monitor_and_update_loop.") # Removed debug print
+                self.current_app_usage = self.load_usage_data() # This will apply the new reset time immediately
+                self.ui.update_tracked_apps_display() # Refresh UI to show reset timers
+                self.tracker.sync_usage_data(self.current_app_usage) # Immediately synchronize tracker state
+
+            # Update last check time
+            self.last_reset_check_datetime = current_datetime
+
+        # Check and unblock apps based on daily reset settings
+        if self.daily_reset_enabled:
+            self._check_and_block_apps() # This now handles daily reset for blocked state
 
         # Sort applications by 'last_used' timestamp in descending order and take the top 10
         sorted_apps = sorted(
@@ -106,19 +192,27 @@ class AppLogic:
 
         self.ui.update_tracked_apps_display()
 
-        self._check_and_block_apps()
-
         if time.time() - self.last_save_time > 60:
             self.save_usage_data()
             self.last_save_time = time.time()
-            print("Periodically saved usage data.")
+            # print("Periodically saved usage data.") # Removed debug print
 
-        self.ui.after(3000, self.monitor_and_update_loop)
+        self.ui.after(2000, self.monitor_and_update_loop) # Changed from 3000 to 2000 milliseconds
 
     def _check_and_block_apps(self):
-        current_date = datetime.date.today().isoformat()
+        current_datetime = datetime.datetime.now()
+        current_date = current_datetime.date().isoformat()
+        reset_time_today = current_datetime.replace(hour=self.daily_reset_hour, minute=self.daily_reset_minute, second=0, microsecond=0)
 
-        apps_to_unblock = [app for app, block_date in self.blocked_for_today.items() if block_date != current_date]
+        apps_to_unblock = []
+        for app, block_date_str in self.blocked_for_today.items():
+            block_date = datetime.datetime.strptime(block_date_str, "%Y-%m-%d").date()
+            if block_date < current_datetime.date():
+                apps_to_unblock.append(app)
+            elif block_date == current_datetime.date() and current_datetime >= reset_time_today and block_date_str == current_date:
+                # If blocked today, but past reset time, unblock for the next cycle of the day
+                apps_to_unblock.append(app)
+
         if apps_to_unblock:
             for app in apps_to_unblock:
                 del self.blocked_for_today[app]
@@ -130,7 +224,19 @@ class AppLogic:
             limit = limit_info["limit"]
             usage_offset = limit_info["usage_offset"]
 
-            if self.blocked_for_today.get(app) == current_date:
+            # Check if app is currently blocked for today based on current reset time
+            is_currently_blocked_for_this_cycle = False
+            if app in self.blocked_for_today:
+                block_date = datetime.datetime.strptime(self.blocked_for_today[app], "%Y-%m-%d").date()
+                if block_date == current_datetime.date():
+                    # If blocked today, and current time is before reset time, it's still blocked
+                    if current_datetime < reset_time_today:
+                        is_currently_blocked_for_this_cycle = True
+                else:
+                    # If blocked on a previous day, it should have been unblocked by now
+                    pass # This case should be handled by apps_to_unblock logic
+
+            if is_currently_blocked_for_this_cycle:
                 if app in running_processes:
                     self._close_application(app)
                 continue
@@ -139,8 +245,9 @@ class AppLogic:
             current_usage_towards_limit = total_app_usage_seconds - usage_offset
 
             if (current_usage_towards_limit / 60) > limit:
-                print(f"Usage for {app} ({current_usage_towards_limit / 60:.1f} min) exceeds limit ({limit} min). Blocking.")
+                # print(f"Usage for {app} ({current_usage_towards_limit / 60:.1f} min) exceeds limit ({limit} min). Blocking.") # Removed debug print
                 self._close_application(app)
+                # Store the blocking date as current date, will be unblocked based on daily reset logic
                 self.blocked_for_today[app] = current_date
                 self.save_blocked_state()
                 messagebox.showwarning("Application Blocked",
@@ -151,19 +258,32 @@ class AppLogic:
             try:
                 if process.name() == app_name:
                     process.terminate()
-                    print(f"Terminated {app_name} (PID: {process.pid})")
+                    # print(f"Terminated {app_name} (PID: {process.pid})") # Removed debug print
             except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
                 pass
 
     def save_blocked_apps(self):
+        # Load existing settings to preserve AFK or other settings
+        all_settings = {}
+        if os.path.exists(SETTINGS_FILE):
+            try:
+                with open(SETTINGS_FILE, "r") as f:
+                    all_settings = json.load(f)
+            except json.JSONDecodeError:
+                print(f"Warning: Could not read {SETTINGS_FILE}. Creating new settings.")
+        
+        # Update only the blocked_apps section
+        all_settings["blocked_apps"] = self.blocked_apps
+
         with open(SETTINGS_FILE, "w") as f:
-            json.dump(self.blocked_apps, f, indent=4)
+            json.dump(all_settings, f, indent=4)
 
     def load_blocked_apps(self):
         if not os.path.exists(SETTINGS_FILE): return {}
         try:
             with open(SETTINGS_FILE, "r") as f:
-                loaded_data = json.load(f)
+                all_settings = json.load(f)
+                loaded_data = all_settings.get("blocked_apps", {})
                 processed_blocked_apps = {}
                 for app_name, limit_info in loaded_data.items():
                     if isinstance(limit_info, dict) and "limit" in limit_info and "usage_offset" in limit_info:
@@ -187,10 +307,10 @@ class AppLogic:
             return {}
 
     def save_usage_data(self):
-        latest_usage = self.tracker.get_usage_data()
+        # Use self.current_app_usage which is the comprehensive and up-to-date data
         data_to_save = {
-            'date': datetime.date.today().isoformat(),
-            'usage': latest_usage # latest_usage is already in the new dict format
+            'last_usage_save_timestamp': datetime.datetime.now().isoformat(),
+            'usage': self.current_app_usage # Save the AppLogic's comprehensive usage data
         }
         with open(USAGE_DATA_FILE, "w") as f:
             json.dump(data_to_save, f, indent=4) # Added indent for readability
@@ -210,14 +330,62 @@ class AppLogic:
                     else: # Old format
                         processed_usage[app_name] = {"total_seconds": usage_info, "last_used": 0.0}
 
-                if data.get('date') == datetime.date.today().isoformat():
+                # Determine if a reset is needed based on new settings
+                if not self.daily_reset_enabled:
                     return processed_usage
+
+                last_usage_save_timestamp_str = data.get('last_usage_save_timestamp')
+                current_datetime = datetime.datetime.now()
+
+                if not last_usage_save_timestamp_str:
+                    # If there's no timestamp, it means this is a fresh start or an old format. Reset based on all blocked apps.
+                    apps_to_reset = self.blocked_apps.copy()
+                    for app_name in apps_to_reset.keys():
+                        apps_to_reset[app_name] = {"total_seconds": 0.0, "last_used": 0.0}
+                    return self._reset_all_usage_data(apps_to_reset)
+
+                last_usage_save_dt = datetime.datetime.strptime(last_usage_save_timestamp_str, "%Y-%m-%dT%H:%M:%S.%f")
+
+                # Calculate the scheduled reset datetime for today
+                scheduled_reset_datetime_today = current_datetime.replace(hour=self.daily_reset_hour, minute=self.daily_reset_minute, second=0, microsecond=0)
+
+                needs_reset = False
+
+                # Case 1: Reset time is on the same calendar day as last save
+                if scheduled_reset_datetime_today.date() == last_usage_save_dt.date():
+                    # If current time has passed the reset time, AND the last save was *before* the reset time
+                    if current_datetime >= scheduled_reset_datetime_today and last_usage_save_dt < scheduled_reset_datetime_today:
+                        needs_reset = True
+                # Case 2: Reset time is on a subsequent calendar day (or was yesterday/earlier)
+                elif scheduled_reset_datetime_today.date() > last_usage_save_dt.date():
+                    # If current time is past the reset time (for today or a future day)
+                    # and last save was before today's reset time
+                    if current_datetime >= scheduled_reset_datetime_today:
+                        needs_reset = True
+                    # If current time is before reset time today, but after reset time of the last save day (if reset time was earlier than last save)
+                    elif current_datetime < scheduled_reset_datetime_today and last_usage_save_dt.date() < current_datetime.date(): # Check if it's a new day
+                        needs_reset = True
+
+                if needs_reset:
+                    # Create a dictionary of all apps that should be reset
+                    apps_to_reset = processed_usage.copy() # Start with apps from the loaded file
+                    for app_name in self.blocked_apps.keys():
+                        if app_name not in apps_to_reset:
+                            # Add apps with limits that weren't in the loaded usage data
+                            apps_to_reset[app_name] = {"total_seconds": 0.0, "last_used": 0.0}
+                    
+                    return self._reset_all_usage_data(apps_to_reset)
                 else:
-                    print("New day detected. Resetting usage timers and last_used timestamps.")
-                    # When resetting for a new day, all total_seconds and last_used should be 0.0
-                    # We need to ensure that the structure is maintained for all known apps
-                    reset_usage = {app: {"total_seconds": 0.0, "last_used": 0.0}
-                                   for app in processed_usage.keys()}
-                    return reset_usage
-        except (json.JSONDecodeError, AttributeError):
+                    return processed_usage
+
+        except (json.JSONDecodeError, AttributeError) as e:
+            print(f"Error loading usage data: {e}. Returning empty on error, ensuring consistent data structure.") # Removed debug print
             return {} # Return empty on error, ensuring consistent data structure
+
+    def _reset_all_usage_data(self, usage_data_dict):
+        """Resets the usage time for all applications in the provided dictionary to zero."""
+        current_timestamp = time.time()
+        for app_name in list(usage_data_dict.keys()):
+            usage_data_dict[app_name]["total_seconds"] = 0.0
+            usage_data_dict[app_name]["last_used"] = current_timestamp
+        return usage_data_dict # Return the modified dictionary

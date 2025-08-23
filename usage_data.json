@@ -1,57 +1,21 @@
 {
-    "date": "2025-08-23",
+    "last_usage_save_timestamp": "2025-08-23T17:10:08.411643",
     "usage": {
         "python.exe": {
-            "total_seconds": 1675.2680141925812,
-            "last_used": 1755896678.8224154
+            "total_seconds": 237.5845992565155,
+            "last_used": 1755958208.0658667
         },
-        "YouTube Music.exe": {
-            "total_seconds": 247.59623408317566,
-            "last_used": 1755896159.4398153
-        },
-        "firefox.exe": {
-            "total_seconds": 124.03117489814758,
-            "last_used": 1755896183.4445112
-        },
-        "pycharm64.exe": {
-            "total_seconds": 106.93546557426453,
-            "last_used": 1755896437.5029902
-        },
-        "msedge.exe": {
-            "total_seconds": 1031.0916912555695,
-            "last_used": 1755896684.0045476
-        },
-        "ShareX.exe": {
-            "total_seconds": 18.003881216049194,
-            "last_used": 1755894926.7699318
-        },
-        "Discord.exe": {
-            "total_seconds": 319.3601658344269,
-            "last_used": 1755896161.4402955
+        "Obsidian.exe": {
+            "total_seconds": 179.44548344612122,
+            "last_used": 1755958197.1332567
         },
         "seelen-ui.exe": {
-            "total_seconds": 68.31830048561096,
-            "last_used": 1755896185.4449894
+            "total_seconds": 2.000675678253174,
+            "last_used": 1755958109.1163878
         },
-        "Cursor.exe": {
-            "total_seconds": 1833.8609728813171,
-            "last_used": 1755895962.446458
-        },
-        "PowerToys.PowerLauncher.exe": {
-            "total_seconds": 18.04433798789978,
-            "last_used": 1755894860.7563493
-        },
-        "SearchHost.exe": {
-            "total_seconds": 18.004014253616333,
-            "last_used": 1755888228.1587956
-        },
-        "Cold Turkey.exe": {
-            "total_seconds": 230.04762172698975,
-            "last_used": 1755896622.8083997
-        },
-        "Telegram.exe": {
-            "total_seconds": 32.00593042373657,
-            "last_used": 1755893102.8469677
+        "firefox.exe": {
+            "total_seconds": 22.047746419906616,
+            "last_used": 1755958203.17753
         }
     }
 }
