@@ -1,13 +1,13 @@
 {
-    "last_usage_save_timestamp": "2025-08-24T18:11:19.059607",
+    "last_usage_save_timestamp": "2025-08-24T21:21:00.301540",
     "usage": {
         "python.exe": {
-            "total_seconds": 1540.0792729854584,
-            "last_used": 1756048278.3620958
+            "total_seconds": 1997.7321405410767,
+            "last_used": 1756059189.8734887
         },
         "Obsidian.exe": {
-            "total_seconds": 297.3526587486267,
-            "last_used": 1756046498.326657
+            "total_seconds": 443.02487325668335,
+            "last_used": 1756058293.6995142
         },
         "seelen-ui.exe": {
             "total_seconds": 6.001004934310913,
@@ -18,16 +18,16 @@
             "last_used": 1756035052.9947374
         },
         "msedge.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1755968389.464324
+            "total_seconds": 115.10951375961304,
+            "last_used": 1756059191.8741007
         },
         "YouTube Music.exe": {
             "total_seconds": 298.05662202835083,
             "last_used": 1756048277.8086646
         },
         "Discord.exe": {
-            "total_seconds": 97.96009540557861,
-            "last_used": 1756038563.7121465
+            "total_seconds": 113.96426367759705,
+            "last_used": 1756057180.0575612
         },
         "mintty.exe": {
             "total_seconds": 0.0,
@@ -38,16 +38,16 @@
             "last_used": 1756033026.262419
         },
         "Telegram.exe": {
-            "total_seconds": 138.0283432006836,
-            "last_used": 1756033470.3535342
+            "total_seconds": 205.80043244361877,
+            "last_used": 1756059659.0707903
         },
         "pycharm64.exe": {
-            "total_seconds": 65.08562183380127,
-            "last_used": 1756047611.3327417
+            "total_seconds": 113.1281909942627,
+            "last_used": 1756058295.7003644
         },
         "Cursor.exe": {
-            "total_seconds": 2278.924029827118,
-            "last_used": 1756048189.261041
+            "total_seconds": 2470.6029710769653,
+            "last_used": 1756054384.3171844
         }
     }
 }

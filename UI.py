@@ -12,6 +12,7 @@ from statistics_ui import StatisticsUI
 from settings_ui import SettingsUI
 from activities_ui import ActivitiesUI
 from settings_ui import PasswordInputDialog # Import PasswordInputDialog directly
+from scheduler import SchedulerUI # Import SchedulerUI directly
 
 # --- Style Constants ---
 # 🎨 Color Palette
@@ -71,7 +72,7 @@ class App(ctk.CTk):
         # --- Sidebar ---
         sidebar_frame = ctk.CTkFrame(self, width=200, fg_color=BG_PANEL, corner_radius=0)
         sidebar_frame.grid(row=0, column=0, sticky="nsw")
-        sidebar_frame.grid_rowconfigure(5, weight=1) # Row 5 will expand, pushing content to top
+        sidebar_frame.grid_rowconfigure(6, weight=1) # Row 5 will expand, pushing content to top
 
         logo_label = ctk.CTkLabel(sidebar_frame, text="Activity\nBlocker",
                                   font=self.font_head, text_color=TEXT_HEAD)
@@ -116,6 +117,16 @@ class App(ctk.CTk):
                                           hover_color=ACCENT_TEAL_HOVER,
                                           text_color=TEXT_BODY, anchor="w")
         activities_button.grid(row=4, column=0, sticky="ew", pady=10, padx=20)
+
+        # Scheduler Button (New)
+        scheduler_button = ctk.CTkButton(sidebar_frame, text="Scheduler",
+                                         command=self.show_scheduler_view,
+                                         font=ctk.CTkFont(size=16, weight="bold"),
+                                         fg_color=BG_MAIN,
+                                         border_width=2, border_color=ACCENT_TEAL,
+                                         hover_color=ACCENT_TEAL_HOVER,
+                                         text_color=TEXT_BODY, anchor="w")
+        scheduler_button.grid(row=5, column=0, sticky="ew", pady=10, padx=20)
 
         # --- Main Content Frame ---
         self.main_content_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -205,6 +216,15 @@ class App(ctk.CTk):
         if not hasattr(self, '_settings_content_frame') or not self._settings_content_frame.winfo_exists():
             self._settings_content_frame = SettingsUI(self.main_content_frame, app_logic=self.logic)
         self.current_view = self._settings_content_frame
+        self.current_view.grid(row=0, column=0, sticky="nsew")
+
+    def show_scheduler_view(self):
+        if not self._clear_main_content():
+            return # User chose to return to settings
+        # Create the scheduler view if it doesn't exist, or re-use it
+        if not hasattr(self, '_scheduler_content_frame') or not self._scheduler_content_frame.winfo_exists():
+            self._scheduler_content_frame = SchedulerUI(self.main_content_frame, app_logic=self.logic)
+        self.current_view = self._scheduler_content_frame
         self.current_view.grid(row=0, column=0, sticky="nsew")
 
     def add_activity_entry(self, activity_message: str):

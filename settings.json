@@ -6,5 +6,6 @@
     "daily_reset_minute": 0,
     "password_enabled": true,
     "hashed_password": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
-    "settings_password_enabled": true
+    "settings_password_enabled": true,
+    "blocked_apps": {}
 }

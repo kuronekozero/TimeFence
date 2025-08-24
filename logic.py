@@ -13,6 +13,7 @@ from settings_ui import SETTINGS_FILE, PasswordInputDialog # Import PasswordInpu
 # SETTINGS_FILE = "settings.json" # This is now imported from settings_ui.py
 BLOCKED_STATE_FILE = "blocked_state.json"
 USAGE_DATA_FILE = "usage_data.json"
+SCHEDULES_FILE = "schedules.json" # New file for schedules
 
 
 class AppLogic:
@@ -29,7 +30,7 @@ class AppLogic:
         self.ui = ui_app
 
         self.blocked_apps = self.load_blocked_apps()
-        # self.current_app_usage = self.load_usage_data() # Move this line below daily reset settings initialization
+        self.schedules = self.load_schedules()
         self.blocked_for_today = self.load_blocked_state()
 
         # Initialize daily reset settings first
@@ -46,13 +47,19 @@ class AppLogic:
         # Now load usage data, which can depend on the daily reset settings
         self.current_app_usage = self.load_usage_data()
 
+        # Initialize schedules
+        self.schedules = self.load_schedules()
+
+        # Keep track of apps currently blocked by schedules
+        self.scheduled_blocked_apps = set()
+
         # Ensure all blocked apps are also in current_app_usage from the start
         for app_name in self.blocked_apps.keys():
             if app_name not in self.current_app_usage:
                 self.current_app_usage[app_name] = {"total_seconds": 0.0, "last_used": 0.0}
 
         afk_settings = self.get_all_settings()
-        self.tracker = ActivityTracker(initial_data=self.current_app_usage, 
+        self.tracker = ActivityTracker(initial_data=self.current_app_usage,
                                        afk_enabled=afk_settings["afk_enabled"],
                                        afk_timeout=afk_settings["afk_timeout"])
         self.last_save_time = time.time()
@@ -193,7 +200,6 @@ class AppLogic:
         self.blocked_apps[app_name] = {"limit": limit, "usage_offset": usage_offset}
         self.save_blocked_apps()
         self.ui.update_tracked_apps_display()  # Tell the UI to refresh
-        messagebox.showinfo("Success", f"Limit for {app_name} set to {limit} minutes.")
 
     def remove_limit(self, app_name):
         """Removes the time limit for a given application."""
@@ -206,15 +212,14 @@ class AppLogic:
                 messagebox.showerror("Authentication Failed", "Incorrect password. Limit removal aborted.")
                 return
 
-        if messagebox.askyesno("Confirm Removal", f"Are you sure you want to remove the limit for {app_name}?"):
-            if app_name in self.blocked_apps:
-                del self.blocked_apps[app_name]
-                self.save_blocked_apps()
-                if app_name in self.blocked_for_today:
-                    del self.blocked_for_today[app_name]
-                    self.save_blocked_state()
-                self.ui.update_tracked_apps_display()
-                messagebox.showinfo("Removed", f"Limit for {app_name} removed.")
+        # Proceed with removal without a confirmation dialog
+        if app_name in self.blocked_apps:
+            del self.blocked_apps[app_name]
+            self.save_blocked_apps()
+            if app_name in self.blocked_for_today:
+                del self.blocked_for_today[app_name]
+                self.save_blocked_state()
+            self.ui.update_tracked_apps_display()
 
     def perform_daily_reset(self):
         """
@@ -240,6 +245,37 @@ class AppLogic:
         self.save_blocked_state()
         print("[AppLogic] Daily reset complete.")
 
+    def get_schedules(self):
+        return self.schedules
+
+    def load_schedules(self):
+        if not os.path.exists(SCHEDULES_FILE): return []
+        try:
+            with open(SCHEDULES_FILE, "r") as f:
+                return json.load(f)
+        except json.JSONDecodeError:
+            print(f"Error reading {SCHEDULES_FILE}. Returning empty list.")
+            return []
+
+    def save_schedules(self):
+        with open(SCHEDULES_FILE, "w") as f:
+            json.dump(self.schedules, f, indent=4)
+
+    def add_schedule_entry(self, schedule):
+        self.schedules.append(schedule)
+        self.save_schedules()
+
+    def update_schedule_entry(self, updated_schedule):
+        for i, schedule in enumerate(self.schedules):
+            if schedule["id"] == updated_schedule["id"]:
+                self.schedules[i] = updated_schedule
+                self.save_schedules()
+                return
+
+    def delete_schedule_entry(self, schedule_id):
+        self.schedules = [s for s in self.schedules if s["id"] != schedule_id]
+        self.save_schedules()
+
     def monitor_and_update_loop(self):
         """
         The main application loop. Fetches data, updates UI, and checks for blocking.
@@ -262,9 +298,9 @@ class AppLogic:
             # Check if current time has crossed the reset time since the last check
             if (current_datetime >= scheduled_reset_datetime_for_today and
                 self.last_reset_check_datetime < scheduled_reset_datetime_for_today) or \
-               (current_datetime < scheduled_reset_datetime_for_today and 
+               (current_datetime < scheduled_reset_datetime_for_today and
                 self.last_reset_check_datetime.date() < current_datetime.date() ):
-                
+
                 # print("[AppLogic] Daily reset triggered by monitor_and_update_loop.") # Removed debug print
                 self.perform_daily_reset()
                 self.ui.update_tracked_apps_display() # Refresh UI to show reset timers
@@ -276,6 +312,9 @@ class AppLogic:
         # Check and unblock apps based on daily reset settings
         if self.daily_reset_enabled:
             self._check_and_block_apps() # This now handles daily reset for blocked state
+
+        # Apply schedules
+        self._apply_schedules()
 
         # Sort applications by 'last_used' timestamp in descending order and take the top 10
         sorted_apps = sorted(
@@ -297,6 +336,57 @@ class AppLogic:
 
         self.ui.after(2000, self.monitor_and_update_loop) # Changed from 3000 to 2000 milliseconds
 
+    def _apply_schedules(self):
+        """Applies scheduled time limits to applications."""
+        current_datetime = datetime.datetime.now()
+        current_time = current_datetime.time()
+        current_day = current_datetime.strftime("%A") # e.g., "Monday"
+
+        apps_to_block_now = set()
+        apps_to_unblock_now = set()
+
+        for schedule in self.schedules:
+            schedule_days = schedule.get("days", [])
+
+            if current_day in schedule_days:
+                start_time_obj = datetime.time(schedule.get("start_hour", 0), schedule.get("start_minute", 0))
+                end_time_obj = datetime.time(schedule.get("end_hour", 0), schedule.get("end_minute", 0))
+
+                if start_time_obj <= current_time < end_time_obj:
+                    # Schedule is active right now
+                    for app in schedule.get("apps", []):
+                        apps_to_block_now.add(app)
+                else:
+                    # Schedule is not active, any apps it blocked should be unblocked
+                    for app in schedule.get("apps", []):
+                        apps_to_unblock_now.add(app)
+            else:
+                # Schedule is not for today, any apps it blocked should be unblocked
+                for app in schedule.get("apps", []):
+                    apps_to_unblock_now.add(app)
+
+        # Block applications that need to be blocked
+        for app_name in apps_to_block_now:
+            if app_name not in self.scheduled_blocked_apps: # Only block if not already blocked by schedule
+                self._close_application(app_name)
+                self.scheduled_blocked_apps.add(app_name)
+
+        # Unblock applications that need to be unblocked
+        for app_name in apps_to_unblock_now:
+            if app_name in self.scheduled_blocked_apps: # Only unblock if currently blocked by schedule
+                # Make sure no other active schedule is still blocking this app
+                still_blocked_by_other_schedule = False
+                for other_schedule in self.schedules:
+                    other_schedule_days = other_schedule.get("days", [])
+                    if current_day in other_schedule_days:
+                        start_time_obj = datetime.time(other_schedule.get("start_hour", 0), other_schedule.get("start_minute", 0))
+                        end_time_obj = datetime.time(other_schedule.get("end_hour", 0), other_schedule.get("end_minute", 0))
+                        if start_time_obj <= current_time < end_time_obj and app_name in other_schedule.get("apps", []):
+                            still_blocked_by_other_schedule = True
+                            break
+                if not still_blocked_by_other_schedule:
+                    self.scheduled_blocked_apps.remove(app_name)
+
     def _hash_password(self, password):
         """Hashes a password using SHA256."""
         if not password: return None
@@ -306,59 +396,97 @@ class AppLogic:
         """Verifies a plain password against a hashed password."""
         return self._hash_password(plain_password) == hashed_password
 
+    # In logic.py, inside the AppLogic class
+    # Delete your old _check_and_block_apps and replace it with this
+
     def _check_and_block_apps(self):
-        current_datetime = datetime.datetime.now()
-        current_date = current_datetime.date().isoformat()
-        reset_time_today = current_datetime.replace(hour=self.daily_reset_hour, minute=self.daily_reset_minute, second=0, microsecond=0)
-
-        apps_to_unblock = []
-        for app, block_date_str in self.blocked_for_today.items():
-            block_date = datetime.datetime.strptime(block_date_str, "%Y-%m-%d").date()
-            if block_date < current_datetime.date():
-                apps_to_unblock.append(app)
-            elif block_date == current_datetime.date() and current_datetime >= reset_time_today and block_date_str == current_date:
-                # If blocked today, but past reset time, unblock for the next cycle of the day
-                apps_to_unblock.append(app)
-
-        if apps_to_unblock:
-            for app in apps_to_unblock:
-                del self.blocked_for_today[app]
-            self.save_blocked_state()
-
+        """
+        Checks for both time limit violations and scheduled blocks.
+        Closes applications that violate any rule.
+        """
         running_processes = {p.name() for p in psutil.process_iter(['name'])}
+        apps_to_close = set()
 
+        # --- 1. Check for scheduled blocks ---
+        current_dt = datetime.datetime.now()
+        current_day_str = current_dt.strftime('%a')  # Mon, Tue, etc.
+        current_time_str = current_dt.strftime('%H:%M')
+
+        for schedule in self.schedules:
+            if current_day_str in schedule['days']:
+                if schedule['start_time'] <= current_time_str < schedule['end_time']:
+                    if schedule['app_name'] in running_processes:
+                        apps_to_close.add(schedule['app_name'])
+
+        # --- 2. Check for time limit blocks ---
+        # (This part is similar to your old method but integrated here)
         for app, limit_info in self.blocked_apps.items():
-            limit = limit_info["limit"]
-            usage_offset = limit_info["usage_offset"]
-
-            # Check if app is currently blocked for today based on current reset time
-            is_currently_blocked_for_this_cycle = False
-            if app in self.blocked_for_today:
-                block_date = datetime.datetime.strptime(self.blocked_for_today[app], "%Y-%m-%d").date()
-                if block_date == current_datetime.date():
-                    # If blocked today, and current time is before reset time, it's still blocked
-                    if current_datetime < reset_time_today:
-                        is_currently_blocked_for_this_cycle = True
-                else:
-                    # If blocked on a previous day, it should have been unblocked by now
-                    pass # This case should be handled by apps_to_unblock logic
-
-            if is_currently_blocked_for_this_cycle:
+            # If app is already blocked for today, add to close list and continue
+            if self.blocked_for_today.get(app) == datetime.date.today().isoformat():
                 if app in running_processes:
-                    self._close_application(app)
+                    apps_to_close.add(app)
                 continue
 
+            # Check if usage exceeds limit
             total_app_usage_seconds = self.current_app_usage.get(app, {}).get("total_seconds", 0)
+            usage_offset = limit_info.get("usage_offset", 0.0)
             current_usage_towards_limit = total_app_usage_seconds - usage_offset
 
-            if (current_usage_towards_limit / 60) > limit:
-                # print(f"Usage for {app} ({current_usage_towards_limit / 60:.1f} min) exceeds limit ({limit} min). Blocking.") # Removed debug print
-                self._close_application(app)
-                # Store the blocking date as current date, will be unblocked based on daily reset logic
-                self.blocked_for_today[app] = current_date
+            if (current_usage_towards_limit / 60) > limit_info["limit"]:
+                # Block the app for the rest of the day
+                self.blocked_for_today[app] = datetime.date.today().isoformat()
                 self.save_blocked_state()
                 messagebox.showwarning("Application Blocked",
-                                       f"{app} has been blocked for exceeding its time limit of {limit} minutes.")
+                                       f"{app} has been blocked for exceeding its time limit of {limit_info['limit']} minutes.")
+                if app in running_processes:
+                    apps_to_close.add(app)
+
+        # --- 3. Close all apps identified for blocking ---
+        for app_name in apps_to_close:
+            self._close_application(app_name)
+
+    def add_schedule(self, app_name, days, start_time, end_time):
+        """Adds a new schedule rule."""
+        self.schedules.append({
+            "app_name": app_name,
+            "days": days,
+            "start_time": start_time,
+            "end_time": end_time
+        })
+        self.save_schedules()
+        print(f"Schedule for {app_name} added.")  # Log to console
+
+    def remove_schedule(self, index):
+        """Removes a schedule rule by its index."""
+        if 0 <= index < len(self.schedules):
+            removed = self.schedules.pop(index)
+            self.save_schedules()
+            print(f"Schedule for {removed['app_name']} removed.")  # Log to console
+
+    def save_schedules(self):
+        """Saves the current list of schedules to the settings file."""
+        all_settings = {}
+        if os.path.exists(SETTINGS_FILE):
+            try:
+                with open(SETTINGS_FILE, "r") as f:
+                    all_settings = json.load(f)
+            except json.JSONDecodeError:
+                pass  # If file is corrupt, it will be overwritten
+
+        all_settings["schedules"] = self.schedules
+        with open(SETTINGS_FILE, "w") as f:
+            json.dump(all_settings, f, indent=4)
+
+    def load_schedules(self):
+        """Loads schedules from the settings file."""
+        if not os.path.exists(SETTINGS_FILE):
+            return []
+        try:
+            with open(SETTINGS_FILE, "r") as f:
+                all_settings = json.load(f)
+                return all_settings.get("schedules", [])
+        except json.JSONDecodeError:
+            return []
 
     def _close_application(self, app_name):
         for process in psutil.process_iter(['name']):
@@ -378,7 +506,7 @@ class AppLogic:
                     all_settings = json.load(f)
             except json.JSONDecodeError:
                 print(f"Warning: Could not read {SETTINGS_FILE}. Creating new settings.")
-        
+
         # Update only the blocked_apps section
         all_settings["blocked_apps"] = self.blocked_apps
 
@@ -483,3 +611,8 @@ class AppLogic:
         except (json.JSONDecodeError, AttributeError, ValueError) as e:
             print(f"Error loading usage data: {e}. Returning empty.")
             return {}
+
+    def get_all_tracked_apps(self):
+        """Returns a list of all application names that have been tracked or have limits set."""
+        all_apps = set(self.current_app_usage.keys()) | set(self.blocked_apps.keys())
+        return sorted(list(all_apps))
