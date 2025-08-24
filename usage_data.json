@@ -1,33 +1,49 @@
 {
-    "last_usage_save_timestamp": "2025-08-23T19:59:54.886781",
+    "last_usage_save_timestamp": "2025-08-24T14:05:17.634650",
     "usage": {
         "python.exe": {
-            "total_seconds": 28.758012771606445,
-            "last_used": 1755968394.1982086
+            "total_seconds": 118.13956141471863,
+            "last_used": 1756033510.36225
         },
         "Obsidian.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1755967268.9343112
+            "total_seconds": 76.02072048187256,
+            "last_used": 1756033514.3637328
         },
         "seelen-ui.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1755959700.8386827
+            "total_seconds": 2.0002822875976562,
+            "last_used": 1756033460.351713
         },
         "firefox.exe": {
             "total_seconds": 0.0,
             "last_used": 1755959700.8386827
         },
         "msedge.exe": {
-            "total_seconds": 6.001276969909668,
+            "total_seconds": 0.0,
             "last_used": 1755968389.464324
         },
         "YouTube Music.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1755968202.0741086
+            "total_seconds": 268.0509469509125,
+            "last_used": 1756033454.3508525
         },
         "Discord.exe": {
-            "total_seconds": 10.002031087875366,
-            "last_used": 1755968383.4630415
+            "total_seconds": 32.566657304763794,
+            "last_used": 1756032893.2826817
+        },
+        "mintty.exe": {
+            "total_seconds": 0.0,
+            "last_used": 1755971282.6782262
+        },
+        "PowerToys.PowerLauncher.exe": {
+            "total_seconds": 2.0003182888031006,
+            "last_used": 1756033026.262419
+        },
+        "Telegram.exe": {
+            "total_seconds": 138.0283432006836,
+            "last_used": 1756033470.3535342
+        },
+        "pycharm64.exe": {
+            "total_seconds": 1.9660520553588867,
+            "last_used": 1756033516.3297882
         }
     }
 }

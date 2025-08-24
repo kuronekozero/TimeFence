@@ -81,6 +81,31 @@ class AppLogic:
             return {"afk_enabled": True, "afk_timeout": 60,
                     "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0}
 
+    def save_general_settings(self, new_settings):
+        """
+        Safely saves general settings by reading the existing file first
+        to preserve other keys like 'blocked_apps'.
+        """
+        all_settings = {}
+        if os.path.exists(SETTINGS_FILE):
+            try:
+                with open(SETTINGS_FILE, "r") as f:
+                    all_settings = json.load(f)
+            except json.JSONDecodeError:
+                print(f"Warning: Could not read {SETTINGS_FILE} while saving. A new file will be created.")
+
+        # Update the settings with the new values
+        all_settings.update(new_settings)
+
+        # Write the complete settings object back to the file
+        with open(SETTINGS_FILE, "w") as f:
+            json.dump(all_settings, f, indent=4)
+
+        print("Settings saved.")
+        # After saving, tell the logic to refresh its internal state
+        self.refresh_afk_settings()
+        self.refresh_daily_reset_settings()
+
     def refresh_afk_settings(self):
         """Reloads AFK settings and updates the tracker if it's running."""
         afk_settings = self.get_all_settings()

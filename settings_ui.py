@@ -1,6 +1,7 @@
 import customtkinter as ctk
 import json
 import os
+from tkinter import messagebox
 
 # --- Style Constants (Mirrored from UI.py for consistency) ---
 BG_MAIN = "#1E1E1E"
@@ -142,20 +143,43 @@ class SettingsUI(ctk.CTkFrame):
             self.daily_reset_format_label.configure(state="disabled", text_color=TEXT_SECONDARY)
 
     def _save_settings(self):
-        settings = {
-            "afk_enabled": self.afk_enabled_var.get(),
-            "afk_timeout": int(self.afk_timeout_entry.get()) if self.afk_enabled_var.get() else 0,
-            "daily_reset_enabled": self.daily_reset_enabled_var.get(),
-            "daily_reset_hour": int(self.daily_reset_hour_entry.get()) if self.daily_reset_enabled_var.get() else 0,
-            "daily_reset_minute": int(self.daily_reset_minute_entry.get()) if self.daily_reset_enabled_var.get() else 0
-        }
-        with open(SETTINGS_FILE, "w") as f:
-            json.dump(settings, f, indent=4)
-        print("Settings saved.")
-        if hasattr(self.app_logic, 'refresh_afk_settings'):
-            self.app_logic.refresh_afk_settings()
-        if hasattr(self.app_logic, 'refresh_daily_reset_settings'):
-            self.app_logic.refresh_daily_reset_settings()
+        """
+        Gathers settings from the UI and tells AppLogic to handle the save.
+        This prevents this UI class from overwriting the settings file directly.
+        """
+        try:
+            # --- Validate user input before saving ---
+            timeout_str = self.afk_timeout_entry.get()
+            hour_str = self.daily_reset_hour_entry.get()
+            minute_str = self.daily_reset_minute_entry.get()
+
+            if not (timeout_str.isdigit() and hour_str.isdigit() and minute_str.isdigit()):
+                messagebox.showerror("Invalid Input", "Timeout, hour, and minute must be whole numbers.")
+                return
+
+            hour = int(hour_str)
+            minute = int(minute_str)
+
+            if not (0 <= hour <= 23 and 0 <= minute <= 59):
+                messagebox.showerror("Invalid Time", "Please enter a valid time (Hour: 0-23, Minute: 0-59).")
+                return
+
+            # --- Gather settings into a dictionary ---
+            settings_to_save = {
+                "afk_enabled": self.afk_enabled_var.get(),
+                "afk_timeout": int(timeout_str),
+                "daily_reset_enabled": self.daily_reset_enabled_var.get(),
+                "daily_reset_hour": hour,
+                "daily_reset_minute": minute
+            }
+
+            # --- Call the safe save method in AppLogic ---
+            self.app_logic.save_general_settings(settings_to_save)
+
+            messagebox.showinfo("Success", "Settings have been saved successfully.")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"An unexpected error occurred while saving settings:\n{e}")
 
     def load_settings(self):
         if os.path.exists(SETTINGS_FILE):
