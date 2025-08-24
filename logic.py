@@ -5,6 +5,7 @@ import os
 import psutil
 import time
 import hashlib # For password hashing
+import uuid # For unique schedule IDs
 from tkinter import messagebox
 
 from watcher import ActivityTracker
@@ -309,12 +310,9 @@ class AppLogic:
             # Update last check time
             self.last_reset_check_datetime = current_datetime
 
-        # Check and unblock apps based on daily reset settings
-        if self.daily_reset_enabled:
-            self._check_and_block_apps() # This now handles daily reset for blocked state
+        # This now handles daily reset for blocked state and schedule checks
+        self._check_and_block_apps()
 
-        # Apply schedules
-        self._apply_schedules()
 
         # Sort applications by 'last_used' timestamp in descending order and take the top 10
         sorted_apps = sorted(
@@ -409,14 +407,15 @@ class AppLogic:
 
         # --- 1. Check for scheduled blocks ---
         current_dt = datetime.datetime.now()
-        current_day_str = current_dt.strftime('%a')  # Mon, Tue, etc.
+        current_date_str = current_dt.strftime('%Y-%m-%d')
         current_time_str = current_dt.strftime('%H:%M')
 
         for schedule in self.schedules:
-            if current_day_str in schedule['days']:
-                if schedule['start_time'] <= current_time_str < schedule['end_time']:
-                    if schedule['app_name'] in running_processes:
-                        apps_to_close.add(schedule['app_name'])
+            if schedule.get('date') == current_date_str:
+                if schedule.get('start_time') <= current_time_str < schedule.get('end_time'):
+                    for app_name in schedule.get('app_names', []):
+                        if app_name in running_processes:
+                            apps_to_close.add(app_name)
 
         # --- 2. Check for time limit blocks ---
         # (This part is similar to your old method but integrated here)
@@ -445,23 +444,46 @@ class AppLogic:
         for app_name in apps_to_close:
             self._close_application(app_name)
 
-    def add_schedule(self, app_name, days, start_time, end_time):
-        """Adds a new schedule rule."""
-        self.schedules.append({
-            "app_name": app_name,
-            "days": days,
+    def add_schedule(self, app_names, date, start_time, end_time):
+        """Adds a new schedule rule with a unique ID."""
+        new_schedule = {
+            "id": str(uuid.uuid4()), # Generate a unique ID
+            "app_names": app_names,
+            "date": date,
             "start_time": start_time,
             "end_time": end_time
-        })
+        }
+        self.schedules.append(new_schedule)
         self.save_schedules()
-        print(f"Schedule for {app_name} added.")  # Log to console
+        print(f"Schedule for {', '.join(app_names)} on {date} added.")  # Log to console
 
-    def remove_schedule(self, index):
-        """Removes a schedule rule by its index."""
-        if 0 <= index < len(self.schedules):
-            removed = self.schedules.pop(index)
+    def update_schedule(self, schedule_id, updated_data):
+        """Updates an existing schedule rule identified by its ID."""
+        for i, schedule in enumerate(self.schedules):
+            if schedule.get("id") == schedule_id:
+                # Update the dictionary, but keep the original ID
+                self.schedules[i].update(updated_data)
+                self.schedules[i]["id"] = schedule_id
+                self.save_schedules()
+                print(f"Schedule {schedule_id} updated.")
+                return
+        print(f"Warning: Schedule with ID {schedule_id} not found for update.")
+
+
+    def remove_schedule(self, schedule_id):
+        """Removes a schedule rule by its unique ID."""
+        schedule_found = False
+        for schedule in self.schedules:
+            if schedule.get("id") == schedule_id:
+                self.schedules.remove(schedule)
+                schedule_found = True
+                break
+        if schedule_found:
             self.save_schedules()
-            print(f"Schedule for {removed['app_name']} removed.")  # Log to console
+            print(f"Schedule {schedule_id} removed.")
+        else:
+            print(f"Warning: Schedule with ID {schedule_id} not found for removal.")
+
 
     def save_schedules(self):
         """Saves the current list of schedules to the settings file."""

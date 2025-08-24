@@ -1,32 +1,32 @@
 {
-    "last_usage_save_timestamp": "2025-08-24T21:21:00.301540",
+    "last_usage_save_timestamp": "2025-08-25T00:43:21.887604",
     "usage": {
         "python.exe": {
-            "total_seconds": 1997.7321405410767,
-            "last_used": 1756059189.8734887
+            "total_seconds": 568.7682745456696,
+            "last_used": 1756071801.3770397
         },
         "Obsidian.exe": {
-            "total_seconds": 443.02487325668335,
+            "total_seconds": 0.0,
             "last_used": 1756058293.6995142
         },
         "seelen-ui.exe": {
-            "total_seconds": 6.001004934310913,
-            "last_used": 1756046594.432142
+            "total_seconds": 2.000352144241333,
+            "last_used": 1756071174.959399
         },
         "firefox.exe": {
-            "total_seconds": 58.011337995529175,
+            "total_seconds": 0.0,
             "last_used": 1756035052.9947374
         },
         "msedge.exe": {
-            "total_seconds": 115.10951375961304,
+            "total_seconds": 0.0,
             "last_used": 1756059191.8741007
         },
         "YouTube Music.exe": {
-            "total_seconds": 298.05662202835083,
+            "total_seconds": 0.0,
             "last_used": 1756048277.8086646
         },
         "Discord.exe": {
-            "total_seconds": 113.96426367759705,
+            "total_seconds": 0.0,
             "last_used": 1756057180.0575612
         },
         "mintty.exe": {
@@ -34,20 +34,20 @@
             "last_used": 1755971282.6782262
         },
         "PowerToys.PowerLauncher.exe": {
-            "total_seconds": 2.0003182888031006,
-            "last_used": 1756033026.262419
+            "total_seconds": 6.001608848571777,
+            "last_used": 1756071280.986432
         },
         "Telegram.exe": {
-            "total_seconds": 205.80043244361877,
-            "last_used": 1756059659.0707903
+            "total_seconds": 10.003954887390137,
+            "last_used": 1756071284.9881344
         },
         "pycharm64.exe": {
-            "total_seconds": 113.1281909942627,
-            "last_used": 1756058295.7003644
+            "total_seconds": 8.002127885818481,
+            "last_used": 1756070746.7403789
         },
         "Cursor.exe": {
-            "total_seconds": 2470.6029710769653,
-            "last_used": 1756054384.3171844
+            "total_seconds": 530.3490452766418,
+            "last_used": 1756071536.755688
         }
     }
 }
