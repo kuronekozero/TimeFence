@@ -158,11 +158,11 @@ class ActivityTracker:
                         activity_message = f"Switched to: [App: {app_name}] [Title: {window_title}]"
                     elif app_name:
                         activity_message = f"Switched to: [App: {app_name}]"
-                    
-                    self.last_activity_report = activity_message
-                    # This activity_message will be returned by get_last_activity for logic.py
-                    # I will add a new attribute to store this for retrieval by logic.py
-                    self._last_detailed_activity = activity_message
+
+                    # Only update if the activity message is new and not empty
+                    if activity_message and activity_message != self.last_activity_report:
+                        self.last_activity_report = activity_message
+                        self._last_detailed_activity = activity_message
             
             time.sleep(PULSE_TIME_SECONDS)
 
@@ -171,7 +171,6 @@ class ActivityTracker:
     def get_last_detailed_activity(self):
         # Return the last detailed activity message and clear it
         activity = getattr(self, '_last_detailed_activity', "")
-        self._last_detailed_activity = "" # Clear after retrieval
         return activity
 
     def start(self):

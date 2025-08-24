@@ -1,13 +1,10 @@
 {
-    "afk_enabled": false,
-    "afk_timeout": 0,
+    "afk_enabled": true,
+    "afk_timeout": 60,
     "daily_reset_enabled": true,
     "daily_reset_hour": 0,
     "daily_reset_minute": 0,
-    "blocked_apps": {
-        "Discord.exe": {
-            "limit": 60,
-            "usage_offset": 0.0
-        }
-    }
+    "password_enabled": true,
+    "hashed_password": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "settings_password_enabled": true
 }

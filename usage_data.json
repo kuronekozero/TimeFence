@@ -1,33 +1,33 @@
 {
-    "last_usage_save_timestamp": "2025-08-24T14:05:17.634650",
+    "last_usage_save_timestamp": "2025-08-24T18:11:19.059607",
     "usage": {
         "python.exe": {
-            "total_seconds": 118.13956141471863,
-            "last_used": 1756033510.36225
+            "total_seconds": 1540.0792729854584,
+            "last_used": 1756048278.3620958
         },
         "Obsidian.exe": {
-            "total_seconds": 76.02072048187256,
-            "last_used": 1756033514.3637328
+            "total_seconds": 297.3526587486267,
+            "last_used": 1756046498.326657
         },
         "seelen-ui.exe": {
-            "total_seconds": 2.0002822875976562,
-            "last_used": 1756033460.351713
+            "total_seconds": 6.001004934310913,
+            "last_used": 1756046594.432142
         },
         "firefox.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1755959700.8386827
+            "total_seconds": 58.011337995529175,
+            "last_used": 1756035052.9947374
         },
         "msedge.exe": {
             "total_seconds": 0.0,
             "last_used": 1755968389.464324
         },
         "YouTube Music.exe": {
-            "total_seconds": 268.0509469509125,
-            "last_used": 1756033454.3508525
+            "total_seconds": 298.05662202835083,
+            "last_used": 1756048277.8086646
         },
         "Discord.exe": {
-            "total_seconds": 32.566657304763794,
-            "last_used": 1756032893.2826817
+            "total_seconds": 97.96009540557861,
+            "last_used": 1756038563.7121465
         },
         "mintty.exe": {
             "total_seconds": 0.0,
@@ -42,8 +42,12 @@
             "last_used": 1756033470.3535342
         },
         "pycharm64.exe": {
-            "total_seconds": 1.9660520553588867,
-            "last_used": 1756033516.3297882
+            "total_seconds": 65.08562183380127,
+            "last_used": 1756047611.3327417
+        },
+        "Cursor.exe": {
+            "total_seconds": 2278.924029827118,
+            "last_used": 1756048189.261041
         }
     }
 }

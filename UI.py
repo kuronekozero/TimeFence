@@ -5,11 +5,13 @@ import customtkinter as ctk
 import tkinter as tk
 from tkinter import filedialog
 import datetime
+from tkinter import messagebox # Added for password dialog
 
 from logic import AppLogic
 from statistics_ui import StatisticsUI
 from settings_ui import SettingsUI
 from activities_ui import ActivitiesUI
+from settings_ui import PasswordInputDialog # Import PasswordInputDialog directly
 
 # --- Style Constants ---
 # 🎨 Color Palette
@@ -136,13 +138,24 @@ class App(ctk.CTk):
         return dashboard_frame
 
     def _clear_main_content(self):
-        """Clears all widgets from the main content frame."""
-        if self.current_view:
-            self.current_view.grid_forget() # Use grid_forget to hide without destroying
-        # self.current_view = None # No need to set to None here if we're not destroying
+        """Clears all widgets from the main content frame, handling unsaved settings if present."""
+        if hasattr(self, '_settings_content_frame') and self._settings_content_frame.winfo_exists():
+            if self._settings_content_frame.has_unsaved_changes():
+                result = self._settings_content_frame.show_unsaved_changes_dialog()
+                if result == "save":
+                    self._settings_content_frame._save_settings()
+                elif result == "return":
+                    return False # Prevent changing view
+                # If "discard", do nothing and proceed to clear
+        
+        if self.current_view: # Only forget if a view is currently displayed
+            for widget in self.main_content_frame.winfo_children():
+                widget.destroy() # Destroy widgets instead of forgetting to properly clean up
+        return True # Allow changing view
 
     def show_dashboard_view(self):
-        self._clear_main_content()
+        if not self._clear_main_content():
+            return # User chose to return to settings
         # Create the dashboard view if it doesn't exist, or re-use it
         if not hasattr(self, '_dashboard_content_frame') or not self._dashboard_content_frame.winfo_exists():
             self._dashboard_content_frame = self._create_dashboard_view()
@@ -153,7 +166,8 @@ class App(ctk.CTk):
         self.update_tracked_apps_display() # Force an update of the dashboard display
 
     def show_statistics_view(self):
-        self._clear_main_content()
+        if not self._clear_main_content():
+            return # User chose to return to settings
         # Create the statistics view if it doesn't exist, or re-use it
         if not hasattr(self, '_statistics_content_frame') or not self._statistics_content_frame.winfo_exists():
             self._statistics_content_frame = StatisticsUI(self.main_content_frame, fg_color="transparent")
@@ -161,7 +175,8 @@ class App(ctk.CTk):
         self.current_view.grid(row=0, column=0, sticky="nsew")
 
     def show_activities_view(self):
-        self._clear_main_content()
+        if not self._clear_main_content():
+            return # User chose to return to settings
         # Create the activities view if it doesn't exist, or re-use it
         if not hasattr(self, '_activities_content_frame') or not self._activities_content_frame.winfo_exists():
             self._activities_content_frame = ActivitiesUI(self.main_content_frame, fg_color="transparent")
@@ -170,7 +185,22 @@ class App(ctk.CTk):
         self.current_view.grid(row=0, column=0, sticky="nsew")
 
     def show_settings_view(self):
-        self._clear_main_content()
+        # Check if password protection for settings is enabled
+        if self.logic.settings_password_enabled:
+            # If password_enabled is True, and hashed_password exists, prompt for password
+            if self.logic.hashed_password:
+                dialog = PasswordInputDialog(self, title="Settings Password", prompt="Enter password to access settings:")
+                entered_password = dialog.get_input()
+
+                if not self.logic._verify_password(entered_password, self.logic.hashed_password):
+                    messagebox.showerror("Authentication Failed", "Incorrect password. Access denied.")
+                    return
+            else:
+                messagebox.showwarning("Security Warning", "Please set a main password first to protect settings.")
+                return
+
+        if not self._clear_main_content():
+            return # User chose to return to settings
         # Create the settings view if it doesn't exist, or re-use it
         if not hasattr(self, '_settings_content_frame') or not self._settings_content_frame.winfo_exists():
             self._settings_content_frame = SettingsUI(self.main_content_frame, app_logic=self.logic)
@@ -283,6 +313,17 @@ class App(ctk.CTk):
         self.update_tracked_apps_display()
 
     def on_closing(self):
+        """Handles application closing, checking for unsaved settings."""
+        if hasattr(self, '_settings_content_frame') and self._settings_content_frame.winfo_exists():
+            if self._settings_content_frame.has_unsaved_changes():
+                result = self._settings_content_frame.show_unsaved_changes_dialog()
+                if result == "save":
+                    self._settings_content_frame._save_settings()
+                elif result == "return":
+                    # User chose to return, so don't close the app
+                    return
+                # If "discard", proceed to close without saving
+
         self.logic.stop_tracker()
         self.destroy()
 

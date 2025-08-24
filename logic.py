@@ -4,10 +4,11 @@ import json
 import os
 import psutil
 import time
+import hashlib # For password hashing
 from tkinter import messagebox
 
 from watcher import ActivityTracker
-from settings_ui import SETTINGS_FILE # Import SETTINGS_FILE from settings_ui.py
+from settings_ui import SETTINGS_FILE, PasswordInputDialog # Import PasswordInputDialog
 
 # SETTINGS_FILE = "settings.json" # This is now imported from settings_ui.py
 BLOCKED_STATE_FILE = "blocked_state.json"
@@ -37,6 +38,11 @@ class AppLogic:
         self.daily_reset_hour = all_settings.get("daily_reset_hour", 0)
         self.daily_reset_minute = all_settings.get("daily_reset_minute", 0)
 
+        # Password Protection Settings
+        self.password_enabled = all_settings.get("password_enabled", False)
+        self.hashed_password = all_settings.get("hashed_password", None)
+        self.settings_password_enabled = all_settings.get("settings_password_enabled", False)
+
         # Now load usage data, which can depend on the daily reset settings
         self.current_app_usage = self.load_usage_data()
 
@@ -56,6 +62,8 @@ class AppLogic:
         # Immediately synchronize tracker with initial loaded usage data
         self.tracker.sync_usage_data(self.current_app_usage)
 
+        self._last_ui_activity_message_sent = "" # Initialize last message sent to UI
+
     def start_tracker(self):
         """Starts the activity tracker and the main monitoring loop."""
         self.tracker.start()
@@ -65,7 +73,9 @@ class AppLogic:
         """Loads all application settings from the settings file."""
         if not os.path.exists(SETTINGS_FILE):
             return {"afk_enabled": True, "afk_timeout": 60,
-                    "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0} # Default settings
+                    "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0,
+                    "password_enabled": False, "hashed_password": None,
+                    "settings_password_enabled": False} # Default settings for new password protected settings
         try:
             with open(SETTINGS_FILE, "r") as f:
                 all_settings = json.load(f)
@@ -74,12 +84,17 @@ class AppLogic:
                     "afk_timeout": all_settings.get("afk_timeout", 60),
                     "daily_reset_enabled": all_settings.get("daily_reset_enabled", True),
                     "daily_reset_hour": all_settings.get("daily_reset_hour", 0),
-                    "daily_reset_minute": all_settings.get("daily_reset_minute", 0)
+                    "daily_reset_minute": all_settings.get("daily_reset_minute", 0),
+                    "password_enabled": all_settings.get("password_enabled", False),
+                    "hashed_password": all_settings.get("hashed_password", None),
+                    "settings_password_enabled": all_settings.get("settings_password_enabled", False)
                 }
         except json.JSONDecodeError:
             print(f"Error reading {SETTINGS_FILE}. Using default all settings.")
             return {"afk_enabled": True, "afk_timeout": 60,
-                    "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0}
+                    "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0,
+                    "password_enabled": False, "hashed_password": None,
+                    "settings_password_enabled": False} # Default settings for new password protected settings
 
     def save_general_settings(self, new_settings):
         """
@@ -97,6 +112,16 @@ class AppLogic:
         # Update the settings with the new values
         all_settings.update(new_settings)
 
+        # Update password settings directly as validation and hashing are done in UI
+        self.password_enabled = new_settings.get("password_enabled", self.password_enabled)
+        self.hashed_password = new_settings.get("hashed_password", self.hashed_password)
+        self.settings_password_enabled = new_settings.get("settings_password_enabled", self.settings_password_enabled)
+
+        # Ensure 'password_enabled' and 'hashed_password' are correctly set in all_settings for saving
+        all_settings["password_enabled"] = self.password_enabled
+        all_settings["hashed_password"] = self.hashed_password
+        all_settings["settings_password_enabled"] = self.settings_password_enabled
+
         # Write the complete settings object back to the file
         with open(SETTINGS_FILE, "w") as f:
             json.dump(all_settings, f, indent=4)
@@ -105,6 +130,9 @@ class AppLogic:
         # After saving, tell the logic to refresh its internal state
         self.refresh_afk_settings()
         self.refresh_daily_reset_settings()
+        # Refresh password settings after saving
+        self.refresh_password_settings()
+        self.refresh_settings_access_password_settings()
 
     def refresh_afk_settings(self):
         """Reloads AFK settings and updates the tracker if it's running."""
@@ -124,6 +152,19 @@ class AppLogic:
         self.daily_reset_hour = all_settings.get("daily_reset_hour", 0)
         self.daily_reset_minute = all_settings.get("daily_reset_minute", 0)
         print(f"[AppLogic] Daily reset settings refreshed: Enabled={self.daily_reset_enabled}, Time={self.daily_reset_hour:02d}:{self.daily_reset_minute:02d}")
+
+    def refresh_password_settings(self):
+        """Reloads password protection settings."""
+        all_settings = self.get_all_settings()
+        self.password_enabled = all_settings.get("password_enabled", False)
+        self.hashed_password = all_settings.get("hashed_password", None)
+        print(f"[AppLogic] Password settings refreshed: Enabled={self.password_enabled}")
+
+    def refresh_settings_access_password_settings(self):
+        """Reloads settings access password protection settings."""
+        all_settings = self.get_all_settings()
+        self.settings_password_enabled = all_settings.get("settings_password_enabled", False)
+        print(f"[AppLogic] Settings access password protection refreshed: Enabled={self.settings_password_enabled}")
 
     def stop_tracker(self):
         """Stops the activity tracker and saves final data when the application is closed."""
@@ -156,6 +197,15 @@ class AppLogic:
 
     def remove_limit(self, app_name):
         """Removes the time limit for a given application."""
+        if self.password_enabled:
+            # Use CTkInputDialog for password input
+            dialog = PasswordInputDialog(self.ui, title="Password Required", prompt="Please enter your password to remove the limit:")
+            password = dialog.get_input()
+
+            if not self._verify_password(password, self.hashed_password):
+                messagebox.showerror("Authentication Failed", "Incorrect password. Limit removal aborted.")
+                return
+
         if messagebox.askyesno("Confirm Removal", f"Are you sure you want to remove the limit for {app_name}?"):
             if app_name in self.blocked_apps:
                 del self.blocked_apps[app_name]
@@ -198,8 +248,9 @@ class AppLogic:
 
         # Get latest activity for the Activities UI
         latest_activity = self.tracker.get_last_detailed_activity()
-        if self.activities_ui_instance:
+        if latest_activity and latest_activity != self._last_ui_activity_message_sent and self.activities_ui_instance:
             self.activities_ui_instance.add_activity_entry(latest_activity)
+            self._last_ui_activity_message_sent = latest_activity # Update the last message sent
         # I will also implement a direct call to activities_ui_instance.add_activity_entry from UI.py in the future
         # For now, this is a placeholder.
 
@@ -245,6 +296,15 @@ class AppLogic:
             # print("Periodically saved usage data.") # Removed debug print
 
         self.ui.after(2000, self.monitor_and_update_loop) # Changed from 3000 to 2000 milliseconds
+
+    def _hash_password(self, password):
+        """Hashes a password using SHA256."""
+        if not password: return None
+        return hashlib.sha256(password.encode()).hexdigest()
+
+    def _verify_password(self, plain_password, hashed_password):
+        """Verifies a plain password against a hashed password."""
+        return self._hash_password(plain_password) == hashed_password
 
     def _check_and_block_apps(self):
         current_datetime = datetime.datetime.now()
