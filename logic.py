@@ -10,6 +10,7 @@ from tkinter import messagebox
 
 from watcher import ActivityTracker
 from settings_ui import SETTINGS_FILE, PasswordInputDialog # Import PasswordInputDialog
+from notifications import NotificationManager # Import notification system
 
 # SETTINGS_FILE = "settings.json" # This is now imported from settings_ui.py
 BLOCKED_STATE_FILE = "blocked_state.json"
@@ -44,6 +45,11 @@ class AppLogic:
         self.password_enabled = all_settings.get("password_enabled", False)
         self.hashed_password = all_settings.get("hashed_password", None)
         self.settings_password_enabled = all_settings.get("settings_password_enabled", False)
+        
+        # Notification Settings
+        self.notifications_enabled = all_settings.get("notifications_enabled", True)
+        self.notification_times = all_settings.get("notification_times", [5])
+        self.sound_enabled = all_settings.get("sound_enabled", True)
 
         # Now load usage data, which can depend on the daily reset settings
         self.current_app_usage = self.load_usage_data()
@@ -75,10 +81,22 @@ class AppLogic:
         # Persistent activity log storage
         self.activity_log_entries = [] # Store all activity entries persistently
         self.activity_count = 0 # Keep track of total activities
+        
+        # Initialize notification manager (will be set up after UI is available)
+        self.notification_manager = None
 
+    def initialize_notification_manager(self):
+        """Initialize the notification manager after UI is available."""
+        if self.ui and not self.notification_manager:
+            self.notification_manager = NotificationManager(self.ui)
+            self.notification_manager.update_settings(self.notifications_enabled, self.notification_times, self.sound_enabled)
+            print(f"[AppLogic] Notification manager initialized")
+    
     def start_tracker(self):
         """Starts the activity tracker and the main monitoring loop."""
         self.tracker.start()
+        # Initialize notification manager now that UI is available
+        self.initialize_notification_manager()
         self.monitor_and_update_loop()
 
     def get_all_settings(self):
@@ -87,10 +105,18 @@ class AppLogic:
             return {"afk_enabled": True, "afk_timeout": 60,
                     "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0,
                     "password_enabled": False, "hashed_password": None,
-                    "settings_password_enabled": False} # Default settings for new password protected settings
+                    "settings_password_enabled": False,
+                    "notifications_enabled": True, "notification_times": [5], "sound_enabled": True} # Default settings including notifications
         try:
             with open(SETTINGS_FILE, "r") as f:
                 all_settings = json.load(f)
+                # Handle both old and new notification format
+                notification_times = all_settings.get("notification_times", None)
+                if notification_times is None:
+                    # Convert old format to new format
+                    old_minutes = all_settings.get("notification_minutes_before", 5)
+                    notification_times = [old_minutes]
+                
                 return {
                     "afk_enabled": all_settings.get("afk_enabled", True),
                     "afk_timeout": all_settings.get("afk_timeout", 60),
@@ -99,14 +125,18 @@ class AppLogic:
                     "daily_reset_minute": all_settings.get("daily_reset_minute", 0),
                     "password_enabled": all_settings.get("password_enabled", False),
                     "hashed_password": all_settings.get("hashed_password", None),
-                    "settings_password_enabled": all_settings.get("settings_password_enabled", False)
+                    "settings_password_enabled": all_settings.get("settings_password_enabled", False),
+                    "notifications_enabled": all_settings.get("notifications_enabled", True),
+                    "notification_times": notification_times,
+                    "sound_enabled": all_settings.get("sound_enabled", True)
                 }
         except json.JSONDecodeError:
             print(f"Error reading {SETTINGS_FILE}. Using default all settings.")
             return {"afk_enabled": True, "afk_timeout": 60,
                     "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0,
                     "password_enabled": False, "hashed_password": None,
-                    "settings_password_enabled": False} # Default settings for new password protected settings
+                    "settings_password_enabled": False,
+                    "notifications_enabled": True, "notification_times": [5], "sound_enabled": True} # Default settings including notifications
 
     def save_general_settings(self, new_settings):
         """
@@ -128,11 +158,19 @@ class AppLogic:
         self.password_enabled = new_settings.get("password_enabled", self.password_enabled)
         self.hashed_password = new_settings.get("hashed_password", self.hashed_password)
         self.settings_password_enabled = new_settings.get("settings_password_enabled", self.settings_password_enabled)
+        
+        # Update notification settings
+        self.notifications_enabled = new_settings.get("notifications_enabled", self.notifications_enabled)
+        self.notification_times = new_settings.get("notification_times", self.notification_times)
+        self.sound_enabled = new_settings.get("sound_enabled", self.sound_enabled)
 
-        # Ensure 'password_enabled' and 'hashed_password' are correctly set in all_settings for saving
+        # Ensure all settings are correctly set in all_settings for saving
         all_settings["password_enabled"] = self.password_enabled
         all_settings["hashed_password"] = self.hashed_password
         all_settings["settings_password_enabled"] = self.settings_password_enabled
+        all_settings["notifications_enabled"] = self.notifications_enabled
+        all_settings["notification_times"] = self.notification_times
+        all_settings["sound_enabled"] = self.sound_enabled
 
         # Write the complete settings object back to the file
         with open(SETTINGS_FILE, "w") as f:
@@ -145,6 +183,8 @@ class AppLogic:
         # Refresh password settings after saving
         self.refresh_password_settings()
         self.refresh_settings_access_password_settings()
+        # Refresh notification settings after saving
+        self.refresh_notification_settings()
 
     def refresh_afk_settings(self):
         """Reloads AFK settings and updates the tracker if it's running."""
@@ -178,6 +218,19 @@ class AppLogic:
         self.settings_password_enabled = all_settings.get("settings_password_enabled", False)
         print(f"[AppLogic] Settings access password protection refreshed: Enabled={self.settings_password_enabled}")
 
+    def refresh_notification_settings(self):
+        """Reloads notification settings and updates the notification manager."""
+        all_settings = self.get_all_settings()
+        self.notifications_enabled = all_settings.get("notifications_enabled", True)
+        self.notification_times = all_settings.get("notification_times", [5])
+        self.sound_enabled = all_settings.get("sound_enabled", True)
+        
+        # Update the notification manager if it exists
+        if self.notification_manager:
+            self.notification_manager.update_settings(self.notifications_enabled, self.notification_times, self.sound_enabled)
+        
+        print(f"[AppLogic] Notification settings refreshed: Enabled={self.notifications_enabled}, Times={self.notification_times}, Sound={self.sound_enabled}")
+
     def stop_tracker(self):
         """Stops the activity tracker and saves final data when the application is closed."""
         print("Saving final usage data before closing...")
@@ -204,6 +257,11 @@ class AppLogic:
 
         self.blocked_apps[app_name] = {"limit": limit, "usage_offset": usage_offset}
         self.save_blocked_apps()
+        
+        # Reset notification status for this app since limit was changed
+        if self.notification_manager:
+            self.notification_manager.reset_notification_status(app_name)
+        
         self.ui.update_tracked_apps_display()  # Tell the UI to refresh
 
     def remove_limit(self, app_name):
@@ -224,6 +282,11 @@ class AppLogic:
             if app_name in self.blocked_for_today:
                 del self.blocked_for_today[app_name]
                 self.save_blocked_state()
+            
+            # Reset notification status when limit is removed
+            if self.notification_manager:
+                self.notification_manager.reset_notification_status(app_name)
+            
             self.ui.update_tracked_apps_display()
 
     def perform_daily_reset(self):
@@ -248,6 +311,11 @@ class AppLogic:
         # Also clear the "blocked for today" state
         self.blocked_for_today.clear()
         self.save_blocked_state()
+        
+        # Reset all notification statuses since it's a new day
+        if self.notification_manager:
+            self.notification_manager.reset_all_notification_status()
+        
         print("[AppLogic] Daily reset complete.")
 
     def get_schedules(self):
@@ -448,8 +516,17 @@ class AppLogic:
             total_app_usage_seconds = self.current_app_usage.get(app, {}).get("total_seconds", 0)
             usage_offset = limit_info.get("usage_offset", 0.0)
             current_usage_towards_limit = total_app_usage_seconds - usage_offset
+            current_usage_minutes = current_usage_towards_limit / 60
+            limit_minutes = limit_info["limit"]
+            minutes_until_block = limit_minutes - current_usage_minutes
 
-            if (current_usage_towards_limit / 60) > limit_info["limit"]:
+            # Check for notification before blocking
+            if self.notification_manager and minutes_until_block > 0:
+                should_show, notification_time = self.notification_manager.should_show_notification(app, minutes_until_block)
+                if should_show:
+                    self.notification_manager.show_notification(app, minutes_until_block, notification_time)
+
+            if current_usage_minutes > limit_minutes:
                 # Block the app for the rest of the day
                 self.blocked_for_today[app] = datetime.date.today().isoformat()
                 self.save_blocked_state()

@@ -4,8 +4,8 @@
     "daily_reset_enabled": true,
     "daily_reset_hour": 0,
     "daily_reset_minute": 0,
-    "password_enabled": true,
-    "hashed_password": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "password_enabled": false,
+    "hashed_password": null,
     "settings_password_enabled": false,
     "blocked_apps": {},
     "schedules": [
@@ -15,5 +15,13 @@
             "start_time": "01:39",
             "end_time": "2:40"
         }
-    ]
+    ],
+    "notifications_enabled": true,
+    "notification_minutes_before": 1,
+    "notification_times": [
+        1,
+        2,
+        3
+    ],
+    "sound_enabled": true
 }

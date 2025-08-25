@@ -172,17 +172,195 @@ class SettingsUI(ctk.CTkFrame):
         self.scrollable_frame.grid_columnconfigure(0, weight=1)
         
         # Add all settings cards to the scrollable frame
+        self._create_notification_settings_card()
         self._create_afk_settings_card()
         self._create_daily_reset_card()
         self._create_password_settings_card()
         self._create_action_buttons()
+
+    def _create_notification_settings_card(self):
+        """Creates the advanced notification settings card with sound and multiple notifications."""
+        # Main card container
+        notification_card = ctk.CTkFrame(self.scrollable_frame, fg_color=BG_CARD, corner_radius=16,
+                                       border_width=1, border_color=BORDER_LIGHT)
+        notification_card.grid(row=0, column=0, padx=32, pady=(16, 16), sticky="ew")
+        notification_card.grid_columnconfigure(0, weight=1)
+
+        # Card header
+        header_frame = ctk.CTkFrame(notification_card, fg_color="transparent")
+        header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
+        
+        header_icon = ctk.CTkLabel(header_frame, text="🔔", font=self.font_heading)
+        header_icon.grid(row=0, column=0, sticky="w")
+        
+        header_title = ctk.CTkLabel(header_frame, text="Notification System",
+                                   font=self.font_heading, text_color=TEXT_PRIMARY)
+        header_title.grid(row=0, column=1, sticky="w", padx=(12, 0))
+        
+        header_subtitle = ctk.CTkLabel(header_frame, text="Get warned before applications are blocked with customizable timing and sound",
+                                      font=self.font_body_medium, text_color=TEXT_MUTED)
+        header_subtitle.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
+
+        # Settings content
+        content_frame = ctk.CTkFrame(notification_card, fg_color=BG_PANEL, corner_radius=12)
+        content_frame.grid(row=1, column=0, padx=24, pady=(0, 24), sticky="ew")
+        content_frame.grid_columnconfigure(0, weight=1)
+
+        # Master enable/disable
+        self.notifications_enabled_var = ctk.BooleanVar(value=True)
+        self.notifications_checkbox = ctk.CTkCheckBox(content_frame, text="📢 Enable Notification Warnings",
+                                                     variable=self.notifications_enabled_var, 
+                                                     command=self._toggle_notification_entries,
+                                                     font=self.font_body, text_color=TEXT_SECONDARY,
+                                                     checkbox_height=20, checkbox_width=20, border_width=2,
+                                                     fg_color=PRIMARY_BLUE, hover_color=PRIMARY_BLUE_HOVER,
+                                                     corner_radius=6)
+        self.notifications_checkbox.grid(row=0, column=0, padx=20, pady=(20, 16), sticky="w")
+
+        # Sound settings
+        sound_frame = ctk.CTkFrame(content_frame, fg_color="transparent")
+        sound_frame.grid(row=1, column=0, padx=20, pady=(0, 16), sticky="ew")
+        
+        self.sound_enabled_var = ctk.BooleanVar(value=True)
+        self.sound_checkbox = ctk.CTkCheckBox(sound_frame, text="🔊 Play notification sound",
+                                             variable=self.sound_enabled_var,
+                                             font=self.font_body, text_color=TEXT_SECONDARY,
+                                             checkbox_height=18, checkbox_width=18, border_width=2,
+                                             fg_color=SUCCESS_GREEN, hover_color=SUCCESS_GREEN_HOVER,
+                                             corner_radius=6)
+        self.sound_checkbox.grid(row=0, column=0, sticky="w")
+
+        # Notification times section
+        times_label = ctk.CTkLabel(content_frame, text="⏰ Notification Times",
+                                  font=self.font_subheading, text_color=TEXT_PRIMARY)
+        times_label.grid(row=2, column=0, padx=20, pady=(16, 8), sticky="w")
+        
+        times_subtitle = ctk.CTkLabel(content_frame, text="Set multiple warning times (minutes before block)",
+                                     font=self.font_small, text_color=TEXT_MUTED)
+        times_subtitle.grid(row=3, column=0, padx=20, pady=(0, 12), sticky="w")
+
+        # Scrollable frame for notification times
+        self.notification_times_frame = ctk.CTkScrollableFrame(content_frame, fg_color=BG_MAIN, 
+                                                              corner_radius=8, height=120)
+        self.notification_times_frame.grid(row=4, column=0, padx=20, pady=(0, 16), sticky="ew")
+        self.notification_times_frame.grid_columnconfigure(0, weight=1)
+
+        # Notification times tracking
+        self.notification_time_widgets = []
+        self.notification_times_values = [5]  # Default: warn 5 minutes before
+        
+        # Add/Remove buttons
+        buttons_frame = ctk.CTkFrame(content_frame, fg_color="transparent")
+        buttons_frame.grid(row=5, column=0, padx=20, pady=(0, 20), sticky="ew")
+        buttons_frame.grid_columnconfigure(1, weight=1)
+        
+        add_button = ctk.CTkButton(buttons_frame, text="➕ Add Warning Time", 
+                                  command=self._add_notification_time,
+                                  font=self.font_button, fg_color=PRIMARY_BLUE,
+                                  hover_color=PRIMARY_BLUE_HOVER, corner_radius=8, height=32, width=150)
+        add_button.grid(row=0, column=0, sticky="w")
+        
+        # Initialize with default notification time
+        self._create_notification_time_widgets()
+
+    def _create_notification_time_widgets(self):
+        """Create widgets for all notification times."""
+        # Clear existing widgets
+        for widget_set in self.notification_time_widgets:
+            for widget in widget_set.values():
+                widget.destroy()
+        self.notification_time_widgets.clear()
+        
+        # Create widgets for each notification time
+        for i, time_value in enumerate(self.notification_times_values):
+            self._create_single_notification_time_widget(i, time_value)
+
+    def _create_single_notification_time_widget(self, index, time_value):
+        """Create a single notification time entry widget."""
+        # Main container for this notification time
+        time_container = ctk.CTkFrame(self.notification_times_frame, fg_color=BG_CARD, corner_radius=8)
+        time_container.grid(row=index, column=0, padx=8, pady=4, sticky="ew")
+        time_container.grid_columnconfigure(1, weight=1)
+        
+        # Time input
+        time_entry = ctk.CTkEntry(time_container, width=80, height=32,
+                                 font=self.font_body, fg_color=BG_PANEL, border_width=1,
+                                 border_color=BORDER_LIGHT, text_color=TEXT_PRIMARY,
+                                 corner_radius=6, justify="center")
+        time_entry.grid(row=0, column=0, padx=12, pady=8)
+        time_entry.insert(0, str(time_value))
+        time_entry.bind("<KeyRelease>", lambda e, idx=index: self._on_notification_time_changed(idx))
+        
+        # Label
+        label = ctk.CTkLabel(time_container, text="minutes before block",
+                           font=self.font_body, text_color=TEXT_SECONDARY)
+        label.grid(row=0, column=1, padx=(8, 12), pady=8, sticky="w")
+        
+        # Remove button (only show if there's more than one)
+        remove_button = ctk.CTkButton(time_container, text="🗑️", width=32, height=32,
+                                     command=lambda idx=index: self._remove_notification_time(idx),
+                                     font=self.font_button, fg_color=DANGER_RED,
+                                     hover_color=DANGER_RED_HOVER, corner_radius=6)
+        remove_button.grid(row=0, column=2, padx=(8, 12), pady=8)
+        
+        # Store widgets
+        widget_set = {
+            'container': time_container,
+            'entry': time_entry,
+            'label': label,
+            'remove_button': remove_button
+        }
+        self.notification_time_widgets.append(widget_set)
+        
+        # Update remove button visibility
+        self._update_remove_buttons_visibility()
+
+    def _add_notification_time(self):
+        """Add a new notification time entry."""
+        # Add new default time (1 minute if empty, otherwise 1 less than minimum)
+        if self.notification_times_values:
+            min_time = min(self.notification_times_values)
+            new_time = max(1, min_time - 1)
+        else:
+            new_time = 1
+        
+        self.notification_times_values.append(new_time)
+        self._create_notification_time_widgets()
+        self._on_setting_changed()
+
+    def _remove_notification_time(self, index):
+        """Remove a notification time entry."""
+        if len(self.notification_times_values) > 1:  # Keep at least one
+            del self.notification_times_values[index]
+            self._create_notification_time_widgets()
+            self._on_setting_changed()
+
+    def _on_notification_time_changed(self, index):
+        """Handle when a notification time value is changed."""
+        try:
+            widget_set = self.notification_time_widgets[index]
+            new_value = int(widget_set['entry'].get())
+            if new_value >= 1:  # Minimum 1 minute
+                self.notification_times_values[index] = new_value
+                self._on_setting_changed()
+        except (ValueError, IndexError):
+            pass  # Invalid input, ignore
+
+    def _update_remove_buttons_visibility(self):
+        """Show/hide remove buttons based on number of notification times."""
+        show_remove = len(self.notification_time_widgets) > 1
+        for widget_set in self.notification_time_widgets:
+            if show_remove:
+                widget_set['remove_button'].grid()
+            else:
+                widget_set['remove_button'].grid_remove()
 
     def _create_afk_settings_card(self):
         """Creates the AFK timeout settings card with modern styling."""
         # Main card container
         afk_card = ctk.CTkFrame(self.scrollable_frame, fg_color=BG_CARD, corner_radius=16, 
                                border_width=1, border_color=BORDER_LIGHT)
-        afk_card.grid(row=0, column=0, padx=32, pady=(16, 16), sticky="ew")
+        afk_card.grid(row=1, column=0, padx=32, pady=(16, 16), sticky="ew")
         afk_card.grid_columnconfigure(0, weight=1)
 
         # Card header
@@ -239,7 +417,7 @@ class SettingsUI(ctk.CTkFrame):
         # Main card container
         reset_card = ctk.CTkFrame(self.scrollable_frame, fg_color=BG_CARD, corner_radius=16,
                                  border_width=1, border_color=BORDER_LIGHT)
-        reset_card.grid(row=1, column=0, padx=32, pady=(0, 16), sticky="ew")
+        reset_card.grid(row=2, column=0, padx=32, pady=(0, 16), sticky="ew")
         reset_card.grid_columnconfigure(0, weight=1)
 
         # Card header
@@ -310,7 +488,7 @@ class SettingsUI(ctk.CTkFrame):
         # Main card container
         password_card = ctk.CTkFrame(self.scrollable_frame, fg_color=BG_CARD, corner_radius=16,
                                     border_width=1, border_color=BORDER_LIGHT)
-        password_card.grid(row=2, column=0, padx=32, pady=(0, 16), sticky="ew")
+        password_card.grid(row=3, column=0, padx=32, pady=(0, 16), sticky="ew")
         password_card.grid_columnconfigure(0, weight=1)
 
         # Card header
@@ -392,7 +570,7 @@ class SettingsUI(ctk.CTkFrame):
         """Creates the action buttons section with modern styling."""
         # Action buttons container
         action_frame = ctk.CTkFrame(self.scrollable_frame, fg_color="transparent")
-        action_frame.grid(row=3, column=0, padx=32, pady=(16, 32), sticky="ew")
+        action_frame.grid(row=4, column=0, padx=32, pady=(16, 32), sticky="ew")
         action_frame.grid_columnconfigure(1, weight=1)
 
         # Save button
@@ -408,6 +586,7 @@ class SettingsUI(ctk.CTkFrame):
 
         # Initialize settings and UI state after all components are created
         self.load_settings()
+        self._toggle_notification_entries()  # Set initial state for notification entries
         self._toggle_afk_entry()  # Set initial state based on loaded settings
         self._toggle_daily_reset_entries()  # Set initial state for daily reset entries
         self._toggle_password_entries()  # Set initial state for password entries
@@ -415,6 +594,31 @@ class SettingsUI(ctk.CTkFrame):
 
         self._has_unsaved_changes = False  # Initialize the dirty flag
         self._bind_widgets_for_changes()
+
+    def _toggle_notification_entries(self):
+        """Toggle notification entries based on checkbox state with modern styling."""
+        enabled = self.notifications_enabled_var.get()
+        
+        # Toggle sound checkbox
+        if hasattr(self, 'sound_checkbox'):
+            self.sound_checkbox.configure(state="normal" if enabled else "disabled",
+                                         text_color=TEXT_SECONDARY if enabled else TEXT_MUTED)
+        
+        # Toggle notification times widgets
+        if hasattr(self, 'notification_time_widgets'):
+            for widget_set in self.notification_time_widgets:
+                entry_state = "normal" if enabled else "disabled"
+                text_color = TEXT_PRIMARY if enabled else TEXT_MUTED
+                label_color = TEXT_SECONDARY if enabled else TEXT_MUTED
+                
+                widget_set['entry'].configure(state=entry_state, text_color=text_color)
+                widget_set['label'].configure(text_color=label_color)
+                
+                # Disable/enable remove button
+                if enabled:
+                    widget_set['remove_button'].configure(state="normal")
+                else:
+                    widget_set['remove_button'].configure(state="disabled")
 
     def _toggle_afk_entry(self):
         """Toggle AFK timeout entry based on checkbox state with modern styling."""
@@ -475,6 +679,23 @@ class SettingsUI(ctk.CTkFrame):
                 messagebox.showerror("Invalid Input", "Timeout, hour, and minute must be whole numbers.")
                 return
 
+            # Validate notification times
+            notification_times = []
+            for widget_set in self.notification_time_widgets:
+                time_str = widget_set['entry'].get().strip()
+                if not time_str.isdigit():
+                    messagebox.showerror("Invalid Input", "All notification times must be whole numbers.")
+                    return
+                time_val = int(time_str)
+                if time_val < 1:
+                    messagebox.showerror("Invalid Input", "All notification times must be at least 1 minute.")
+                    return
+                notification_times.append(time_val)
+            
+            if not notification_times:
+                messagebox.showerror("Invalid Input", "At least one notification time must be specified.")
+                return
+
             hour = int(hour_str)
             minute = int(minute_str)
 
@@ -521,6 +742,9 @@ class SettingsUI(ctk.CTkFrame):
 
             # --- Gather settings into a dictionary ---
             settings_to_save = {
+                "notifications_enabled": self.notifications_enabled_var.get(),
+                "notification_times": notification_times,
+                "sound_enabled": self.sound_enabled_var.get(),
                 "afk_enabled": self.afk_enabled_var.get(),
                 "afk_timeout": int(timeout_str),
                 "daily_reset_enabled": self.daily_reset_enabled_var.get(),
@@ -550,6 +774,22 @@ class SettingsUI(ctk.CTkFrame):
             with open(SETTINGS_FILE, "r") as f:
                 try:
                     settings = json.load(f)
+                    # Load Notification settings
+                    self.notifications_enabled_var.set(settings.get("notifications_enabled", True))
+                    self.sound_enabled_var.set(settings.get("sound_enabled", True))
+                    
+                    # Load notification times (handle both old and new format)
+                    if "notification_times" in settings:
+                        self.notification_times_values = settings["notification_times"]
+                    elif "notification_minutes_before" in settings:
+                        # Convert old format to new format
+                        self.notification_times_values = [settings["notification_minutes_before"]]
+                    else:
+                        self.notification_times_values = [5]  # Default
+                    
+                    # Recreate notification time widgets with loaded values
+                    self._create_notification_time_widgets()
+                    
                     # Load AFK settings
                     self.afk_enabled_var.set(settings.get("afk_enabled", True))
                     timeout = settings.get("afk_timeout", 60)
@@ -578,6 +818,12 @@ class SettingsUI(ctk.CTkFrame):
         self._has_unsaved_changes = False # Ensure flag is false after loading
 
     def _set_default_settings(self):
+        # Default Notification settings
+        self.notifications_enabled_var.set(True)
+        self.sound_enabled_var.set(True)
+        self.notification_times_values = [5]  # Default: 5 minutes before
+        self._create_notification_time_widgets()
+        
         # Default AFK settings
         self.afk_enabled_var.set(True)
         self.afk_timeout_entry.delete(0, "end")
@@ -602,6 +848,9 @@ class SettingsUI(ctk.CTkFrame):
 
     def _bind_widgets_for_changes(self):
         # Bind all relevant widgets to detect changes
+        self.notifications_enabled_var.trace_add("write", self._on_setting_changed)
+        self.sound_enabled_var.trace_add("write", self._on_setting_changed)
+        # Note: notification time entries are bound individually in _create_single_notification_time_widget
         self.afk_enabled_var.trace_add("write", self._on_setting_changed)
         self.afk_timeout_entry.bind("<KeyRelease>", self._on_setting_changed)
         self.daily_reset_enabled_var.trace_add("write", self._on_setting_changed)
