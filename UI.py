@@ -213,6 +213,11 @@ class App(ctk.CTk):
                     return False # Prevent changing view
                 # If "discard", do nothing and proceed to clear
         
+        # Clear the activities UI reference in logic when destroying it
+        if hasattr(self, '_activities_content_frame') and self._activities_content_frame and \
+           self.current_view is self._activities_content_frame:
+            self.logic.activities_ui_instance = None
+        
         if self.current_view: # Only forget if a view is currently displayed
             for widget in self.main_content_frame.winfo_children():
                 widget.destroy() # Destroy widgets instead of forgetting to properly clean up
@@ -244,8 +249,10 @@ class App(ctk.CTk):
             return # User chose to return to settings
         # Create the activities view if it doesn't exist, or re-use it
         if not hasattr(self, '_activities_content_frame') or not self._activities_content_frame.winfo_exists():
-            self._activities_content_frame = ActivitiesUI(self.main_content_frame, fg_color="transparent")
-            self.logic.activities_ui_instance = self._activities_content_frame # Pass instance to logic
+            self._activities_content_frame = ActivitiesUI(self.main_content_frame, app_logic=self.logic, fg_color="transparent")
+        
+        # Always set the reference when showing activities view
+        self.logic.activities_ui_instance = self._activities_content_frame
         self.current_view = self._activities_content_frame
         self.current_view.grid(row=0, column=0, sticky="nsew")
 
@@ -283,8 +290,15 @@ class App(ctk.CTk):
 
     def add_activity_entry(self, activity_message: str):
         # This method is called by logic.py to update the ActivitiesUI
-        if hasattr(self, '_activities_content_frame') and self._activities_content_frame:
-            self._activities_content_frame.add_activity_entry(activity_message)
+        if (hasattr(self, '_activities_content_frame') and self._activities_content_frame and
+            hasattr(self._activities_content_frame, 'winfo_exists') and 
+            self._activities_content_frame.winfo_exists() and activity_message):
+            try:
+                self._activities_content_frame.add_activity_entry(activity_message)
+            except Exception as e:
+                print(f"Warning: Error adding activity entry: {e}")
+                # Clear the reference if widget is no longer valid
+                self.logic.activities_ui_instance = None
 
     def _create_modern_control_panel(self, parent):
         """Creates a modern, card-based control panel for app selection and time limits."""

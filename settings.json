@@ -7,27 +7,13 @@
     "password_enabled": true,
     "hashed_password": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
     "settings_password_enabled": false,
-    "blocked_apps": {
-        "Discord.exe": {
-            "limit": 60,
-            "usage_offset": 0.0
-        }
-    },
+    "blocked_apps": {},
     "schedules": [
         {
             "app_name": "Discord.exe",
             "date": "2025-08-24",
             "start_time": "01:39",
             "end_time": "2:40"
-        },
-        {
-            "id": "408df543-2ceb-4794-9f55-0f4f3e02be17",
-            "app_names": [
-                "Discord.exe"
-            ],
-            "date": "2025-08-25",
-            "start_time": "04:00",
-            "end_time": "07:00"
         }
     ]
 }

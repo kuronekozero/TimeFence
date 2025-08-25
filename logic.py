@@ -71,6 +71,10 @@ class AppLogic:
         self.tracker.sync_usage_data(self.current_app_usage)
 
         self._last_ui_activity_message_sent = "" # Initialize last message sent to UI
+        
+        # Persistent activity log storage
+        self.activity_log_entries = [] # Store all activity entries persistently
+        self.activity_count = 0 # Keep track of total activities
 
     def start_tracker(self):
         """Starts the activity tracker and the main monitoring loop."""
@@ -283,11 +287,25 @@ class AppLogic:
         """
         self.current_app_usage = self.tracker.get_usage_data()
 
-        # Get latest activity for the Activities UI
+        # Get latest activity and store it persistently
         latest_activity = self.tracker.get_last_detailed_activity()
-        if latest_activity and latest_activity != self._last_ui_activity_message_sent and self.activities_ui_instance:
-            self.activities_ui_instance.add_activity_entry(latest_activity)
-            self._last_ui_activity_message_sent = latest_activity # Update the last message sent
+        if latest_activity and latest_activity != self._last_ui_activity_message_sent:
+            # Always store activity in persistent log regardless of UI state
+            self._add_activity_to_persistent_log(latest_activity)
+            self._last_ui_activity_message_sent = latest_activity
+            
+            # Only update UI if Activities page is currently visible and widget exists
+            if self.activities_ui_instance:
+                try:
+                    if hasattr(self.activities_ui_instance, 'winfo_exists') and self.activities_ui_instance.winfo_exists():
+                        self.activities_ui_instance.add_activity_entry(latest_activity)
+                    else:
+                        # Widget no longer exists, clear the reference
+                        self.activities_ui_instance = None
+                except Exception as e:
+                    # If any error occurs, clear the reference and continue
+                    print(f"Warning: Error updating activities UI: {e}")
+                    self.activities_ui_instance = None
         # I will also implement a direct call to activities_ui_instance.add_activity_entry from UI.py in the future
         # For now, this is a placeholder.
 
@@ -638,3 +656,32 @@ class AppLogic:
         """Returns a list of all application names that have been tracked or have limits set."""
         all_apps = set(self.current_app_usage.keys()) | set(self.blocked_apps.keys())
         return sorted(list(all_apps))
+    
+    def _add_activity_to_persistent_log(self, activity_message):
+        """Adds an activity entry to the persistent log storage."""
+        timestamp = datetime.datetime.now()
+        activity_entry = {
+            'timestamp': timestamp,
+            'message': activity_message,
+            'time_str': timestamp.strftime("%H:%M:%S"),
+            'date_str': timestamp.strftime("%Y-%m-%d")
+        }
+        self.activity_log_entries.append(activity_entry)
+        self.activity_count += 1
+        
+        # Keep only the last 1000 entries to prevent memory issues
+        if len(self.activity_log_entries) > 1000:
+            self.activity_log_entries = self.activity_log_entries[-1000:]
+    
+    def get_activity_log_entries(self):
+        """Returns all stored activity log entries."""
+        return self.activity_log_entries.copy()
+    
+    def get_activity_count(self):
+        """Returns the total number of activities logged."""
+        return self.activity_count
+    
+    def clear_activity_log(self):
+        """Clears all stored activity log entries."""
+        self.activity_log_entries.clear()
+        self.activity_count = 0

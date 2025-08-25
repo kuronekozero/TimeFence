@@ -1,5 +1,6 @@
 import customtkinter as ctk
 from tkinter import messagebox, filedialog
+from tkinter import ttk
 from tkcalendar import DateEntry
 import os
 from datetime import date
@@ -54,6 +55,13 @@ class ScheduleDialog(ctk.CTkToplevel):
         self.configure(fg_color=BG_MAIN)
         self.transient(master)
         self.grab_set()
+
+        # --- Style for DateEntry widget ---
+        style = ttk.Style(self)
+        style.configure('TEntry',
+                        fieldbackground=BG_MAIN,
+                        foreground=TEXT_PRIMARY,
+                        insertcolor=TEXT_PRIMARY) # Cursor color
 
         # Center the window
         self.update_idletasks()
@@ -141,7 +149,7 @@ class ScheduleDialog(ctk.CTkToplevel):
 
         # App selectors frame (scrollable) - very compact by default
         self.app_selector_canvas = ctk.CTkScrollableFrame(self.app_selector_container, 
-                                                         fg_color="transparent", height=50)  # Very compact
+                                                         fg_color="transparent", height=40)  # Compact initial height
         self.app_selector_canvas.grid(row=0, column=0, sticky="ew", padx=12, pady=12)
         self.app_selector_canvas.grid_columnconfigure(0, weight=1)
 
@@ -185,18 +193,19 @@ class ScheduleDialog(ctk.CTkToplevel):
 
         # Content frame
         content_frame = ctk.CTkFrame(datetime_card, fg_color=BG_PANEL, corner_radius=12)
-        content_frame.grid(row=1, column=0, sticky="ew", padx=24, pady=(0, 24))
-        content_frame.grid_columnconfigure((0, 1), weight=1)
+        content_frame.grid(row=1, column=0, sticky="ew", padx=16, pady=(0, 24))
+        content_frame.grid_columnconfigure(0, weight=3)  # Give more space to the date column
+        content_frame.grid_columnconfigure(1, weight=2)  # Give less space to the time column
 
         # Date selection with modern styling
         date_label = ctk.CTkLabel(content_frame, text="📆 Date:",
                                  font=self.font_body_bold, text_color=TEXT_SECONDARY)
-        date_label.grid(row=0, column=0, padx=20, pady=(20, 8), sticky="w")
+        date_label.grid(row=0, column=0, padx=12, pady=(20, 8), sticky="w")
 
         # Compact modern date picker container
         date_container = ctk.CTkFrame(content_frame, fg_color=BG_MAIN, corner_radius=8,
                                      border_width=1, border_color=PRIMARY_BLUE, height=40)
-        date_container.grid(row=1, column=0, padx=20, pady=(0, 20), sticky="ew")
+        date_container.grid(row=1, column=0, padx=12, pady=(0, 20), sticky="ew")
         date_container.grid_columnconfigure(1, weight=1)
         date_container.grid_propagate(False)  # Prevent container from shrinking
         
@@ -205,10 +214,9 @@ class ScheduleDialog(ctk.CTkToplevel):
         date_icon.grid(row=0, column=0, padx=(8, 4), pady=8)
         
         # Compact DateEntry with proper sizing
-        self.date_entry = DateEntry(date_container, width=12,  # Reasonable width
-                                   background=BG_MAIN, foreground=TEXT_PRIMARY,
+        self.date_entry = DateEntry(date_container, width=12,  # Reverted width
                                    borderwidth=0, date_pattern='y-mm-dd',
-                                   selectmode='day', font=("Segoe UI", 11),  # Smaller font
+                                   selectmode='day', font=("Segoe UI", 11),  # Reverted font
                                    headersbackground=PRIMARY_BLUE,
                                    headersforeground=TEXT_PRIMARY,
                                    normalbackground=BG_CARD,
@@ -224,26 +232,27 @@ class ScheduleDialog(ctk.CTkToplevel):
                                    disabledbackground=BG_PANEL,
                                    disabledforeground=TEXT_MUTED,
                                    relief="flat")
-        self.date_entry.grid(row=0, column=1, padx=(0, 8), pady=8, sticky="w")
+        self.date_entry.grid(row=0, column=1, padx=(0, 8), pady=8, sticky="ew")
 
         # Time inputs
         time_label = ctk.CTkLabel(content_frame, text="⏰ Time Range:",
                                  font=self.font_body_bold, text_color=TEXT_SECONDARY)
-        time_label.grid(row=0, column=1, padx=20, pady=(20, 8), sticky="w")
+        time_label.grid(row=0, column=1, padx=12, pady=(20, 8), sticky="w")
 
         time_frame = ctk.CTkFrame(content_frame, fg_color="transparent")
-        time_frame.grid(row=1, column=1, padx=20, pady=(0, 20), sticky="ew")
-        time_frame.grid_columnconfigure((0, 2), weight=1)
+        time_frame.grid(row=1, column=1, padx=12, pady=(0, 20), sticky="ew")
+        # time_frame.grid_columnconfigure((0, 2), weight=1) # Remove weight to stop expansion
 
         # Start time
         start_container = ctk.CTkFrame(time_frame, fg_color=BG_MAIN, corner_radius=8)
-        start_container.grid(row=0, column=0, sticky="ew", padx=(0, 8))
+        start_container.grid(row=0, column=0, padx=(0, 8)) # Removed sticky="ew"
         start_container.grid_columnconfigure(0, weight=1)
 
         self.start_time_entry = ctk.CTkEntry(start_container, placeholder_text="09:00",
-                                            font=self.font_body, fg_color="transparent",
-                                            border_width=0, text_color=TEXT_PRIMARY,
-                                            placeholder_text_color=TEXT_MUTED, justify="center")
+                                             width=80, # Set fixed width
+                                             font=self.font_body, fg_color="transparent",
+                                             border_width=0, text_color=TEXT_PRIMARY,
+                                             placeholder_text_color=TEXT_MUTED, justify="center")
         self.start_time_entry.grid(row=0, column=0, padx=12, pady=8, sticky="ew")
 
         # Separator
@@ -252,10 +261,11 @@ class ScheduleDialog(ctk.CTkToplevel):
 
         # End time
         end_container = ctk.CTkFrame(time_frame, fg_color=BG_MAIN, corner_radius=8)
-        end_container.grid(row=0, column=2, sticky="ew", padx=(8, 0))
+        end_container.grid(row=0, column=2, padx=(8, 0)) # Removed sticky="ew"
         end_container.grid_columnconfigure(0, weight=1)
 
         self.end_time_entry = ctk.CTkEntry(end_container, placeholder_text="17:00",
+                                          width=80, # Set fixed width
                                           font=self.font_body, fg_color="transparent",
                                           border_width=0, text_color=TEXT_PRIMARY,
                                           placeholder_text_color=TEXT_MUTED, justify="center")
@@ -349,16 +359,18 @@ class ScheduleDialog(ctk.CTkToplevel):
     def _update_app_selector_height(self):
         """Dynamically adjust the height of the app selector based on number of apps."""
         num_apps = len(self.app_selectors)
-        # Each app selector is ~40px (4px padding * 2 + 32px content + 2px spacing)
-        # Very compact: Min height: 50px for 1 app, Max height: 150px
-        if num_apps == 1:
-            calculated_height = 50  # Minimal for single app
-        elif num_apps == 2:
-            calculated_height = 90  # Just enough for two
-        else:
-            calculated_height = min(150, 50 + (num_apps - 1) * 35)  # Grows incrementally
         
-        self.app_selector_canvas.configure(height=calculated_height)
+        # Define heights: each row is approx 40px. Max visible is 3 rows.
+        row_height = 40 
+        max_height = 120
+
+        # Calculate new height based on number of apps
+        calculated_height = num_apps * row_height
+
+        # Clamp height to be between a single row and the max_height
+        final_height = max(row_height, min(calculated_height, max_height))
+
+        self.app_selector_canvas.configure(height=final_height)
 
     def _remove_app_selector(self, frame_to_destroy, dropdown_to_remove):
         """Removes an application selector row."""
