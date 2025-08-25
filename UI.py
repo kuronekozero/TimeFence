@@ -15,29 +15,51 @@ from settings_ui import PasswordInputDialog # Import PasswordInputDialog directl
 from scheduler import SchedulerUI # Import SchedulerUI directly
 
 # --- Style Constants ---
-# 🎨 Color Palette
-BG_MAIN = "#1E1E1E"
-BG_PANEL = "#2C2C2C"
-ACCENT_TEAL = "#00BFA6"
-ACCENT_TEAL_HOVER = "#00A794"
-ACCENT_RED = "#D32F2F"
-ACCENT_RED_HOVER = "#B71C1C"
+# 🎨 Modern Color Palette with Gradients
+BG_MAIN = "#0F0F23"          # Deep navy blue
+BG_PANEL = "#1A1A2E"         # Slightly lighter navy
+BG_CARD = "#16213E"          # Card background
+BG_CARD_HOVER = "#1F2951"    # Card hover state
 
-TEXT_HEAD = "#FFFFFF"
-TEXT_BODY = "#EAEAEA"
-TEXT_SECONDARY = "#A0A0A0"
+# Primary Colors
+PRIMARY_BLUE = "#3B82F6"     # Modern blue
+PRIMARY_BLUE_HOVER = "#2563EB"
+PRIMARY_PURPLE = "#8B5CF6"    # Accent purple
+PRIMARY_PURPLE_HOVER = "#7C3AED"
+
+# Status Colors
+SUCCESS_GREEN = "#10B981"     # Success/active
+SUCCESS_GREEN_HOVER = "#059669"
+WARNING_ORANGE = "#F59E0B"    # Warning
+DANGER_RED = "#EF4444"        # Error/remove
+DANGER_RED_HOVER = "#DC2626"
+
+# Text Colors
+TEXT_PRIMARY = "#F8FAFC"      # Primary text (white)
+TEXT_SECONDARY = "#CBD5E1"    # Secondary text (light gray)
+TEXT_MUTED = "#64748B"        # Muted text (medium gray)
+TEXT_ACCENT = "#A78BFA"       # Accent text (light purple)
+
+# Border Colors
+BORDER_LIGHT = "#334155"      # Light border
+BORDER_ACCENT = "#3B82F6"     # Accent border
+
+# Glassmorphism effects
+GLASS_BG = "rgba(255, 255, 255, 0.1)"  # For glassmorphism (not directly supported in CTk)
+SHADOW_COLOR = "#0A0A15"      # Drop shadow color
 
 
 class App(ctk.CTk):
     """
-    The main application window, redesigned for a modern, minimalistic feel.
-    The UI is built with a dark theme, clean lines, and a single accent color.
+    Modern Activity Blocker - A sophisticated application for managing screen time and productivity.
+    Features a sleek design with glassmorphism-inspired elements and professional typography.
     """
 
     def __init__(self):
         super().__init__(fg_color=BG_MAIN)
-        self.title("Activity Blocker")
-        self.geometry("850x700")  # Increased height slightly for the new checkbox
+        self.title("Activity Blocker Pro")
+        self.geometry("1100x800")  # Larger for modern design
+        self.minsize(900, 650)     # Minimum size for usability
 
         # --- Initialize App Logic ---
         self.logic = AppLogic(self)
@@ -45,14 +67,26 @@ class App(ctk.CTk):
         # --- UI State ---
         self.selected_app_name = None
         self.tracked_app_list = ["Last detected apps"]
-
         self.tracked_app_widgets = {}
 
-        # --- Define Fonts ---
-        self.font_head = ctk.CTkFont(size=20, weight="bold")
-        self.font_body_bold = ctk.CTkFont(size=14, weight="bold")
-        self.font_body = ctk.CTkFont(size=14)
-        self.font_small = ctk.CTkFont(size=12)
+        # --- Enhanced Typography System ---
+        # Main heading fonts
+        self.font_logo = ctk.CTkFont(family="Segoe UI", size=28, weight="bold")
+        self.font_title = ctk.CTkFont(family="Segoe UI", size=24, weight="bold")
+        self.font_heading = ctk.CTkFont(family="Segoe UI", size=18, weight="bold")
+        self.font_subheading = ctk.CTkFont(family="Segoe UI", size=16, weight="bold")
+        
+        # Body text fonts
+        self.font_body_large = ctk.CTkFont(family="Segoe UI", size=15, weight="normal")
+        self.font_body = ctk.CTkFont(family="Segoe UI", size=14, weight="normal")
+        self.font_body_medium = ctk.CTkFont(family="Segoe UI", size=13, weight="normal")
+        self.font_small = ctk.CTkFont(family="Segoe UI", size=12, weight="normal")
+        self.font_tiny = ctk.CTkFont(family="Segoe UI", size=11, weight="normal")
+        
+        # UI element fonts
+        self.font_button = ctk.CTkFont(family="Segoe UI", size=14, weight="bold")
+        self.font_nav = ctk.CTkFont(family="Segoe UI", size=15, weight="bold")
+        self.font_label = ctk.CTkFont(family="Segoe UI", size=12, weight="bold")
 
         # --- Build the UI ---
         self._configure_grid()
@@ -63,90 +97,110 @@ class App(ctk.CTk):
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
 
     def _configure_grid(self):
-        """Configure the root window's grid layout."""
+        """Configure the root window's grid layout with improved responsiveness."""
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
     def _create_main_layout(self):
-        """Creates the main containers for the UI: sidebar and content area."""
-        # --- Sidebar ---
-        sidebar_frame = ctk.CTkFrame(self, width=200, fg_color=BG_PANEL, corner_radius=0)
+        """Creates the main containers for the UI: modern sidebar and content area."""
+        # --- Modern Sidebar ---
+        sidebar_frame = ctk.CTkFrame(self, width=280, fg_color=BG_PANEL, corner_radius=0)
         sidebar_frame.grid(row=0, column=0, sticky="nsw")
-        sidebar_frame.grid_rowconfigure(6, weight=1) # Row 5 will expand, pushing content to top
+        sidebar_frame.grid_rowconfigure(7, weight=1)  # Last row expands
+        sidebar_frame.grid_columnconfigure(0, weight=1)
 
-        logo_label = ctk.CTkLabel(sidebar_frame, text="Activity\nBlocker",
-                                  font=self.font_head, text_color=TEXT_HEAD)
-        logo_label.grid(row=0, column=0, padx=20, pady=20)
+        # Logo Section with modern styling
+        logo_container = ctk.CTkFrame(sidebar_frame, fg_color="transparent", height=100)
+        logo_container.grid(row=0, column=0, sticky="ew", padx=24, pady=(32, 24))
+        logo_container.grid_columnconfigure(0, weight=1)
+        
+        logo_label = ctk.CTkLabel(logo_container, text="Activity Blocker",
+                                  font=self.font_logo, text_color=TEXT_PRIMARY)
+        logo_label.grid(row=0, column=0, sticky="ew")
+        
+        subtitle_label = ctk.CTkLabel(logo_container, text="Productivity Manager",
+                                      font=self.font_small, text_color=TEXT_ACCENT)
+        subtitle_label.grid(row=1, column=0, sticky="ew", pady=(4, 0))
 
-        # Dashboard Button (row 1)
-        dashboard_button = ctk.CTkButton(sidebar_frame, text="Dashboard",
-                                        command=self.show_dashboard_view,
-                                        font=ctk.CTkFont(size=16, weight="bold"), # Larger font
-                                        fg_color=BG_MAIN,  # Solid background
-                                        border_width=2, border_color=ACCENT_TEAL, # Border for button look
-                                        hover_color=ACCENT_TEAL_HOVER,
-                                        text_color=TEXT_BODY, anchor="w")
-        dashboard_button.grid(row=1, column=0, sticky="ew", pady=10, padx=20)
+        # Navigation Section
+        nav_label = ctk.CTkLabel(sidebar_frame, text="NAVIGATION",
+                                font=self.font_label, text_color=TEXT_MUTED)
+        nav_label.grid(row=1, column=0, sticky="w", padx=24, pady=(16, 8))
 
-        # Statistics Button (row 2)
-        stats_button = ctk.CTkButton(sidebar_frame, text="Statistics",
-                                     command=self.show_statistics_view,
-                                     font=ctk.CTkFont(size=16, weight="bold"), # Larger font
-                                     fg_color=BG_MAIN, # Solid background
-                                     border_width=2, border_color=ACCENT_TEAL, # Border for button look
-                                     hover_color=ACCENT_TEAL_HOVER,
-                                     text_color=TEXT_BODY, anchor="w")
-        stats_button.grid(row=2, column=0, sticky="ew", pady=10, padx=20)
+        # Modern Navigation Buttons
+        nav_buttons = [
+            ("🏠 Dashboard", self.show_dashboard_view, PRIMARY_BLUE),
+            ("📊 Statistics", self.show_statistics_view, PRIMARY_PURPLE),
+            ("⚙️ Settings", self.show_settings_view, SUCCESS_GREEN),
+            ("📋 Activities", self.show_activities_view, WARNING_ORANGE),
+            ("📅 Scheduler", self.show_scheduler_view, PRIMARY_BLUE)
+        ]
 
-        # Settings Button (row 3)
-        settings_button = ctk.CTkButton(sidebar_frame, text="Settings",
-                                        command=self.show_settings_view,
-                                        font=ctk.CTkFont(size=16, weight="bold"), # Larger font
-                                        fg_color=BG_MAIN, # Solid background
-                                        border_width=2, border_color=ACCENT_TEAL, # Border for button look
-                                        hover_color=ACCENT_TEAL_HOVER,
-                                        text_color=TEXT_BODY, anchor="w")
-        settings_button.grid(row=3, column=0, sticky="ew", pady=10, padx=20)
+        for i, (text, command, color) in enumerate(nav_buttons):
+            button = ctk.CTkButton(
+                sidebar_frame, text=text,
+                command=command,
+                font=self.font_nav,
+                fg_color="transparent",
+                text_color=TEXT_SECONDARY,
+                hover_color=BG_CARD_HOVER,
+                border_width=0,
+                anchor="w",
+                height=48
+            )
+            button.grid(row=i+2, column=0, sticky="ew", pady=2, padx=16)
 
-        # Activities Button (row 4)
-        activities_button = ctk.CTkButton(sidebar_frame, text="Activities",
-                                          command=self.show_activities_view,
-                                          font=ctk.CTkFont(size=16, weight="bold"),
-                                          fg_color=BG_MAIN,
-                                          border_width=2, border_color=ACCENT_TEAL,
-                                          hover_color=ACCENT_TEAL_HOVER,
-                                          text_color=TEXT_BODY, anchor="w")
-        activities_button.grid(row=4, column=0, sticky="ew", pady=10, padx=20)
-
-        # Scheduler Button (New)
-        scheduler_button = ctk.CTkButton(sidebar_frame, text="Scheduler",
-                                         command=self.show_scheduler_view,
-                                         font=ctk.CTkFont(size=16, weight="bold"),
-                                         fg_color=BG_MAIN,
-                                         border_width=2, border_color=ACCENT_TEAL,
-                                         hover_color=ACCENT_TEAL_HOVER,
-                                         text_color=TEXT_BODY, anchor="w")
-        scheduler_button.grid(row=5, column=0, sticky="ew", pady=10, padx=20)
+        # Status Section
+        status_label = ctk.CTkLabel(sidebar_frame, text="STATUS",
+                                   font=self.font_label, text_color=TEXT_MUTED)
+        status_label.grid(row=8, column=0, sticky="w", padx=24, pady=(32, 8))
+        
+        # Status indicators
+        self.status_frame = ctk.CTkFrame(sidebar_frame, fg_color=BG_CARD, corner_radius=12)
+        self.status_frame.grid(row=9, column=0, sticky="ew", padx=16, pady=(0, 24))
+        self.status_frame.grid_columnconfigure(0, weight=1)
+        
+        self.status_indicator = ctk.CTkLabel(self.status_frame, text="🟢 Monitoring Active",
+                                            font=self.font_small, text_color=SUCCESS_GREEN)
+        self.status_indicator.grid(row=0, column=0, padx=16, pady=12)
 
         # --- Main Content Frame ---
         self.main_content_frame = ctk.CTkFrame(self, fg_color="transparent")
-        self.main_content_frame.grid(row=0, column=1, sticky="nsew", padx=20, pady=20)
+        self.main_content_frame.grid(row=0, column=1, sticky="nsew", padx=32, pady=32)
         self.main_content_frame.grid_columnconfigure(0, weight=1)
-        self.main_content_frame.grid_rowconfigure(0, weight=1) # Only one row for content
+        self.main_content_frame.grid_rowconfigure(0, weight=1)
 
         self.current_view = None
-        self.show_dashboard_view() # Show dashboard by default
+        self.show_dashboard_view()  # Show dashboard by default
 
     def _create_dashboard_view(self):
-        """Creates the original control and display panels."""
+        """Creates a modern dashboard with enhanced layout and visual hierarchy."""
         dashboard_frame = ctk.CTkFrame(self.main_content_frame, fg_color="transparent")
         dashboard_frame.grid(row=0, column=0, sticky="nsew")
         dashboard_frame.grid_columnconfigure(0, weight=1)
-        dashboard_frame.grid_rowconfigure(1, weight=1)
+        dashboard_frame.grid_rowconfigure(2, weight=1)
 
-        self._create_control_panel(dashboard_frame)
-        self._create_display_panel(dashboard_frame)
+        # Page Header
+        self._create_page_header(dashboard_frame)
+        # Modern Control Panel
+        self._create_modern_control_panel(dashboard_frame)
+        # Enhanced Display Panel
+        self._create_enhanced_display_panel(dashboard_frame)
         return dashboard_frame
+        
+    def _create_page_header(self, parent):
+        """Creates a modern page header with title and description."""
+        header_frame = ctk.CTkFrame(parent, fg_color="transparent", height=80)
+        header_frame.grid(row=0, column=0, sticky="ew", pady=(0, 24))
+        header_frame.grid_columnconfigure(0, weight=1)
+        
+        title_label = ctk.CTkLabel(header_frame, text="Application Monitoring",
+                                  font=self.font_title, text_color=TEXT_PRIMARY)
+        title_label.grid(row=0, column=0, sticky="w")
+        
+        desc_label = ctk.CTkLabel(header_frame, text="Set time limits and monitor your application usage",
+                                 font=self.font_body, text_color=TEXT_MUTED)
+        desc_label.grid(row=1, column=0, sticky="w", pady=(4, 0))
 
     def _clear_main_content(self):
         """Clears all widgets from the main content frame, handling unsaved settings if present."""
@@ -232,103 +286,156 @@ class App(ctk.CTk):
         if hasattr(self, '_activities_content_frame') and self._activities_content_frame:
             self._activities_content_frame.add_activity_entry(activity_message)
 
-    def _create_control_panel(self, parent):
-        """Creates the top 'card' for selecting apps and setting limits."""
-        control_frame = ctk.CTkFrame(parent, fg_color=BG_PANEL, corner_radius=12)
-        control_frame.grid(row=0, column=0, sticky="ew", pady=(0, 20))
+    def _create_modern_control_panel(self, parent):
+        """Creates a modern, card-based control panel for app selection and time limits."""
+        control_frame = ctk.CTkFrame(parent, fg_color=BG_CARD, corner_radius=16)
+        control_frame.grid(row=1, column=0, sticky="ew", pady=(0, 24))
         control_frame.grid_columnconfigure((0, 1), weight=1)
 
-        # --- App Selection Column ---
-        selection_label = ctk.CTkLabel(control_frame, text="SELECT APPLICATION", font=self.font_small,
-                                       text_color=TEXT_SECONDARY)
-        selection_label.grid(row=0, column=0, padx=20, pady=(10, 5), sticky="w")
+        # Panel Title
+        panel_title = ctk.CTkLabel(control_frame, text="Set Application Limits",
+                                  font=self.font_heading, text_color=TEXT_PRIMARY)
+        panel_title.grid(row=0, column=0, columnspan=2, padx=24, pady=(24, 16), sticky="w")
 
+        # --- Left Column: App Selection ---
+        # Section Label
+        app_section_label = ctk.CTkLabel(control_frame, text="📱 APPLICATION",
+                                        font=self.font_label, text_color=TEXT_ACCENT)
+        app_section_label.grid(row=1, column=0, padx=24, pady=(8, 8), sticky="w")
+
+        # App Dropdown
         self.tracked_app_dropdown = ctk.CTkOptionMenu(
             control_frame,
             values=self.tracked_app_list,
             command=self.select_app_from_dropdown,
             font=self.font_body,
             fg_color=BG_MAIN,
-            button_color=ACCENT_TEAL,
-            button_hover_color=ACCENT_TEAL_HOVER,
+            button_color=PRIMARY_BLUE,
+            button_hover_color=PRIMARY_BLUE_HOVER,
             dropdown_fg_color=BG_PANEL,
-            dropdown_hover_color=BG_MAIN,
-            corner_radius=8
+            dropdown_hover_color=BG_CARD_HOVER,
+            corner_radius=12,
+            height=40
         )
-        self.tracked_app_dropdown.grid(row=1, column=0, padx=20, pady=5, sticky="ew")
+        self.tracked_app_dropdown.grid(row=2, column=0, padx=24, pady=(0, 12), sticky="ew")
 
-        app_select_button = ctk.CTkButton(
-            control_frame, text="Browse for .exe",
+        # Browse Button
+        browse_button = ctk.CTkButton(
+            control_frame, text="🔍 Browse for .exe",
             command=self.browse_for_app,
-            font=self.font_body_bold,
+            font=self.font_button,
             fg_color="transparent",
             border_width=2,
-            border_color=ACCENT_TEAL,
-            hover_color=ACCENT_TEAL_HOVER,
-            corner_radius=8
+            border_color=BORDER_ACCENT,
+            text_color=TEXT_SECONDARY,
+            hover_color=BG_CARD_HOVER,
+            corner_radius=12,
+            height=40
         )
-        app_select_button.grid(row=2, column=0, padx=20, pady=5, sticky="ew")
+        browse_button.grid(row=3, column=0, padx=24, pady=(0, 16), sticky="ew")
 
-        # --- Time Limit Column ---
-        limit_label = ctk.CTkLabel(control_frame, text="SET TIME LIMIT (MINUTES)", font=self.font_small,
-                                   text_color=TEXT_SECONDARY)
-        limit_label.grid(row=0, column=1, padx=20, pady=(10, 5), sticky="w")
+        # --- Right Column: Time Limit ---
+        # Section Label
+        time_section_label = ctk.CTkLabel(control_frame, text="⏱️ TIME LIMIT",
+                                         font=self.font_label, text_color=TEXT_ACCENT)
+        time_section_label.grid(row=1, column=1, padx=24, pady=(8, 8), sticky="w")
+
+        # Time Entry Container
+        time_container = ctk.CTkFrame(control_frame, fg_color=BG_MAIN, corner_radius=12)
+        time_container.grid(row=2, column=1, padx=24, pady=(0, 12), sticky="ew")
+        time_container.grid_columnconfigure(0, weight=1)
 
         self.limit_entry = ctk.CTkEntry(
-            control_frame,
-            placeholder_text="e.g., 60",
+            time_container,
+            placeholder_text="Enter minutes (e.g., 60)",
             font=self.font_body,
-            fg_color=BG_MAIN,
+            fg_color="transparent",
             border_width=0,
-            corner_radius=8
+            text_color=TEXT_PRIMARY,
+            placeholder_text_color=TEXT_MUTED,
+            height=40
         )
-        self.limit_entry.grid(row=1, column=1, padx=20, pady=5, sticky="ew")
+        self.limit_entry.grid(row=0, column=0, padx=16, pady=8, sticky="ew")
 
-        add_button = ctk.CTkButton(
-            control_frame, text="Set Limit",
+        # Set Limit Button
+        set_limit_button = ctk.CTkButton(
+            control_frame, text="✅ Set Limit",
             command=self.handle_set_limit_button,
-            font=self.font_body_bold,
-            fg_color=ACCENT_TEAL,
-            hover_color=ACCENT_TEAL_HOVER,
-            corner_radius=8
+            font=self.font_button,
+            fg_color=SUCCESS_GREEN,
+            hover_color=SUCCESS_GREEN_HOVER,
+            corner_radius=12,
+            height=40
         )
-        add_button.grid(row=2, column=1, padx=20, pady=5, sticky="ew")
+        set_limit_button.grid(row=3, column=1, padx=24, pady=(0, 16), sticky="ew")
 
-        # --- Selected App Display & New Checkbox ---
-        self.selected_app_label = ctk.CTkLabel(control_frame, text="Selected: None", font=self.font_small,
-                                               text_color=TEXT_SECONDARY, anchor="w")
-        self.selected_app_label.grid(row=3, column=0, columnspan=2, padx=20, pady=(10, 0), sticky="ew")
+        # --- Status Row ---
+        status_container = ctk.CTkFrame(control_frame, fg_color=BG_PANEL, corner_radius=12)
+        status_container.grid(row=4, column=0, columnspan=2, padx=24, pady=(8, 16), sticky="ew")
+        status_container.grid_columnconfigure(0, weight=1)
 
-        # ✨ NEW: Checkbox to control usage reset
+        self.selected_app_label = ctk.CTkLabel(status_container, text="💡 Selected: None",
+                                              font=self.font_body, text_color=TEXT_MUTED, anchor="w")
+        self.selected_app_label.grid(row=0, column=0, padx=16, pady=12, sticky="ew")
+
+        # --- Options Row ---
+        options_container = ctk.CTkFrame(control_frame, fg_color="transparent")
+        options_container.grid(row=5, column=0, columnspan=2, padx=24, pady=(0, 24), sticky="ew")
+
         self.keep_usage_checkbox = ctk.CTkCheckBox(
-            control_frame,
-            text="Include previous usage time in new timer",
-            font=self.font_small,
+            options_container,
+            text="🔄 Include previous usage time in new timer",
+            font=self.font_body_medium,
             text_color=TEXT_SECONDARY,
-            checkbox_height=18,
-            checkbox_width=18,
+            checkbox_height=20,
+            checkbox_width=20,
             border_width=2,
-            fg_color=ACCENT_TEAL,
-            hover_color=ACCENT_TEAL_HOVER
+            fg_color=PRIMARY_BLUE,
+            hover_color=PRIMARY_BLUE_HOVER,
+            corner_radius=6
         )
-        self.keep_usage_checkbox.grid(row=4, column=0, columnspan=2, padx=20, pady=10, sticky="w")
+        self.keep_usage_checkbox.grid(row=0, column=0, sticky="w")
         self.keep_usage_checkbox.select()  # Checked by default
 
-    def _create_display_panel(self, parent):
-        """Creates the scrollable frame for displaying tracked applications."""
+    def _create_enhanced_display_panel(self, parent):
+        """Creates a modern, enhanced display panel for tracked applications."""
+        # Container for the entire display section
+        display_container = ctk.CTkFrame(parent, fg_color="transparent")
+        display_container.grid(row=2, column=0, sticky="nsew")
+        display_container.grid_columnconfigure(0, weight=1)
+        display_container.grid_rowconfigure(1, weight=1)
+
+        # Section Header
+        header_frame = ctk.CTkFrame(display_container, fg_color="transparent")
+        header_frame.grid(row=0, column=0, sticky="ew", pady=(0, 16))
+        header_frame.grid_columnconfigure(0, weight=1)
+
+        header_title = ctk.CTkLabel(header_frame, text="📊 Active Limits",
+                                   font=self.font_heading, text_color=TEXT_PRIMARY)
+        header_title.grid(row=0, column=0, sticky="w")
+
+        header_subtitle = ctk.CTkLabel(header_frame, text="Monitor and manage your application time limits",
+                                      font=self.font_body, text_color=TEXT_MUTED)
+        header_subtitle.grid(row=1, column=0, sticky="w", pady=(2, 0))
+
+        # Modern Scrollable Frame
         self.tracked_apps_frame = ctk.CTkScrollableFrame(
-            parent,
-            label_text="TRACKED APPLICATIONS",
-            label_font=self.font_small,
-            label_text_color=TEXT_SECONDARY,
-            fg_color=BG_PANEL,
-            corner_radius=12
+            display_container,
+            fg_color=BG_CARD,
+            corner_radius=16,
+            border_width=1,
+            border_color=BORDER_LIGHT
         )
         self.tracked_apps_frame.grid(row=1, column=0, sticky="nsew")
         self.tracked_apps_frame.grid_columnconfigure(0, weight=1)
 
-        self.empty_label = ctk.CTkLabel(self.tracked_apps_frame, text="No application limits set yet.",
-                                        text_color=TEXT_SECONDARY)
+        # Empty State
+        self.empty_state_frame = ctk.CTkFrame(self.tracked_apps_frame, fg_color="transparent")
+        self.empty_label = ctk.CTkLabel(self.empty_state_frame, 
+                                       text="🎯 No application limits set yet.\nClick 'Set Limit' above to get started!",
+                                       font=self.font_body, text_color=TEXT_MUTED,
+                                       justify="center")
+        self.empty_label.grid(row=0, column=0, padx=32, pady=48)
 
         self.update_tracked_apps_display()
 
@@ -371,7 +478,7 @@ class App(ctk.CTk):
             return
 
         self.selected_app_name = app_name
-        self.selected_app_label.configure(text=f"Selected: {self.selected_app_name}")
+        self.selected_app_label.configure(text=f"💡 Selected: {self.selected_app_name}")
 
         self.limit_entry.delete(0, tk.END)
         if self.selected_app_name in self.logic.blocked_apps:
@@ -394,7 +501,7 @@ class App(ctk.CTk):
             self.tracked_app_dropdown.configure(values=["No tracked apps yet"])
 
     def update_tracked_apps_display(self):
-        # Only update if the dashboard view (self._dashboard_content_frame) is currently active
+        # Only update if the dashboard view is currently active
         if not hasattr(self, '_dashboard_content_frame') or \
            self.current_view is not self._dashboard_content_frame or \
            not self._dashboard_content_frame.winfo_exists():
@@ -409,11 +516,13 @@ class App(ctk.CTk):
         apps_with_limits = set(self.logic.blocked_apps.keys())
         displayed_apps = set(self.tracked_app_widgets.keys())
 
+        # Remove apps that no longer have limits
         apps_to_remove = displayed_apps - apps_with_limits
         for app_name in apps_to_remove:
             self.tracked_app_widgets[app_name]['card'].destroy()
             del self.tracked_app_widgets[app_name]
 
+        # Create or update app cards
         for i, app_name in enumerate(sorted(list(apps_with_limits))):
             # Retrieve limit and usage_offset from the new structure
             limit_info = self.logic.blocked_apps.get(app_name, {"limit": 0, "usage_offset": 0.0})
@@ -427,57 +536,133 @@ class App(ctk.CTk):
 
             is_blocked = self.logic.blocked_for_today.get(app_name) == datetime.date.today().isoformat()
 
+            # Create new app card if it doesn't exist
             if app_name not in self.tracked_app_widgets:
-                card = ctk.CTkFrame(self.tracked_apps_frame, fg_color=BG_MAIN, corner_radius=8)
-                app_label = ctk.CTkLabel(card, text=app_name, font=self.font_body_bold, text_color=TEXT_HEAD,
-                                         anchor="w")
-                progress_bar = ctk.CTkProgressBar(card, fg_color=BG_PANEL, progress_color=ACCENT_TEAL, corner_radius=8)
-                usage_label = ctk.CTkLabel(card, text="", font=self.font_small, text_color=TEXT_SECONDARY, anchor="w")
-                status_frame = ctk.CTkFrame(card, fg_color="transparent")
-                status_label = ctk.CTkLabel(status_frame, text="", font=self.font_small, text_color=ACCENT_RED)
-                remove_button = ctk.CTkButton(
-                    status_frame, text="Remove", width=80, font=self.font_body_bold,
-                    fg_color=ACCENT_RED, hover_color=ACCENT_RED_HOVER, corner_radius=8,
-                    command=lambda a=app_name: self.logic.remove_limit(a)
-                )
+                self._create_app_card(app_name, i)
 
-                self.tracked_app_widgets[app_name] = {
-                    'card': card, 'progress_bar': progress_bar, 'usage_label': usage_label,
-                    'status_label': status_label, 'remove_button': remove_button, 'status_frame': status_frame
-                }
+            # Update existing card
+            self._update_app_card(app_name, i, usage_min_display, limit_min, is_blocked)
 
-                card.grid(row=i, column=0, sticky="ew", padx=10, pady=5)
-                card.grid_columnconfigure(0, weight=1)
-                card.grid_columnconfigure(1, weight=0)
-                app_label.grid(row=0, column=0, padx=15, pady=(10, 0), sticky="ew")
-                progress_bar.grid(row=1, column=0, padx=15, pady=5, sticky="ew")
-                usage_label.grid(row=2, column=0, padx=15, pady=(0, 10), sticky="w")
-                status_frame.grid(row=0, column=1, rowspan=3, padx=15, pady=10, sticky="nsew")
-
-            widgets = self.tracked_app_widgets[app_name]
-            widgets['card'].grid(row=i, column=0)
-            progress = (usage_min_display / limit_min) if limit_min > 0 else 0
-            widgets['progress_bar'].set(min(progress, 1.0))
-            widgets['usage_label'].configure(text=f"Usage: {usage_min_display:.1f} / {limit_min} min")
-
-            # --- Dynamic packing within status_frame for centering ---
-            status_frame = widgets['status_frame']
-            # Forget previous pack geometry to prevent conflicts
-            for child in status_frame.winfo_children():
-                child.pack_forget()
-
-            if is_blocked:
-                widgets['status_label'].configure(text="BLOCKED")
-                widgets['status_label'].pack(side="top", anchor="center", pady=(0, 5))
-                widgets['remove_button'].pack(side="top", anchor="center", expand=True, pady=(5, 0))
-            else:
-                widgets['status_label'].configure(text="") # Clear text
-                widgets['remove_button'].pack(side="top", anchor="center", expand=True, pady=(5, 0))
-
+        # Show/hide empty state
         if not apps_with_limits:
-            self.empty_label.grid(row=0, column=0, padx=10, pady=10)
+            self.empty_state_frame.grid(row=0, column=0, sticky="ew", padx=16, pady=24)
+            for app_name in self.tracked_app_widgets:
+                self.tracked_app_widgets[app_name]['card'].grid_remove()
         else:
-            self.empty_label.grid_forget()
+            self.empty_state_frame.grid_remove()
+
+    def _create_app_card(self, app_name, index):
+        """Creates a modern, beautiful card for displaying app information."""
+        # Main card container
+        card = ctk.CTkFrame(self.tracked_apps_frame, fg_color=BG_MAIN, corner_radius=16,
+                           border_width=1, border_color=BORDER_LIGHT)
+        
+        # Card layout
+        card.grid_columnconfigure(0, weight=1)
+        card.grid_columnconfigure(1, weight=0)
+
+        # --- Left section: App info and progress ---
+        info_frame = ctk.CTkFrame(card, fg_color="transparent")
+        info_frame.grid(row=0, column=0, sticky="ew", padx=20, pady=16)
+        info_frame.grid_columnconfigure(0, weight=1)
+
+        # App name with icon
+        app_icon = "🎮" if any(game in app_name.lower() for game in ['game', 'steam', 'discord', 'epic']) else "💻"
+        app_label = ctk.CTkLabel(info_frame, text=f"{app_icon} {app_name}",
+                                font=self.font_subheading, text_color=TEXT_PRIMARY, anchor="w")
+        app_label.grid(row=0, column=0, sticky="ew", pady=(0, 8))
+
+        # Progress bar container for styling
+        progress_container = ctk.CTkFrame(info_frame, fg_color=BG_PANEL, corner_radius=8, height=12)
+        progress_container.grid(row=1, column=0, sticky="ew", pady=(0, 8))
+        progress_container.grid_columnconfigure(0, weight=1)
+
+        progress_bar = ctk.CTkProgressBar(progress_container, fg_color=BG_PANEL,
+                                         progress_color=PRIMARY_BLUE, corner_radius=6, height=8)
+        progress_bar.grid(row=0, column=0, sticky="ew", padx=4, pady=2)
+
+        # Usage statistics
+        usage_label = ctk.CTkLabel(info_frame, text="", font=self.font_body_medium,
+                                  text_color=TEXT_SECONDARY, anchor="w")
+        usage_label.grid(row=2, column=0, sticky="w")
+
+        # Time remaining label
+        remaining_label = ctk.CTkLabel(info_frame, text="", font=self.font_small,
+                                      text_color=TEXT_MUTED, anchor="w")
+        remaining_label.grid(row=3, column=0, sticky="w", pady=(2, 0))
+
+        # --- Right section: Status and actions ---
+        action_frame = ctk.CTkFrame(card, fg_color="transparent", width=140)
+        action_frame.grid(row=0, column=1, sticky="ns", padx=(8, 20), pady=16)
+        action_frame.grid_columnconfigure(0, weight=1)
+
+        # Status indicator
+        status_container = ctk.CTkFrame(action_frame, fg_color=BG_PANEL, corner_radius=8)
+        status_container.grid(row=0, column=0, sticky="ew", pady=(0, 12))
+        
+        status_label = ctk.CTkLabel(status_container, text="", font=self.font_small,
+                                   text_color=SUCCESS_GREEN)
+        status_label.grid(row=0, column=0, padx=12, pady=6)
+
+        # Remove button
+        remove_button = ctk.CTkButton(
+            action_frame, text="🗑️ Remove",
+            command=lambda a=app_name: self.logic.remove_limit(a),
+            font=self.font_button,
+            fg_color=DANGER_RED,
+            hover_color=DANGER_RED_HOVER,
+            corner_radius=10,
+            height=36,
+            width=120
+        )
+        remove_button.grid(row=1, column=0, sticky="ew")
+
+        # Store widgets
+        self.tracked_app_widgets[app_name] = {
+            'card': card,
+            'app_label': app_label,
+            'progress_bar': progress_bar,
+            'usage_label': usage_label,
+            'remaining_label': remaining_label,
+            'status_label': status_label,
+            'remove_button': remove_button,
+            'status_container': status_container
+        }
+
+    def _update_app_card(self, app_name, index, usage_min, limit_min, is_blocked):
+        """Updates an existing app card with current data."""
+        widgets = self.tracked_app_widgets[app_name]
+        card = widgets['card']
+        
+        # Position the card
+        card.grid(row=index, column=0, sticky="ew", padx=16, pady=8)
+        
+        # Update progress
+        progress = (usage_min / limit_min) if limit_min > 0 else 0
+        widgets['progress_bar'].set(min(progress, 1.0))
+        
+        # Update progress bar color based on usage
+        if progress >= 1.0:
+            widgets['progress_bar'].configure(progress_color=DANGER_RED)
+        elif progress >= 0.8:
+            widgets['progress_bar'].configure(progress_color=WARNING_ORANGE)
+        else:
+            widgets['progress_bar'].configure(progress_color=SUCCESS_GREEN)
+        
+        # Update usage text
+        widgets['usage_label'].configure(text=f"📊 {usage_min:.1f} / {limit_min} minutes")
+        
+        # Update remaining time
+        remaining_min = max(0, limit_min - usage_min)
+        widgets['remaining_label'].configure(text=f"⏱️ {remaining_min:.1f} minutes remaining")
+        
+        # Update status
+        if is_blocked:
+            widgets['status_label'].configure(text="🔒 BLOCKED", text_color=DANGER_RED)
+            widgets['status_container'].configure(fg_color="#2D1B1B")  # Dark red background
+        else:
+            widgets['status_label'].configure(text="✅ ACTIVE", text_color=SUCCESS_GREEN)
+            widgets['status_container'].configure(fg_color=BG_PANEL)
 
 
 if __name__ == "__main__":

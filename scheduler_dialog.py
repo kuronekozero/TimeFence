@@ -4,20 +4,41 @@ from tkcalendar import DateEntry
 import os
 from datetime import date
 
-# --- Style Constants ---
-BG_MAIN = "#1E1E1E"
-BG_PANEL = "#2C2C2C"
-ACCENT_TEAL = "#00BFA6"
-ACCENT_TEAL_HOVER = "#00A794"
-ACCENT_RED = "#D32F2F"
-TEXT_HEAD = "#FFFFFF"
-TEXT_BODY = "#EAEAEA"
+# --- Modern Style Constants (Synced with UI.py) ---
+# Background Colors
+BG_MAIN = "#0F0F23"          # Deep navy blue
+BG_PANEL = "#1A1A2E"         # Slightly lighter navy
+BG_CARD = "#16213E"          # Card background
+BG_CARD_HOVER = "#1F2951"    # Card hover state
+
+# Primary Colors
+PRIMARY_BLUE = "#3B82F6"     # Modern blue
+PRIMARY_BLUE_HOVER = "#2563EB"
+PRIMARY_PURPLE = "#8B5CF6"    # Accent purple
+PRIMARY_PURPLE_HOVER = "#7C3AED"
+
+# Status Colors
+SUCCESS_GREEN = "#10B981"     # Success/active
+SUCCESS_GREEN_HOVER = "#059669"
+WARNING_ORANGE = "#F59E0B"    # Warning
+DANGER_RED = "#EF4444"        # Error/remove
+DANGER_RED_HOVER = "#DC2626"
+
+# Text Colors
+TEXT_PRIMARY = "#F8FAFC"      # Primary text (white)
+TEXT_SECONDARY = "#CBD5E1"    # Secondary text (light gray)
+TEXT_MUTED = "#64748B"        # Muted text (medium gray)
+TEXT_ACCENT = "#A78BFA"       # Accent text (light purple)
+
+# Border Colors
+BORDER_LIGHT = "#334155"      # Light border
+BORDER_ACCENT = "#3B82F6"     # Accent border
 
 
 class ScheduleDialog(ctk.CTkToplevel):
     """
-    A custom dialog window for adding or editing a schedule block,
-    now with support for multiple applications.
+    A modern dialog window for adding or editing schedule blocks with beautiful styling
+    and support for multiple applications.
     """
 
     def __init__(self, master, app_logic, prefilled_date=None, prefilled_time=None, existing_schedule=None):
@@ -25,68 +46,252 @@ class ScheduleDialog(ctk.CTkToplevel):
         self.app_logic = app_logic
         self.result = None
         self.existing_schedule = existing_schedule
-        self.app_selectors = [] # To store (frame, dropdown) tuples
+        self.app_selectors = []  # To store (frame, dropdown) tuples
 
+        # Window configuration
         self.title("Edit Schedule Event" if existing_schedule else "Add Schedule Event")
-        self.geometry("500x550") # Increased size
+        self.geometry("600x700")  # Larger for better spacing
+        self.configure(fg_color=BG_MAIN)
         self.transient(master)
         self.grab_set()
 
-        self.configure(fg_color=BG_PANEL)
-        self.grid_columnconfigure(1, weight=1)
+        # Center the window
+        self.update_idletasks()
+        x = master.winfo_x() + (master.winfo_width() // 2) - (self.winfo_width() // 2)
+        y = master.winfo_y() + (master.winfo_height() // 2) - (self.winfo_height() // 2)
+        self.geometry(f"600x700+{x}+{y}")
 
-        # --- Fonts ---
-        self.font_body = ctk.CTkFont(size=14)
-        self.font_body_bold = ctk.CTkFont(size=14, weight="bold")
+        # Modern grid layout
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(1, weight=1)  # Content expands
 
-        # --- Application Selection ---
-        app_label = ctk.CTkLabel(self, text="Applications:", font=self.font_body, text_color=TEXT_BODY)
-        app_label.grid(row=0, column=0, padx=20, pady=(20, 5), sticky="nw")
+        # --- Enhanced Typography System ---
+        self.font_title = ctk.CTkFont(family="Segoe UI", size=20, weight="bold")
+        self.font_heading = ctk.CTkFont(family="Segoe UI", size=16, weight="bold")
+        self.font_body = ctk.CTkFont(family="Segoe UI", size=14, weight="normal")
+        self.font_body_bold = ctk.CTkFont(family="Segoe UI", size=14, weight="bold")
+        self.font_small = ctk.CTkFont(family="Segoe UI", size=12, weight="normal")
+        self.font_button = ctk.CTkFont(family="Segoe UI", size=14, weight="bold")
 
-        # Frame for the dynamic list of app selectors
-        app_list_frame = ctk.CTkFrame(self, fg_color="transparent")
-        app_list_frame.grid(row=0, column=1, padx=20, pady=(15, 5), sticky="nsew")
-        app_list_frame.grid_columnconfigure(0, weight=1)
-        self.rowconfigure(0, weight=1) # Allow this row to expand vertically
+        # --- Create Modern UI ---
+        self._create_header()
+        self._create_content()
+        self._create_footer()
 
-        self.app_selector_canvas = ctk.CTkScrollableFrame(app_list_frame, fg_color=BG_MAIN)
-        self.app_selector_canvas.pack(expand=True, fill="both")
+        # Populate with existing data
+        self._populate_initial_data(prefilled_date)
+        self._populate_fields(prefilled_time)
 
-        # Frame for the action buttons (+ and Browse)
-        app_action_frame = ctk.CTkFrame(app_list_frame, fg_color="transparent")
-        app_action_frame.pack(fill="x", pady=5)
+    def _create_header(self):
+        """Creates a modern dialog header."""
+        header_frame = ctk.CTkFrame(self, fg_color="transparent")
+        header_frame.grid(row=0, column=0, sticky="ew", padx=32, pady=(32, 16))
+        header_frame.grid_columnconfigure(0, weight=1)
 
-        add_app_button = ctk.CTkButton(app_action_frame, text="+ Add App", command=self._add_app_selector)
-        add_app_button.pack(side="left", padx=(0, 10))
+        # Icon and title
+        icon = "✏️" if self.existing_schedule else "➕"
+        title_text = f"{icon} {'Edit Schedule Event' if self.existing_schedule else 'Create New Schedule'}"
+        
+        title_label = ctk.CTkLabel(header_frame, text=title_text,
+                                  font=self.font_title, text_color=TEXT_PRIMARY)
+        title_label.grid(row=0, column=0, sticky="w")
 
-        browse_button = ctk.CTkButton(app_action_frame, text="Browse...", command=self._browse_for_app)
+        subtitle = "Modify existing blocking schedule" if self.existing_schedule else "Set up application blocking for specific times"
+        subtitle_label = ctk.CTkLabel(header_frame, text=subtitle,
+                                     font=self.font_body, text_color=TEXT_MUTED)
+        subtitle_label.grid(row=1, column=0, sticky="w", pady=(4, 0))
+
+    def _create_content(self):
+        """Creates the main content area with modern card styling."""
+        # Scrollable content container
+        content_container = ctk.CTkScrollableFrame(self, fg_color="transparent")
+        content_container.grid(row=1, column=0, sticky="nsew", padx=32, pady=(0, 16))
+        content_container.grid_columnconfigure(0, weight=1)
+
+        # Applications card
+        self._create_applications_card(content_container)
+        
+        # Date and time card
+        self._create_datetime_card(content_container)
+
+    def _create_applications_card(self, parent):
+        """Creates the applications selection card."""
+        app_card = ctk.CTkFrame(parent, fg_color=BG_CARD, corner_radius=16,
+                               border_width=1, border_color=BORDER_LIGHT)
+        app_card.grid(row=0, column=0, sticky="ew", pady=(0, 16))
+        app_card.grid_columnconfigure(0, weight=1)
+
+        # Card header
+        header_frame = ctk.CTkFrame(app_card, fg_color="transparent")
+        header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
+        header_frame.grid_columnconfigure(0, weight=1)
+
+        title_label = ctk.CTkLabel(header_frame, text="📱 Applications to Block",
+                                  font=self.font_heading, text_color=TEXT_PRIMARY)
+        title_label.grid(row=0, column=0, sticky="w")
+
+        subtitle_label = ctk.CTkLabel(header_frame, text="Select which applications will be blocked during this time",
+                                     font=self.font_small, text_color=TEXT_MUTED)
+        subtitle_label.grid(row=1, column=0, sticky="w", pady=(4, 0))
+
+        # App selector container
+        self.app_selector_container = ctk.CTkFrame(app_card, fg_color=BG_PANEL, corner_radius=12)
+        self.app_selector_container.grid(row=1, column=0, sticky="ew", padx=24, pady=(0, 16))
+        self.app_selector_container.grid_columnconfigure(0, weight=1)
+
+        # App selectors frame (scrollable) - very compact by default
+        self.app_selector_canvas = ctk.CTkScrollableFrame(self.app_selector_container, 
+                                                         fg_color="transparent", height=50)  # Very compact
+        self.app_selector_canvas.grid(row=0, column=0, sticky="ew", padx=12, pady=12)
+        self.app_selector_canvas.grid_columnconfigure(0, weight=1)
+
+        # Action buttons - more compact
+        action_frame = ctk.CTkFrame(self.app_selector_container, fg_color="transparent")
+        action_frame.grid(row=1, column=0, sticky="ew", padx=12, pady=(0, 12))
+
+        add_app_button = ctk.CTkButton(action_frame, text="➕ Add Application",
+                                      command=self._add_app_selector,
+                                      font=self.font_body, fg_color=PRIMARY_BLUE,
+                                      hover_color=PRIMARY_BLUE_HOVER, corner_radius=8,
+                                      height=32)  # Smaller height
+        add_app_button.pack(side="left", padx=(0, 8))
+
+        browse_button = ctk.CTkButton(action_frame, text="🔍 Browse...",
+                                     command=self._browse_for_app,
+                                     font=self.font_body, fg_color="transparent",
+                                     border_width=1, border_color=PRIMARY_PURPLE,
+                                     text_color=PRIMARY_PURPLE, hover_color=BG_CARD_HOVER,
+                                     corner_radius=8, height=32)  # Smaller height
         browse_button.pack(side="left")
 
-        # --- Date Selection ---
-        day_label = ctk.CTkLabel(self, text="Date:", font=self.font_body, text_color=TEXT_BODY)
-        day_label.grid(row=1, column=0, padx=20, pady=10, sticky="w")
-        self.date_entry = DateEntry(self, width=12, background=ACCENT_TEAL, foreground='white', borderwidth=2,
-                                    date_pattern='y-mm-dd', selectmode='day')
-        self._populate_initial_data(prefilled_date)
-        self.date_entry.grid(row=1, column=1, padx=20, pady=10, sticky="w")
+    def _create_datetime_card(self, parent):
+        """Creates the date and time selection card."""
+        datetime_card = ctk.CTkFrame(parent, fg_color=BG_CARD, corner_radius=16,
+                                    border_width=1, border_color=BORDER_LIGHT)
+        datetime_card.grid(row=1, column=0, sticky="ew", pady=(0, 16))
+        datetime_card.grid_columnconfigure(0, weight=1)
 
-        # --- Time Input ---
-        start_time_label = ctk.CTkLabel(self, text="Start Time (HH:MM):", font=self.font_body, text_color=TEXT_BODY)
-        start_time_label.grid(row=2, column=0, padx=20, pady=10, sticky="w")
-        self.start_time_entry = ctk.CTkEntry(self, font=self.font_body)
-        self.start_time_entry.grid(row=2, column=1, padx=20, pady=10, sticky="ew")
+        # Card header
+        header_frame = ctk.CTkFrame(datetime_card, fg_color="transparent")
+        header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
 
-        end_time_label = ctk.CTkLabel(self, text="End Time (HH:MM):", font=self.font_body, text_color=TEXT_BODY)
-        end_time_label.grid(row=3, column=0, padx=20, pady=10, sticky="w")
-        self.end_time_entry = ctk.CTkEntry(self, font=self.font_body)
-        self.end_time_entry.grid(row=3, column=1, padx=20, pady=10, sticky="ew")
+        title_label = ctk.CTkLabel(header_frame, text="📅 Schedule Details",
+                                  font=self.font_heading, text_color=TEXT_PRIMARY)
+        title_label.grid(row=0, column=0, sticky="w")
 
-        # --- Buttons ---
-        button_frame = ctk.CTkFrame(self, fg_color="transparent")
-        button_frame.grid(row=4, column=0, columnspan=2, pady=20)
-        self._create_main_buttons(button_frame)
+        subtitle_label = ctk.CTkLabel(header_frame, text="Choose when this blocking schedule will be active",
+                                     font=self.font_small, text_color=TEXT_MUTED)
+        subtitle_label.grid(row=1, column=0, sticky="w", pady=(4, 0))
 
-        self._populate_fields(prefilled_time)
+        # Content frame
+        content_frame = ctk.CTkFrame(datetime_card, fg_color=BG_PANEL, corner_radius=12)
+        content_frame.grid(row=1, column=0, sticky="ew", padx=24, pady=(0, 24))
+        content_frame.grid_columnconfigure((0, 1), weight=1)
+
+        # Date selection with modern styling
+        date_label = ctk.CTkLabel(content_frame, text="📆 Date:",
+                                 font=self.font_body_bold, text_color=TEXT_SECONDARY)
+        date_label.grid(row=0, column=0, padx=20, pady=(20, 8), sticky="w")
+
+        # Compact modern date picker container
+        date_container = ctk.CTkFrame(content_frame, fg_color=BG_MAIN, corner_radius=8,
+                                     border_width=1, border_color=PRIMARY_BLUE, height=40)
+        date_container.grid(row=1, column=0, padx=20, pady=(0, 20), sticky="ew")
+        date_container.grid_columnconfigure(1, weight=1)
+        date_container.grid_propagate(False)  # Prevent container from shrinking
+        
+        # Date icon - smaller
+        date_icon = ctk.CTkLabel(date_container, text="📅", font=self.font_body)
+        date_icon.grid(row=0, column=0, padx=(8, 4), pady=8)
+        
+        # Compact DateEntry with proper sizing
+        self.date_entry = DateEntry(date_container, width=12,  # Reasonable width
+                                   background=BG_MAIN, foreground=TEXT_PRIMARY,
+                                   borderwidth=0, date_pattern='y-mm-dd',
+                                   selectmode='day', font=("Segoe UI", 11),  # Smaller font
+                                   headersbackground=PRIMARY_BLUE,
+                                   headersforeground=TEXT_PRIMARY,
+                                   normalbackground=BG_CARD,
+                                   normalforeground=TEXT_PRIMARY,
+                                   selectbackground=PRIMARY_BLUE,
+                                   selectforeground=TEXT_PRIMARY,
+                                   weekendbackground=BG_PANEL,
+                                   weekendforeground=TEXT_SECONDARY,
+                                   othermonthbackground=BG_PANEL,
+                                   othermonthforeground=TEXT_MUTED,
+                                   othermonthwebackground=BG_PANEL,
+                                   othermonthweforeground=TEXT_MUTED,
+                                   disabledbackground=BG_PANEL,
+                                   disabledforeground=TEXT_MUTED,
+                                   relief="flat")
+        self.date_entry.grid(row=0, column=1, padx=(0, 8), pady=8, sticky="w")
+
+        # Time inputs
+        time_label = ctk.CTkLabel(content_frame, text="⏰ Time Range:",
+                                 font=self.font_body_bold, text_color=TEXT_SECONDARY)
+        time_label.grid(row=0, column=1, padx=20, pady=(20, 8), sticky="w")
+
+        time_frame = ctk.CTkFrame(content_frame, fg_color="transparent")
+        time_frame.grid(row=1, column=1, padx=20, pady=(0, 20), sticky="ew")
+        time_frame.grid_columnconfigure((0, 2), weight=1)
+
+        # Start time
+        start_container = ctk.CTkFrame(time_frame, fg_color=BG_MAIN, corner_radius=8)
+        start_container.grid(row=0, column=0, sticky="ew", padx=(0, 8))
+        start_container.grid_columnconfigure(0, weight=1)
+
+        self.start_time_entry = ctk.CTkEntry(start_container, placeholder_text="09:00",
+                                            font=self.font_body, fg_color="transparent",
+                                            border_width=0, text_color=TEXT_PRIMARY,
+                                            placeholder_text_color=TEXT_MUTED, justify="center")
+        self.start_time_entry.grid(row=0, column=0, padx=12, pady=8, sticky="ew")
+
+        # Separator
+        separator_label = ctk.CTkLabel(time_frame, text="→", font=self.font_heading, text_color=TEXT_ACCENT)
+        separator_label.grid(row=0, column=1, padx=8)
+
+        # End time
+        end_container = ctk.CTkFrame(time_frame, fg_color=BG_MAIN, corner_radius=8)
+        end_container.grid(row=0, column=2, sticky="ew", padx=(8, 0))
+        end_container.grid_columnconfigure(0, weight=1)
+
+        self.end_time_entry = ctk.CTkEntry(end_container, placeholder_text="17:00",
+                                          font=self.font_body, fg_color="transparent",
+                                          border_width=0, text_color=TEXT_PRIMARY,
+                                          placeholder_text_color=TEXT_MUTED, justify="center")
+        self.end_time_entry.grid(row=0, column=0, padx=12, pady=8, sticky="ew")
+
+    def _create_footer(self):
+        """Creates the footer with action buttons."""
+        footer_frame = ctk.CTkFrame(self, fg_color="transparent")
+        footer_frame.grid(row=2, column=0, sticky="ew", padx=32, pady=(0, 32))
+
+        button_container = ctk.CTkFrame(footer_frame, fg_color="transparent")
+        button_container.pack(expand=True)
+
+        # Cancel button
+        cancel_button = ctk.CTkButton(button_container, text="✖️ Cancel",
+                                     command=self.destroy, font=self.font_button,
+                                     fg_color="transparent", border_width=2, border_color=TEXT_MUTED,
+                                     text_color=TEXT_MUTED, hover_color=BG_CARD_HOVER,
+                                     corner_radius=10, height=40, width=120)
+        cancel_button.pack(side="left", padx=(0, 12))
+
+        # Delete button (if editing)
+        if self.existing_schedule:
+            delete_button = ctk.CTkButton(button_container, text="🗑️ Delete",
+                                         command=self._delete, font=self.font_button,
+                                         fg_color=DANGER_RED, hover_color=DANGER_RED_HOVER,
+                                         corner_radius=10, height=40, width=120)
+            delete_button.pack(side="left", padx=(0, 12))
+
+        # Save button
+        save_text = "💾 Update" if self.existing_schedule else "✅ Create"
+        save_button = ctk.CTkButton(button_container, text=save_text,
+                                   command=self._save, font=self.font_button,
+                                   fg_color=SUCCESS_GREEN, hover_color=SUCCESS_GREEN_HOVER,
+                                   corner_radius=10, height=40, width=120)
+        save_button.pack(side="left")
 
 
     def _populate_initial_data(self, prefilled_date):
@@ -110,32 +315,57 @@ class ScheduleDialog(ctk.CTkToplevel):
         self.date_entry.set_date(initial_date if initial_date else date.today())
 
     def _add_app_selector(self, app_to_select=None):
-        """Adds a new row for selecting an application."""
-        selector_frame = ctk.CTkFrame(self.app_selector_canvas, fg_color="transparent")
-        selector_frame.pack(fill="x", pady=2)
+        """Adds a new row for selecting an application with modern styling."""
+        selector_frame = ctk.CTkFrame(self.app_selector_canvas, fg_color=BG_MAIN, corner_radius=6)
+        selector_frame.pack(fill="x", pady=2)  # Reduced vertical spacing
         selector_frame.grid_columnconfigure(0, weight=1)
 
         all_apps = self.app_logic.get_all_tracked_apps()
-        if not all_apps: all_apps = ["No apps tracked"]
+        if not all_apps: 
+            all_apps = ["No apps tracked"]
         if app_to_select and app_to_select not in all_apps:
             all_apps.insert(0, app_to_select)
 
-        app_dropdown = ctk.CTkOptionMenu(selector_frame, values=all_apps)
-        app_dropdown.grid(row=0, column=0, sticky="ew", padx=(0, 5))
+        app_dropdown = ctk.CTkOptionMenu(selector_frame, values=all_apps,
+                                        font=self.font_body, fg_color=BG_PANEL,
+                                        button_color=PRIMARY_BLUE,
+                                        button_hover_color=PRIMARY_BLUE_HOVER,
+                                        dropdown_fg_color=BG_CARD,
+                                        dropdown_hover_color=BG_CARD_HOVER,
+                                        corner_radius=6, height=32)  # Compact height
+        app_dropdown.grid(row=0, column=0, sticky="ew", padx=8, pady=4)  # Reduced padding
         if app_to_select:
             app_dropdown.set(app_to_select)
 
-        remove_button = ctk.CTkButton(selector_frame, text="-", width=30, fg_color=ACCENT_RED,
-                                      command=lambda: self._remove_app_selector(selector_frame, app_dropdown))
-        remove_button.grid(row=0, column=1)
+        remove_button = ctk.CTkButton(selector_frame, text="✖️", width=32, height=32,
+                                     font=self.font_body, fg_color=DANGER_RED,
+                                     hover_color=DANGER_RED_HOVER, corner_radius=6,
+                                     command=lambda: self._remove_app_selector(selector_frame, app_dropdown))
+        remove_button.grid(row=0, column=1, padx=(0, 8), pady=4)  # Reduced padding
 
         self.app_selectors.append((selector_frame, app_dropdown))
+        self._update_app_selector_height()
+
+    def _update_app_selector_height(self):
+        """Dynamically adjust the height of the app selector based on number of apps."""
+        num_apps = len(self.app_selectors)
+        # Each app selector is ~40px (4px padding * 2 + 32px content + 2px spacing)
+        # Very compact: Min height: 50px for 1 app, Max height: 150px
+        if num_apps == 1:
+            calculated_height = 50  # Minimal for single app
+        elif num_apps == 2:
+            calculated_height = 90  # Just enough for two
+        else:
+            calculated_height = min(150, 50 + (num_apps - 1) * 35)  # Grows incrementally
+        
+        self.app_selector_canvas.configure(height=calculated_height)
 
     def _remove_app_selector(self, frame_to_destroy, dropdown_to_remove):
         """Removes an application selector row."""
         if len(self.app_selectors) > 1:
             frame_to_destroy.destroy()
             self.app_selectors = [s for s in self.app_selectors if s[1] is not dropdown_to_remove]
+            self._update_app_selector_height()
         else:
             messagebox.showwarning("Warning", "At least one application must be selected.", parent=self)
 
@@ -152,20 +382,7 @@ class ScheduleDialog(ctk.CTkToplevel):
         elif prefilled_time:
             self.start_time_entry.insert(0, prefilled_time)
 
-    def _create_main_buttons(self, parent_frame):
-        """Creates the Save, Delete, and Cancel buttons."""
-        save_button = ctk.CTkButton(parent_frame, text="Save", command=self._save, font=self.font_body_bold,
-                                    fg_color=ACCENT_TEAL, hover_color=ACCENT_TEAL_HOVER)
-        save_button.pack(side="left", padx=10)
 
-        if self.existing_schedule:
-            delete_button = ctk.CTkButton(parent_frame, text="Delete", command=self._delete, font=self.font_body_bold,
-                                          fg_color=ACCENT_RED, hover_color="#B71C1C")
-            delete_button.pack(side="left", padx=10)
-
-        cancel_button = ctk.CTkButton(parent_frame, text="Cancel", command=self.destroy, font=self.font_body_bold,
-                                      fg_color="#555555", hover_color="#666666")
-        cancel_button.pack(side="left", padx=10)
 
     def _delete(self):
         if self.existing_schedule and messagebox.askyesno("Confirm Delete", "Delete this schedule?", parent=self):

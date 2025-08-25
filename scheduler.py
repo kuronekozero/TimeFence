@@ -4,81 +4,188 @@ import tkinter as tk
 from datetime import datetime, timedelta
 from scheduler_dialog import ScheduleDialog  # Import the new dialog
 
-# --- Style & Layout Constants ---
-BG_PANEL = "#2C2C2C"
-BG_MAIN = "#1E1E1E"
-TEXT_SECONDARY = "#A0A0A0"
-ACCENT_TEAL = "#00BFA6"
-ACCENT_RED = "#D32F2F"
-BLOCK_COLOR = "#00796B"  # A darker teal for schedule blocks
-BLOCK_TEXT_COLOR = "#FFFFFF"
+# --- Modern Style Constants (Synced with UI.py) ---
+# Background Colors
+BG_MAIN = "#0F0F23"          # Deep navy blue
+BG_PANEL = "#1A1A2E"         # Slightly lighter navy
+BG_CARD = "#16213E"          # Card background
+BG_CARD_HOVER = "#1F2951"    # Card hover state
+
+# Primary Colors
+PRIMARY_BLUE = "#3B82F6"     # Modern blue
+PRIMARY_BLUE_HOVER = "#2563EB"
+PRIMARY_PURPLE = "#8B5CF6"    # Accent purple
+PRIMARY_PURPLE_HOVER = "#7C3AED"
+
+# Status Colors
+SUCCESS_GREEN = "#10B981"     # Success/active
+SUCCESS_GREEN_HOVER = "#059669"
+WARNING_ORANGE = "#F59E0B"    # Warning
+DANGER_RED = "#EF4444"        # Error/remove
+DANGER_RED_HOVER = "#DC2626"
+
+# Text Colors
+TEXT_PRIMARY = "#F8FAFC"      # Primary text (white)
+TEXT_SECONDARY = "#CBD5E1"    # Secondary text (light gray)
+TEXT_MUTED = "#64748B"        # Muted text (medium gray)
+TEXT_ACCENT = "#A78BFA"       # Accent text (light purple)
+
+# Border Colors
+BORDER_LIGHT = "#334155"      # Light border
+BORDER_ACCENT = "#3B82F6"     # Accent border
+
+# Schedule-specific colors
+BLOCK_COLOR = "#4F46E5"       # Indigo for schedule blocks
+BLOCK_COLOR_HOVER = "#4338CA" # Darker indigo for hover
+BLOCK_TEXT_COLOR = "#FFFFFF"  # White text on blocks
+TIME_INDICATOR_COLOR = "#EF4444"  # Red for current time line
 
 # --- Grid Dimensions ---
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 HOURS_IN_DAY = 24
-HEADER_HEIGHT = 50 # Increased height for dates
-HOUR_HEIGHT = 40
+HEADER_HEIGHT = 50  # Normal height for dates
+HOUR_HEIGHT = 40    # Normal size - not zoomed in
 DAY_HEADER_WIDTH = 100
-LEFT_MARGIN_WIDTH = 60
+LEFT_MARGIN_WIDTH = 60  # Normal width
 
 
 class SchedulerUI(ctk.CTkFrame):
     """
-    A visual scheduler UI using a Tkinter Canvas to display a grid of days and times.
+    A modern, visual scheduler UI with professional styling for managing application blocking schedules.
+    Features a sleek design with glassmorphism-inspired elements and intuitive interactions.
     """
 
     def __init__(self, master, app_logic, **kwargs):
         super().__init__(master, fg_color="transparent", **kwargs)
         self.app_logic = app_logic
+        
+        # Modern grid layout
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(1, weight=1) # Change row 1 to be the one that expands
+        self.grid_rowconfigure(0, weight=0)  # Page header
+        self.grid_rowconfigure(1, weight=0)  # Navigation
+        self.grid_rowconfigure(2, weight=1)  # Calendar content
 
-        # --- Week Navigation ---
-        nav_frame = ctk.CTkFrame(self, fg_color="transparent")
-        nav_frame.grid(row=0, column=0, sticky="ew", pady=5)
-        nav_frame.grid_columnconfigure(1, weight=1)
+        # --- Enhanced Typography System ---
+        self.font_title = ctk.CTkFont(family="Segoe UI", size=24, weight="bold")
+        self.font_heading = ctk.CTkFont(family="Segoe UI", size=18, weight="bold")
+        self.font_subheading = ctk.CTkFont(family="Segoe UI", size=16, weight="bold")
+        self.font_body = ctk.CTkFont(family="Segoe UI", size=14, weight="normal")
+        self.font_body_medium = ctk.CTkFont(family="Segoe UI", size=13, weight="normal")
+        self.font_small = ctk.CTkFont(family="Segoe UI", size=12, weight="normal")
+        self.font_button = ctk.CTkFont(family="Segoe UI", size=14, weight="bold")
+        self.font_nav = ctk.CTkFont(family="Segoe UI", size=15, weight="bold")
 
-        self.prev_week_button = ctk.CTkButton(nav_frame, text="<", width=30, command=self.prev_week)
-        self.prev_week_button.grid(row=0, column=0, padx=10)
-
-        self.week_label = ctk.CTkLabel(nav_frame, text="", font=ctk.CTkFont(size=16, weight="bold"))
-        self.week_label.grid(row=0, column=1, sticky="ew")
-
-        self.next_week_button = ctk.CTkButton(nav_frame, text=">", width=30, command=self.next_week)
-        self.next_week_button.grid(row=0, column=2, padx=10)
-
+        # Initialize date tracking
         today = datetime.now().date()
         self.current_week_start = today - timedelta(days=today.weekday())
+
+        # --- Create Modern UI Layout ---
+        self._create_page_header()
+        self._create_modern_navigation()
+        self._create_calendar_container()
+
+    def _create_page_header(self):
+        """Creates a compact page header."""
+        header_frame = ctk.CTkFrame(self, fg_color="transparent")
+        header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(20, 12))
+        header_frame.grid_columnconfigure(0, weight=1)
+        
+        title_label = ctk.CTkLabel(header_frame, text="📅 Schedule Manager",
+                                  font=self.font_heading, text_color=TEXT_PRIMARY)
+        title_label.grid(row=0, column=0, sticky="w")
+
+    def _create_modern_navigation(self):
+        """Creates compact week navigation controls."""
+        nav_container = ctk.CTkFrame(self, fg_color=BG_CARD, corner_radius=12, 
+                                    border_width=1, border_color=BORDER_LIGHT)
+        nav_container.grid(row=1, column=0, sticky="ew", padx=24, pady=(0, 12))
+        nav_container.grid_columnconfigure(1, weight=1)
+
+        # Previous week button
+        self.prev_week_button = ctk.CTkButton(
+            nav_container, text="◀ Previous", width=100,
+            command=self.prev_week,
+            font=self.font_body,
+            fg_color=PRIMARY_PURPLE,
+            hover_color=PRIMARY_PURPLE_HOVER,
+            corner_radius=8,
+            height=32
+        )
+        self.prev_week_button.grid(row=0, column=0, padx=16, pady=12)
+
+        # Week display - more compact
+        self.week_label = ctk.CTkLabel(nav_container, text="",
+                                      font=self.font_subheading, text_color=TEXT_PRIMARY)
+        self.week_label.grid(row=0, column=1, pady=12)
+
+        # Next week button
+        self.next_week_button = ctk.CTkButton(
+            nav_container, text="Next ▶", width=100,
+            command=self.next_week,
+            font=self.font_body,
+            fg_color=PRIMARY_PURPLE,
+            hover_color=PRIMARY_PURPLE_HOVER,
+            corner_radius=8,
+            height=32
+        )
+        self.next_week_button.grid(row=0, column=2, padx=16, pady=12)
+
+        # Update the week label
         self.update_week_label()
 
+    def _create_calendar_container(self):
+        """Creates the main calendar container maximizing chart space."""
+        # Calendar container - maximized for chart
+        calendar_container = ctk.CTkFrame(self, fg_color=BG_CARD, corner_radius=12,
+                                         border_width=1, border_color=BORDER_LIGHT)
+        calendar_container.grid(row=2, column=0, sticky="nsew", padx=24, pady=(0, 20))
+        calendar_container.grid_rowconfigure(1, weight=1)  # Chart area expands
+        calendar_container.grid_columnconfigure(0, weight=1)
 
-        # --- Create Canvas and Scrollbar in a container frame ---
-        container = ctk.CTkFrame(self, fg_color="transparent")
-        container.grid(row=1, column=0, sticky="nsew")
-        container.grid_rowconfigure(0, weight=1)
-        container.grid_columnconfigure(0, weight=1)
+        # Instructions at the top - minimal space
+        instructions_label = ctk.CTkLabel(calendar_container, 
+                                         text="💡 Click on any time slot to create a new schedule • Click on existing blocks to edit or delete",
+                                         font=self.font_body_medium, text_color=TEXT_SECONDARY)
+        instructions_label.grid(row=0, column=0, sticky="ew", padx=16, pady=(16, 8))
 
-        self.canvas = tk.Canvas(container, bg=BG_MAIN, highlightthickness=0, bd=0)
+        # Canvas container with scrollbar - fills ALL remaining space
+        canvas_container = ctk.CTkFrame(calendar_container, fg_color="transparent")
+        canvas_container.grid(row=1, column=0, sticky="nsew", padx=16, pady=(0, 16))
+        canvas_container.grid_rowconfigure(0, weight=1)
+        canvas_container.grid_columnconfigure(0, weight=1)
+
+        # Create canvas with modern styling
+        self.canvas = tk.Canvas(canvas_container, bg=BG_MAIN, highlightthickness=0, bd=0,
+                               relief="flat", borderwidth=0)
         self.canvas.grid(row=0, column=0, sticky="nsew")
 
-        self.scrollbar = ctk.CTkScrollbar(container, command=self.canvas.yview)
-        self.scrollbar.grid(row=0, column=1, sticky="ns")
+        # Modern scrollbar
+        self.scrollbar = ctk.CTkScrollbar(canvas_container, command=self.canvas.yview,
+                                         button_color=PRIMARY_BLUE,
+                                         button_hover_color=PRIMARY_BLUE_HOVER)
+        self.scrollbar.grid(row=0, column=1, sticky="ns", padx=(8, 0))
         self.canvas.configure(yscrollcommand=self.scrollbar.set)
 
         # --- Bind Events ---
         self.canvas.bind("<Configure>", self._on_resize)  # Redraw on window resize
         self.canvas.bind("<Button-1>", self._on_canvas_click)
+        self.canvas.bind("<MouseWheel>", self._on_mousewheel)  # Mouse wheel support
 
         self._drawn_schedule_items = []  # To keep track of drawn items for deletion
         self._time_indicator_line = None
-        self._after_id = None # To store the id of the 'after' job
+        self._after_id = None  # To store the id of the 'after' job
 
-        self.after(50, self._initial_draw) # Use after to ensure winfo_width is correct
+        self.after(50, self._initial_draw)  # Use after to ensure winfo_width is correct
+
+    def _on_mousewheel(self, event):
+        """Handle mouse wheel scrolling."""
+        self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
 
     def _initial_draw(self):
         """Perform the initial drawing of the grid and schedules."""
         self._on_resize()
-        self._update_time_indicator()  # Start the real-time line update loop
+        # Force immediate time indicator draw (don't wait for timer)
+        self.after(100, self._update_time_indicator)  # Slight delay to ensure canvas is ready
         # Scroll to the top of the schedule
         self.canvas.yview_moveto(0.0)
 
@@ -90,39 +197,72 @@ class SchedulerUI(ctk.CTkFrame):
         self.canvas.config(scrollregion=(0, 0, self.canvas.winfo_width(), total_height))
         self._draw_grid()
         self._draw_schedules()
+        # Ensure time indicator is redrawn after resize
+        self.after(50, self._draw_time_indicator_immediate)
 
     def _draw_grid(self):
-        """Draws the day/time grid lines and labels."""
+        """Draws the modern day/time grid with enhanced styling."""
         canvas_width = self.canvas.winfo_width()
         grid_height = HEADER_HEIGHT + (HOURS_IN_DAY * HOUR_HEIGHT)
 
-        # --- Draw Day Headers and Vertical Lines ---
+        # --- Draw Day Headers with Modern Styling ---
         day_width = (canvas_width - LEFT_MARGIN_WIDTH) / len(DAYS)
+        
+        # Header background
+        self.canvas.create_rectangle(LEFT_MARGIN_WIDTH, 0, canvas_width, HEADER_HEIGHT, 
+                                   fill=BG_PANEL, outline="")
+        
         for i, day in enumerate(DAYS):
             x = LEFT_MARGIN_WIDTH + (i * day_width)
 
-            # --- Date and Day Header ---
+            # Get current date for this day
             current_date = self.current_week_start + timedelta(days=i)
-            date_str = current_date.strftime("%d.%m")
-            self.canvas.create_text(x + day_width / 2, HEADER_HEIGHT / 3, text=date_str, fill=TEXT_SECONDARY)
-            self.canvas.create_text(x + day_width / 2, HEADER_HEIGHT * 2 / 3, text=day, fill=TEXT_SECONDARY)
+            date_str = current_date.strftime("%d")
+            month_str = current_date.strftime("%b")
+            
+            # Highlight today
+            is_today = current_date == datetime.now().date()
+            day_color = TEXT_ACCENT if is_today else TEXT_PRIMARY
+            date_color = TEXT_ACCENT if is_today else TEXT_SECONDARY
+            
+            # Day name (larger)
+            self.canvas.create_text(x + day_width / 2, HEADER_HEIGHT / 3, 
+                                  text=day, fill=day_color, 
+                                  font=("Segoe UI", 14, "bold"))
+            
+            # Date and month (smaller)
+            self.canvas.create_text(x + day_width / 2, HEADER_HEIGHT * 2 / 3, 
+                                  text=f"{date_str} {month_str}", fill=date_color,
+                                  font=("Segoe UI", 11))
 
+            # Vertical separator lines
             if i > 0:
-                # Draw vertical line
-                self.canvas.create_line(x, 0, x, grid_height, fill=BG_PANEL)
+                self.canvas.create_line(x, 0, x, grid_height, fill=BORDER_LIGHT, width=1)
 
         # --- Draw Hour Labels and Horizontal Lines ---
         for hour in range(HOURS_IN_DAY):
             y = HEADER_HEIGHT + (hour * HOUR_HEIGHT)
-            # Draw hour label (e.g., "09:00")
-            self.canvas.create_text(LEFT_MARGIN_WIDTH / 2, y + HOUR_HEIGHT / 2, text=f"{hour:02d}:00",
-                                    fill=TEXT_SECONDARY)
-            # Draw horizontal line
-            self.canvas.create_line(LEFT_MARGIN_WIDTH, y, canvas_width, y, fill=BG_PANEL)
+            
+            # Alternate row backgrounds for better readability
+            if hour % 2 == 0:
+                self.canvas.create_rectangle(LEFT_MARGIN_WIDTH, y, canvas_width, y + HOUR_HEIGHT,
+                                           fill=BG_PANEL, outline="")
+            
+            # Hour label with modern styling
+            time_color = TEXT_ACCENT if hour in [9, 12, 17] else TEXT_MUTED  # Highlight key hours
+            self.canvas.create_text(LEFT_MARGIN_WIDTH / 2, y + HOUR_HEIGHT / 2, 
+                                  text=f"{hour:02d}:00", fill=time_color,
+                                  font=("Segoe UI", 10, "bold" if hour in [9, 12, 17] else "normal"))
+            
+            # Horizontal grid lines
+            line_color = BORDER_LIGHT if hour % 6 == 0 else BG_CARD  # Stronger lines every 6 hours
+            line_width = 2 if hour % 6 == 0 else 1
+            self.canvas.create_line(LEFT_MARGIN_WIDTH, y, canvas_width, y, 
+                                  fill=line_color, width=line_width)
 
-        # Final horizontal line at the bottom
-        self.canvas.create_line(LEFT_MARGIN_WIDTH, grid_height, canvas_width,
-                                grid_height, fill=BG_PANEL)
+        # Final border
+        self.canvas.create_line(LEFT_MARGIN_WIDTH, grid_height, canvas_width, grid_height, 
+                              fill=BORDER_LIGHT, width=2)
 
     def _draw_schedules(self):
         """Draws all scheduled blocks from the app logic onto the canvas."""
@@ -168,15 +308,75 @@ class SchedulerUI(ctk.CTkFrame):
                 end_x = start_x + day_width
 
                 # Create a unique tag for this specific schedule instance
-                schedule_tag = f"sid_{schedule_id}" # Use a unique prefix for the ID tag
+                schedule_tag = f"sid_{schedule_id}"  # Use a unique prefix for the ID tag
 
-                # Draw the block and text, and add the tags
-                rect = self.canvas.create_rectangle(start_x, start_y, end_x, end_y, fill=BLOCK_COLOR,
-                                                    outline=ACCENT_TEAL, width=1, tags=("schedule_block", schedule_tag))
-                text = self.canvas.create_text(start_x + day_width / 2, (start_y + end_y) / 2, text=display_text,
-                                               fill=BLOCK_TEXT_COLOR, width=day_width - 10, tags=("schedule_text", schedule_tag))
+                # Modern schedule block styling with rounded appearance
+                block_padding = 4
+                
+                # Draw shadow effect (offset background)
+                shadow_rect = self.canvas.create_rectangle(
+                    start_x + block_padding + 2, start_y + 2, 
+                    end_x - block_padding + 2, end_y + 2, 
+                    fill="#0A0A15", outline="", tags=("schedule_shadow", schedule_tag)
+                )
+                
+                # Main schedule block with gradient-like effect
+                main_rect = self.canvas.create_rectangle(
+                    start_x + block_padding, start_y, 
+                    end_x - block_padding, end_y, 
+                    fill=BLOCK_COLOR, outline=PRIMARY_BLUE, width=2, 
+                    tags=("schedule_block", schedule_tag)
+                )
+                
+                # Top highlight for 3D effect
+                highlight_rect = self.canvas.create_rectangle(
+                    start_x + block_padding + 2, start_y + 2,
+                    end_x - block_padding - 2, start_y + 8,
+                    fill="#6366F1", outline="", tags=("schedule_highlight", schedule_tag)
+                )
+                
+                # Calculate block dimensions for text sizing
+                block_height = end_y - start_y
+                block_width = end_x - start_x - (2 * block_padding)
+                text_x = start_x + day_width / 2
+                
+                # Adaptive font sizing based on block height
+                if block_height < 60:
+                    app_font_size = 9
+                    time_font_size = 8
+                elif block_height < 100:
+                    app_font_size = 10
+                    time_font_size = 8
+                else:
+                    app_font_size = 11
+                    time_font_size = 9
+                
+                # Truncate app name if too long
+                max_chars = max(8, int(block_width / 8))  # Adaptive to block width
+                if len(display_text) > max_chars:
+                    display_text = display_text[:max_chars-3] + "..."
+                
+                # Position text elements with proper spacing
+                app_text_y = start_y + block_height * 0.4
+                time_text_y = start_y + block_height * 0.7
+                
+                # App name text (no background rectangle - cleaner look)
+                main_text = self.canvas.create_text(
+                    text_x, app_text_y, text=display_text,
+                    fill=BLOCK_TEXT_COLOR, width=block_width - 10,
+                    font=("Segoe UI", app_font_size, "bold"), justify="center",
+                    tags=("schedule_text", schedule_tag)
+                )
+                
+                # Time range text with better visibility
+                time_range = f"{schedule['start_time']}-{schedule['end_time']}"
+                time_text = self.canvas.create_text(
+                    text_x, time_text_y, text=time_range,
+                    fill="#E2E8F0", font=("Segoe UI", time_font_size, "normal"),  # Lighter color for contrast
+                    tags=("schedule_time", schedule_tag)
+                )
 
-                self._drawn_schedule_items.extend([rect, text])
+                self._drawn_schedule_items.extend([shadow_rect, main_rect, highlight_rect, main_text, time_text])
 
     def _on_canvas_click(self, event):
         """Handles clicks on the canvas to open the add/edit schedule dialog."""
@@ -214,7 +414,9 @@ class SchedulerUI(ctk.CTkFrame):
                                 self.app_logic.remove_schedule(result["id"])
                             else:
                                 self.app_logic.update_schedule(result["id"], result)
-                            self._draw_schedules() # Refresh view
+                            self._on_resize() # Full refresh to prevent glitches
+                        else:
+                            self._on_resize() # Refresh even if cancelled to fix any glitches
                         return # Stop processing, we found our schedule
                     else:
                         print(f"DEBUG: WARNING - Schedule ID {schedule_id} found in canvas tags, but not in app_logic.schedules.")
@@ -246,13 +448,14 @@ class SchedulerUI(ctk.CTkFrame):
         if result:
             self.app_logic.add_schedule(app_names=result["app_names"], date=result["date"],
                                         start_time=result["start_time"], end_time=result["end_time"])
-            self._draw_schedules()  # Redraw schedules to show the new one
+            self._on_resize()  # Full refresh to prevent glitches
+        else:
+            self._on_resize()  # Refresh even if cancelled to fix any glitches
 
-    def _update_time_indicator(self):
-        """Draws and updates a line indicating the current time."""
-        if self._time_indicator_line:
-            self.canvas.delete(self._time_indicator_line)
-            self._time_indicator_line = None
+    def _draw_time_indicator_immediate(self):
+        """Draws the time indicator immediately without scheduling next update."""
+        # Clean up all time indicator elements to prevent duplication
+        self.canvas.delete("time_indicator")  # Delete by tag to catch all elements
 
         now = datetime.now()
         today = now.date()
@@ -260,7 +463,6 @@ class SchedulerUI(ctk.CTkFrame):
 
         # Only draw the indicator if the current date is within the displayed week
         if not (self.current_week_start <= today <= week_end_date):
-            self._after_id = self.after(60000, self._update_time_indicator)
             return
 
         day_index = now.weekday()  # Monday is 0, Sunday is 6
@@ -275,9 +477,28 @@ class SchedulerUI(ctk.CTkFrame):
         start_x = LEFT_MARGIN_WIDTH + (day_index * day_width)
         end_x = start_x + day_width
 
-        # Draw the line
-        self._time_indicator_line = self.canvas.create_line(start_x, y_pos, end_x, y_pos, fill=ACCENT_RED, width=2)
+        # Draw the modern time indicator line with enhanced styling
+        # Shadow line
+        shadow_line = self.canvas.create_line(start_x, y_pos + 1, end_x, y_pos + 1, 
+                                            fill="#000000", width=3, tags="time_indicator")
+        # Main line
+        main_line = self.canvas.create_line(start_x, y_pos, end_x, y_pos, 
+                                          fill=TIME_INDICATOR_COLOR, width=3, tags="time_indicator")
+        # Time indicator dot
+        current_time_str = datetime.now().strftime("%H:%M")
+        time_dot = self.canvas.create_oval(start_x - 6, y_pos - 6, start_x + 6, y_pos + 6,
+                                         fill=TIME_INDICATOR_COLOR, outline=TEXT_PRIMARY, width=2,
+                                         tags="time_indicator")
+        # Time label
+        time_label = self.canvas.create_text(start_x + 20, y_pos - 12, text=current_time_str,
+                                           fill=TIME_INDICATOR_COLOR, font=("Segoe UI", 10, "bold"),
+                                           tags="time_indicator")
 
+    def _update_time_indicator(self):
+        """Draws and updates a line indicating the current time."""
+        # Draw the time indicator immediately
+        self._draw_time_indicator_immediate()
+        
         # Schedule the next update in 60 seconds
         self._after_id = self.after(60000, self._update_time_indicator)
 

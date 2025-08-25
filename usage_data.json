@@ -1,33 +1,33 @@
 {
-    "last_usage_save_timestamp": "2025-08-25T00:43:21.887604",
+    "last_usage_save_timestamp": "2025-08-25T18:41:29.955813",
     "usage": {
         "python.exe": {
-            "total_seconds": 568.7682745456696,
-            "last_used": 1756071801.3770397
+            "total_seconds": 1670.815045595169,
+            "last_used": 1756136489.8205695
         },
         "Obsidian.exe": {
             "total_seconds": 0.0,
             "last_used": 1756058293.6995142
         },
         "seelen-ui.exe": {
-            "total_seconds": 2.000352144241333,
-            "last_used": 1756071174.959399
+            "total_seconds": 7.085908889770508,
+            "last_used": 1756127637.4708116
         },
         "firefox.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756035052.9947374
+            "total_seconds": 4.000436067581177,
+            "last_used": 1756120740.8855443
         },
         "msedge.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756059191.8741007
+            "total_seconds": 312.93572425842285,
+            "last_used": 1756136477.3872578
         },
         "YouTube Music.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756048277.8086646
+            "total_seconds": 77.15154194831848,
+            "last_used": 1756136282.464424
         },
         "Discord.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756057180.0575612
+            "total_seconds": 37.264402627944946,
+            "last_used": 1756133199.8181508
         },
         "mintty.exe": {
             "total_seconds": 0.0,
@@ -38,16 +38,28 @@
             "last_used": 1756071280.986432
         },
         "Telegram.exe": {
-            "total_seconds": 10.003954887390137,
-            "last_used": 1756071284.9881344
+            "total_seconds": 914.7248828411102,
+            "last_used": 1756136485.389067
         },
         "pycharm64.exe": {
-            "total_seconds": 8.002127885818481,
-            "last_used": 1756070746.7403789
+            "total_seconds": 81.71579837799072,
+            "last_used": 1756133785.8693962
         },
         "Cursor.exe": {
-            "total_seconds": 530.3490452766418,
-            "last_used": 1756071536.755688
+            "total_seconds": 1964.69220328331,
+            "last_used": 1756136489.3897743
+        },
+        "explorer.exe": {
+            "total_seconds": 42.00847840309143,
+            "last_used": 1756127715.4875717
+        },
+        "ImageGlass.exe": {
+            "total_seconds": 6.000934600830078,
+            "last_used": 1756127671.4798768
+        },
+        "igcmd.exe": {
+            "total_seconds": 2.002565860748291,
+            "last_used": 1756127661.4782784
         }
     }
 }
