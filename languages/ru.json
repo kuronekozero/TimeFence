@@ -81,6 +81,13 @@
     "language_option_german": "Deutsch (Немецкий)",
     "language_option_portuguese": "Português (Португальский)",
 
+    "autostart_card_title": "Автозапуск",
+    "autostart_card_subtitle": "Настройте запуск приложения вместе с Windows",
+    "enable_autostart_checkbox": "🚀 Запускать вместе с Windows",
+    "autostart_enabled_description": "Приложение будет автоматически запускаться при включении Windows",
+    "autostart_disabled_description": "Приложение нужно запускать вручную",
+
+
     "save_settings_button": "💾 Сохранить Все Настройки",
 
     "unsaved_changes_title": "Несохраненные Изменения",

@@ -81,6 +81,13 @@
     "language_option_german": "Deutsch (Allemand)",
     "language_option_portuguese": "Português (Portugais)",
 
+    "autostart_card_title": "Démarrage automatique",
+    "autostart_card_subtitle": "Choisissez si l’application doit se lancer avec Windows",
+    "enable_autostart_checkbox": "🚀 Lancer avec Windows",
+    "autostart_enabled_description": "L’application se lancera automatiquement au démarrage de Windows",
+    "autostart_disabled_description": "L’application devra être lancée manuellement",
+
+
     "save_settings_button": "💾 Enregistrer tous les paramètres",
 
     "unsaved_changes_title": "Modifications non enregistrées",

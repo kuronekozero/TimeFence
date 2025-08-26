@@ -3,6 +3,7 @@ import json
 import os
 import hashlib # For password hashing
 from tkinter import messagebox
+from autostart import autostart_manager
 
 class PasswordInputDialog(ctk.CTkToplevel):
     def __init__(self, parent, title="Enter Password", prompt="", translator=None, **kwargs):
@@ -178,7 +179,8 @@ class SettingsUI(ctk.CTkFrame):
         self._create_afk_settings_card()
         self._create_daily_reset_card()
         self._create_password_settings_card()
-        self._create_language_settings_card() # Add this call
+        self._create_language_settings_card()
+        self._create_autostart_settings_card()
         self._create_action_buttons()
 
     def _create_notification_settings_card(self):
@@ -644,11 +646,84 @@ class SettingsUI(ctk.CTkFrame):
         )
         lang_dropdown.grid(row=0, column=0, padx=20, pady=20, sticky="ew")
 
+    def _create_autostart_settings_card(self):
+        """Creates the autostart settings card with modern styling."""
+        # Main card container
+        autostart_card = ctk.CTkFrame(self.scrollable_frame, fg_color=BG_CARD, corner_radius=16,
+                                    border_width=1, border_color=BORDER_LIGHT)
+        autostart_card.grid(row=5, column=0, padx=32, pady=(16, 16), sticky="ew")
+        autostart_card.grid_columnconfigure(0, weight=1)
+
+        # Card header
+        header_frame = ctk.CTkFrame(autostart_card, fg_color="transparent")
+        header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
+        
+        header_icon = ctk.CTkLabel(header_frame, text="🚀", font=self.font_heading)
+        header_icon.grid(row=0, column=0, sticky="w")
+        
+        header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("autostart_card_title"),
+                                   font=self.font_heading, text_color=TEXT_PRIMARY)
+        header_title.grid(row=0, column=1, sticky="w", padx=(12, 0))
+        
+        header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("autostart_card_subtitle"),
+                                      font=self.font_body_medium, text_color=TEXT_MUTED)
+        header_subtitle.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
+
+        # Settings content
+        content_frame = ctk.CTkFrame(autostart_card, fg_color=BG_PANEL, corner_radius=12)
+        content_frame.grid(row=1, column=0, padx=24, pady=(0, 24), sticky="ew")
+        content_frame.grid_columnconfigure(0, weight=1)
+
+        # Autostart enable checkbox
+        self.autostart_enabled_var = ctk.BooleanVar(value=False)
+        self.autostart_checkbox = ctk.CTkCheckBox(content_frame, text=self.translator.translate("enable_autostart_checkbox"),
+                                                 variable=self.autostart_enabled_var, command=self._toggle_autostart_description,
+                                                 font=self.font_body, text_color=TEXT_SECONDARY,
+                                                 checkbox_height=20, checkbox_width=20, border_width=2,
+                                                 fg_color=PRIMARY_PURPLE, hover_color=PRIMARY_PURPLE_HOVER,
+                                                 corner_radius=6)
+        self.autostart_checkbox.grid(row=0, column=0, padx=20, pady=(20, 16), sticky="w")
+
+        # Description label that changes based on autostart state
+        self.autostart_description_label = ctk.CTkLabel(content_frame, text=self.translator.translate("autostart_disabled_description"),
+                                                       font=self.font_body_medium, text_color=TEXT_MUTED,
+                                                       wraplength=400)
+        self.autostart_description_label.grid(row=1, column=0, padx=20, pady=(0, 20), sticky="w")
+
+    def _toggle_autostart_description(self):
+        """Update the description label based on autostart checkbox state."""
+        if self.autostart_enabled_var.get():
+            self.autostart_description_label.configure(
+                text=self.translator.translate("autostart_enabled_description"),
+                text_color=TEXT_SECONDARY
+            )
+        else:
+            self.autostart_description_label.configure(
+                text=self.translator.translate("autostart_disabled_description"),
+                text_color=TEXT_MUTED
+            )
+
+    def _initialize_autostart_state(self):
+        """Check the current system autostart state and sync with UI."""
+        try:
+            # Check if autostart is actually enabled in the system
+            current_autostart_state = autostart_manager.is_autostart_enabled()
+            
+            # If there's a mismatch between saved settings and actual system state,
+            # prioritize the system state and update the UI accordingly
+            if current_autostart_state != self.autostart_enabled_var.get():
+                self.autostart_enabled_var.set(current_autostart_state)
+                # Note: Don't mark as unsaved changes since we're syncing with system state
+                
+        except Exception as e:
+            # If there's an error checking autostart state, just log it
+            print(f"Error checking autostart state: {e}")
+
     def _create_action_buttons(self):
         """Creates the action buttons section with modern styling."""
         # Action buttons container
         action_frame = ctk.CTkFrame(self.scrollable_frame, fg_color="transparent")
-        action_frame.grid(row=5, column=0, padx=32, pady=(16, 32), sticky="ew") # Changed row to 5
+        action_frame.grid(row=6, column=0, padx=32, pady=(16, 32), sticky="ew") # Changed row to 6
         action_frame.grid_columnconfigure(1, weight=1)
 
         # Save button
@@ -664,10 +739,12 @@ class SettingsUI(ctk.CTkFrame):
 
         # Initialize settings and UI state after all components are created
         self.load_settings()
+        self._initialize_autostart_state()  # Check current system autostart state
         self._toggle_notification_entries()  # Set initial state for notification entries
         self._toggle_afk_entry()  # Set initial state based on loaded settings
         self._toggle_daily_reset_entries()  # Set initial state for daily reset entries
         self._toggle_password_entries()  # Set initial state for password entries
+        self._toggle_autostart_description()  # Set initial state for autostart description
         # No specific toggle needed for settings_password_checkbox as it doesn't enable/disable other widgets
 
         self._has_unsaved_changes = False  # Initialize the dirty flag
@@ -837,7 +914,8 @@ class SettingsUI(ctk.CTkFrame):
                 "daily_reset_minute": minute,
                 "password_enabled": password_enabled,
                 "hashed_password": hashed_password_to_save,
-                "settings_password_enabled": self.settings_password_enabled_var.get(), # Add new setting to save
+                "settings_password_enabled": self.settings_password_enabled_var.get(),
+                "autostart_enabled": self.autostart_enabled_var.get(),
                 "language": language_code
             }
 
@@ -846,6 +924,16 @@ class SettingsUI(ctk.CTkFrame):
             
             # --- Call the safe save method in AppLogic ---
             self.app_logic.save_general_settings(settings_to_save)
+
+            # --- Apply autostart setting to system ---
+            try:
+                autostart_success = autostart_manager.toggle_autostart(self.autostart_enabled_var.get())
+                if not autostart_success:
+                    # If autostart failed, show a warning but don't prevent saving other settings
+                    self.status_label.configure(text="⚠️ Warning: Autostart setting could not be applied", text_color=WARNING_ORANGE)
+            except Exception as e:
+                # Log the error but don't prevent saving other settings
+                print(f"Error applying autostart setting: {e}")
 
             # --- Show language change message if needed ---
             if language_code != current_language:
@@ -911,6 +999,9 @@ class SettingsUI(ctk.CTkFrame):
                     lang_key = self.lang_key_map.get(loaded_lang_code, "language_option_english")
                     self.language_display_var.set(self.translator.translate(lang_key))
 
+                    # Load autostart settings
+                    self.autostart_enabled_var.set(settings.get("autostart_enabled", False))
+
                 except json.JSONDecodeError:
                     print(f"Error reading {SETTINGS_FILE}. Using default settings.")
                     self._set_default_settings()
@@ -945,6 +1036,9 @@ class SettingsUI(ctk.CTkFrame):
         # Set default for language display
         default_lang_key = self.lang_key_map.get("en", "language_option_english")
         self.language_display_var.set(self.translator.translate(default_lang_key))
+        
+        # Default autostart settings (disabled by default)
+        self.autostart_enabled_var.set(False)
 
         self._has_unsaved_changes = False # Ensure flag is false after setting defaults
 
@@ -967,6 +1061,7 @@ class SettingsUI(ctk.CTkFrame):
         self.confirm_password_entry.bind("<KeyRelease>", self._on_setting_changed)
         self.settings_password_enabled_var.trace_add("write", self._on_setting_changed)
         self.language_display_var.trace_add("write", self._on_setting_changed) # Bind display variable
+        self.autostart_enabled_var.trace_add("write", self._on_setting_changed)
 
     def has_unsaved_changes(self):
         return self._has_unsaved_changes

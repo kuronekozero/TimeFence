@@ -81,6 +81,13 @@
     "language_option_german": "Deutsch (Alemão)",
     "language_option_portuguese": "Português",
 
+    "autostart_card_title": "Início automático",
+    "autostart_card_subtitle": "Defina se a aplicação deve iniciar com o Windows",
+    "enable_autostart_checkbox": "🚀 Iniciar com o Windows",
+    "autostart_enabled_description": "A aplicação será iniciada automaticamente ao ligar o Windows",
+    "autostart_disabled_description": "A aplicação terá de ser iniciada manualmente",
+
+
     "save_settings_button": "💾 Guardar Todas as Definições",
 
     "unsaved_changes_title": "Alterações não Guardadas",

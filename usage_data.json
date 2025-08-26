@@ -1,17 +1,17 @@
 {
-    "last_usage_save_timestamp": "2025-08-26T16:34:01.908445",
+    "last_usage_save_timestamp": "2025-08-26T19:59:37.835119",
     "usage": {
         "python.exe": {
-            "total_seconds": 1489.4520995616913,
-            "last_used": 1756215240.465064
+            "total_seconds": 1767.1798796653748,
+            "last_used": 1756227576.2953966
         },
         "Obsidian.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756152261.6205707
+            "total_seconds": 315.0637676715851,
+            "last_used": 1756224890.8480527
         },
         "seelen-ui.exe": {
-            "total_seconds": 2.000626564025879,
-            "last_used": 1756156266.2315505
+            "total_seconds": 8.001695156097412,
+            "last_used": 1756224801.8466527
         },
         "firefox.exe": {
             "total_seconds": 0.0,
@@ -34,20 +34,20 @@
             "last_used": 1755971282.6782262
         },
         "PowerToys.PowerLauncher.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756071280.986432
+            "total_seconds": 2.0003178119659424,
+            "last_used": 1756224781.8431952
         },
         "Telegram.exe": {
-            "total_seconds": 568.1343610286713,
-            "last_used": 1756204074.382468
+            "total_seconds": 588.6873826980591,
+            "last_used": 1756227505.0588148
         },
         "pycharm64.exe": {
-            "total_seconds": 372.43192172050476,
-            "last_used": 1756213891.5931869
+            "total_seconds": 460.63386583328247,
+            "last_used": 1756224767.840841
         },
         "Cursor.exe": {
-            "total_seconds": 1571.622393131256,
-            "last_used": 1756214677.0959017
+            "total_seconds": 1866.7321956157684,
+            "last_used": 1756225217.9697254
         },
         "explorer.exe": {
             "total_seconds": 6.04909086227417,
@@ -84,6 +84,10 @@
         "Clipchamp.exe": {
             "total_seconds": 0.0,
             "last_used": 1756155598.27374
+        },
+        "regedit.exe": {
+            "total_seconds": 14.002333641052246,
+            "last_used": 1756224797.846083
         }
     }
 }
