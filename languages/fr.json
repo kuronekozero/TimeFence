@@ -209,5 +209,26 @@
     "delete_this_only_button": "Supprimer seulement celui-ci",
     "delete_all_button": "Tout supprimer",
     "confirm_delete_title": "Confirmer la Suppression",
-    "confirm_delete_prompt": "Supprimer ce planning ?"
+    "confirm_delete_prompt": "Supprimer ce planning ?",
+
+        "about_title": "À propos de Activity Blocker",
+    "about_subtitle": "Informations supplémentaires",
+    "about_app_info_header": "📱 Informations sur l’application",
+    "about_app_description": "Activity Blocker est un outil de productivité conçu pour vous aider à gérer vos habitudes numériques et à surmonter la dépendance aux programmes ou aux jeux. Définissez des limites de temps pour les applications, programmez des périodes de blocage et reprenez le contrôle de votre temps d’écran.",
+    "about_features_header": "⭐ Fonctionnalités principales",
+    "about_feature_1": "🎯 Définir des limites de temps personnalisées pour toute application",
+    "about_feature_2": "📅 Planifier des périodes de blocage automatiques",
+    "about_feature_3": "📊 Suivi des statistiques d’utilisation quotidiennes (bientôt)",
+    "about_feature_4": "🔒 Protection par mot de passe",
+    "about_feature_5": "🎨 Interface moderne et intuitive",
+    "about_feature_6": "🌐 Prise en charge multilingue",
+    "about_feature_7": "🔔 Notifications et alertes intelligentes",
+    "about_developer_header": "👨‍💻 Informations sur le développeur",
+    "about_developer_description": "Cette application a été développée dans le but d’aider les utilisateurs à maintenir des habitudes numériques saines et à améliorer leur productivité. Développée avec Python et CustomTkinter.",
+    "about_contact_info": "💌 Pour tout retour, veuillez m’écrire à prometheus.tim123@gmail.com",
+    "about_technical_header": "🔧 Informations techniques",
+    "about_version_label": "Version",
+    "about_framework_label": "Framework",
+    "about_framework_value": "Python + CustomTkinter"
+
 }

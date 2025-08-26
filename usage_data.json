@@ -1,29 +1,29 @@
 {
-    "last_usage_save_timestamp": "2025-08-26T19:59:37.835119",
+    "last_usage_save_timestamp": "2025-08-26T21:02:47.084179",
     "usage": {
         "python.exe": {
-            "total_seconds": 1767.1798796653748,
-            "last_used": 1756227576.2953966
+            "total_seconds": 2122.920738697052,
+            "last_used": 1756231366.5321145
         },
         "Obsidian.exe": {
             "total_seconds": 315.0637676715851,
             "last_used": 1756224890.8480527
         },
         "seelen-ui.exe": {
-            "total_seconds": 8.001695156097412,
-            "last_used": 1756224801.8466527
+            "total_seconds": 10.002021789550781,
+            "last_used": 1756230326.6539156
         },
         "firefox.exe": {
             "total_seconds": 0.0,
             "last_used": 1756120740.8855443
         },
         "msedge.exe": {
-            "total_seconds": 16.164352893829346,
-            "last_used": 1756214268.5974536
+            "total_seconds": 178.20037412643433,
+            "last_used": 1756229565.3733294
         },
         "YouTube Music.exe": {
-            "total_seconds": 54.016387939453125,
-            "last_used": 1756206099.3597057
+            "total_seconds": 90.32737755775452,
+            "last_used": 1756230362.9649174
         },
         "Discord.exe": {
             "total_seconds": 0.0,
@@ -42,12 +42,12 @@
             "last_used": 1756227505.0588148
         },
         "pycharm64.exe": {
-            "total_seconds": 460.63386583328247,
-            "last_used": 1756224767.840841
+            "total_seconds": 941.7382433414459,
+            "last_used": 1756230867.9480438
         },
         "Cursor.exe": {
-            "total_seconds": 1866.7321956157684,
-            "last_used": 1756225217.9697254
+            "total_seconds": 2183.624398469925,
+            "last_used": 1756229571.3745012
         },
         "explorer.exe": {
             "total_seconds": 6.04909086227417,

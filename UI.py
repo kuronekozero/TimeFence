@@ -8,11 +8,12 @@ import datetime
 from tkinter import messagebox # Added for password dialog
 
 from logic import AppLogic
-from statistics_ui import StatisticsUI
+
 from settings_ui import SettingsUI
 from activities_ui import ActivitiesUI
 from settings_ui import PasswordInputDialog # Import PasswordInputDialog directly
 from scheduler import SchedulerUI # Import SchedulerUI directly
+from about import AboutUI # Import AboutUI
 
 # --- Style Constants ---
 # 🎨 Modern Color Palette with Gradients
@@ -132,10 +133,10 @@ class App(ctk.CTk):
         # Modern Navigation Buttons
         nav_buttons = [
             (self.translator.translate("nav_dashboard"), self.show_dashboard_view, PRIMARY_BLUE),
-            (self.translator.translate("nav_statistics"), self.show_statistics_view, PRIMARY_PURPLE),
-            (self.translator.translate("nav_settings"), self.show_settings_view, SUCCESS_GREEN),
+            (self.translator.translate("nav_scheduler"), self.show_scheduler_view, PRIMARY_BLUE),
             (self.translator.translate("nav_activities"), self.show_activities_view, WARNING_ORANGE),
-            (self.translator.translate("nav_scheduler"), self.show_scheduler_view, PRIMARY_BLUE)
+            (self.translator.translate("nav_settings"), self.show_settings_view, SUCCESS_GREEN),
+            (self.translator.translate("nav_about"), self.show_about_view, PRIMARY_PURPLE)
         ]
 
         for i, (text, command, color) in enumerate(nav_buttons):
@@ -165,6 +166,11 @@ class App(ctk.CTk):
         self.status_indicator = ctk.CTkLabel(self.status_frame, text=self.translator.translate("status_monitoring"),
                                             font=self.font_small, text_color=SUCCESS_GREEN)
         self.status_indicator.grid(row=0, column=0, padx=16, pady=12)
+
+        # Version text at the bottom
+        version_label = ctk.CTkLabel(sidebar_frame, text="v1.0.0",
+                                   font=self.font_tiny, text_color=TEXT_MUTED)
+        version_label.grid(row=10, column=0, sticky="ew", padx=24, pady=(16, 16))
 
         # --- Main Content Frame ---
         self.main_content_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -237,14 +243,7 @@ class App(ctk.CTk):
         self.tracked_app_widgets = {}
         self.update_tracked_apps_display() # Force an update of the dashboard display
 
-    def show_statistics_view(self):
-        if not self._clear_main_content():
-            return # User chose to return to settings
-        # Create the statistics view if it doesn't exist, or re-use it
-        if not hasattr(self, '_statistics_content_frame') or not self._statistics_content_frame.winfo_exists():
-            self._statistics_content_frame = StatisticsUI(self.main_content_frame, fg_color="transparent")
-        self.current_view = self._statistics_content_frame
-        self.current_view.grid(row=0, column=0, sticky="nsew")
+
 
     def show_activities_view(self):
         if not self._clear_main_content():
@@ -291,6 +290,15 @@ class App(ctk.CTk):
         if not hasattr(self, '_scheduler_content_frame') or not self._scheduler_content_frame.winfo_exists():
             self._scheduler_content_frame = SchedulerUI(self.main_content_frame, app_logic=self.logic)
         self.current_view = self._scheduler_content_frame
+        self.current_view.grid(row=0, column=0, sticky="nsew")
+
+    def show_about_view(self):
+        if not self._clear_main_content():
+            return # User chose to return to settings
+        # Create the about view if it doesn't exist, or re-use it
+        if not hasattr(self, '_about_content_frame') or not self._about_content_frame.winfo_exists():
+            self._about_content_frame = AboutUI(self.main_content_frame, app_logic=self.logic, fg_color="transparent")
+        self.current_view = self._about_content_frame
         self.current_view.grid(row=0, column=0, sticky="nsew")
 
     def add_activity_entry(self, activity_message: str):
