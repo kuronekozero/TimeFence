@@ -7,7 +7,16 @@
     "password_enabled": false,
     "hashed_password": null,
     "settings_password_enabled": false,
-    "blocked_apps": {},
+    "blocked_apps": {
+        "Telegram.exe": {
+            "limit": 60,
+            "usage_offset": 568.1343610286713
+        },
+        "YouTube Music.exe": {
+            "limit": 60,
+            "usage_offset": 0.0
+        }
+    },
     "schedules": [
         {
             "app_name": "Discord.exe",
@@ -23,5 +32,6 @@
         2,
         3
     ],
-    "sound_enabled": true
+    "sound_enabled": true,
+    "language": "ru"
 }

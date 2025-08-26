@@ -41,7 +41,6 @@ BLOCK_TEXT_COLOR = "#FFFFFF"  # White text on blocks
 TIME_INDICATOR_COLOR = "#EF4444"  # Red for current time line
 
 # --- Grid Dimensions ---
-DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 HOURS_IN_DAY = 24
 HEADER_HEIGHT = 50  # Normal height for dates
 HOUR_HEIGHT = 40    # Normal size - not zoomed in
@@ -58,6 +57,7 @@ class SchedulerUI(ctk.CTkFrame):
     def __init__(self, master, app_logic, **kwargs):
         super().__init__(master, fg_color="transparent", **kwargs)
         self.app_logic = app_logic
+        self.translator = self.app_logic.translator
         
         # Modern grid layout
         self.grid_columnconfigure(0, weight=1)
@@ -90,7 +90,7 @@ class SchedulerUI(ctk.CTkFrame):
         header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(20, 12))
         header_frame.grid_columnconfigure(0, weight=1)
         
-        title_label = ctk.CTkLabel(header_frame, text="📅 Schedule Manager",
+        title_label = ctk.CTkLabel(header_frame, text=self.translator.translate("scheduler_title"),
                                   font=self.font_heading, text_color=TEXT_PRIMARY)
         title_label.grid(row=0, column=0, sticky="w")
 
@@ -103,7 +103,7 @@ class SchedulerUI(ctk.CTkFrame):
 
         # Previous week button
         self.prev_week_button = ctk.CTkButton(
-            nav_container, text="◀ Previous", width=100,
+            nav_container, text=self.translator.translate("scheduler_prev_week"), width=100,
             command=self.prev_week,
             font=self.font_body,
             fg_color=PRIMARY_PURPLE,
@@ -120,7 +120,7 @@ class SchedulerUI(ctk.CTkFrame):
 
         # Next week button
         self.next_week_button = ctk.CTkButton(
-            nav_container, text="Next ▶", width=100,
+            nav_container, text=self.translator.translate("scheduler_next_week"), width=100,
             command=self.next_week,
             font=self.font_body,
             fg_color=PRIMARY_PURPLE,
@@ -144,7 +144,7 @@ class SchedulerUI(ctk.CTkFrame):
 
         # Instructions at the top - minimal space
         instructions_label = ctk.CTkLabel(calendar_container, 
-                                         text="💡 Click on any time slot to create a new schedule • Click on existing blocks to edit or delete",
+                                         text=self.translator.translate("scheduler_instructions"),
                                          font=self.font_body_medium, text_color=TEXT_SECONDARY)
         instructions_label.grid(row=0, column=0, sticky="ew", padx=16, pady=(16, 8))
 
@@ -206,19 +206,24 @@ class SchedulerUI(ctk.CTkFrame):
         grid_height = HEADER_HEIGHT + (HOURS_IN_DAY * HOUR_HEIGHT)
 
         # --- Draw Day Headers with Modern Styling ---
-        day_width = (canvas_width - LEFT_MARGIN_WIDTH) / len(DAYS)
+        day_width = (canvas_width - LEFT_MARGIN_WIDTH) / 7
         
         # Header background
         self.canvas.create_rectangle(LEFT_MARGIN_WIDTH, 0, canvas_width, HEADER_HEIGHT, 
                                    fill=BG_PANEL, outline="")
         
-        for i, day in enumerate(DAYS):
+        days_keys = ["day_mon", "day_tue", "day_wed", "day_thu", "day_fri", "day_sat", "day_sun"]
+        for i, day_key in enumerate(days_keys):
+            day = self.translator.translate(day_key)
             x = LEFT_MARGIN_WIDTH + (i * day_width)
 
             # Get current date for this day
             current_date = self.current_week_start + timedelta(days=i)
             date_str = current_date.strftime("%d")
-            month_str = current_date.strftime("%b")
+            
+            month_keys = ["month_jan_short", "month_feb_short", "month_mar_short", "month_apr_short", "month_may_short", "month_jun_short", "month_jul_short", "month_aug_short", "month_sep_short", "month_oct_short", "month_nov_short", "month_dec_short"]
+            month_key = month_keys[current_date.month - 1]
+            month_str = self.translator.translate(month_key)
             
             # Highlight today
             is_today = current_date == datetime.now().date()
@@ -272,7 +277,7 @@ class SchedulerUI(ctk.CTkFrame):
         self._drawn_schedule_items.clear()
 
         canvas_width = self.canvas.winfo_width()
-        day_width = (canvas_width - LEFT_MARGIN_WIDTH) / len(DAYS)
+        day_width = (canvas_width - LEFT_MARGIN_WIDTH) / 7
 
         week_end_date = self.current_week_start + timedelta(days=6)
 
@@ -412,7 +417,7 @@ class SchedulerUI(ctk.CTkFrame):
 
                     if schedule_to_edit:
                         print(f"DEBUG: Opening edit dialog for schedule: {schedule_to_edit}")
-                        dialog = ScheduleDialog(self, self.app_logic, existing_schedule=schedule_to_edit)
+                        dialog = ScheduleDialog(self, self.app_logic, existing_schedule=schedule_to_edit, translator=self.translator)
                         result = dialog.get_input()
                         if result:
                             if result.get("action") == "delete":
@@ -438,7 +443,7 @@ class SchedulerUI(ctk.CTkFrame):
             return
 
         canvas_width = self.canvas.winfo_width()
-        day_width = (canvas_width - LEFT_MARGIN_WIDTH) / len(DAYS)
+        day_width = (canvas_width - LEFT_MARGIN_WIDTH) / 7
 
         # --- Calculate clicked day and time ---
         day_index = int((event.x - LEFT_MARGIN_WIDTH) / day_width)
@@ -451,7 +456,7 @@ class SchedulerUI(ctk.CTkFrame):
         clicked_time = f"{hours:02d}:00"
 
         # --- Open Dialog to Add New Event ---
-        dialog = ScheduleDialog(self, self.app_logic, prefilled_date=clicked_date, prefilled_time=clicked_time)
+        dialog = ScheduleDialog(self, self.app_logic, prefilled_date=clicked_date, prefilled_time=clicked_time, translator=self.translator)
         result = dialog.get_input()
 
         if result:
@@ -490,7 +495,7 @@ class SchedulerUI(ctk.CTkFrame):
 
         # Calculate X positions for the line to span the current day's column
         canvas_width = self.canvas.winfo_width()
-        day_width = (canvas_width - LEFT_MARGIN_WIDTH) / len(DAYS)
+        day_width = (canvas_width - LEFT_MARGIN_WIDTH) / 7
         start_x = LEFT_MARGIN_WIDTH + (day_index * day_width)
         end_x = start_x + day_width
 

@@ -57,12 +57,14 @@ class App(ctk.CTk):
 
     def __init__(self):
         super().__init__(fg_color=BG_MAIN)
-        self.title("Activity Blocker Pro")
+        
+        # --- Initialize App Logic & Translator ---
+        self.logic = AppLogic(self)
+        self.translator = self.logic.translator
+        
+        self.title(self.translator.translate("window_title"))
         self.geometry("1100x800")  # Larger for modern design
         self.minsize(900, 650)     # Minimum size for usability
-
-        # --- Initialize App Logic ---
-        self.logic = AppLogic(self)
 
         # --- UI State ---
         self.selected_app_name = None
@@ -114,26 +116,26 @@ class App(ctk.CTk):
         logo_container.grid(row=0, column=0, sticky="ew", padx=24, pady=(32, 24))
         logo_container.grid_columnconfigure(0, weight=1)
         
-        logo_label = ctk.CTkLabel(logo_container, text="Activity Blocker",
+        logo_label = ctk.CTkLabel(logo_container, text=self.translator.translate("logo_title"),
                                   font=self.font_logo, text_color=TEXT_PRIMARY)
         logo_label.grid(row=0, column=0, sticky="ew")
         
-        subtitle_label = ctk.CTkLabel(logo_container, text="Productivity Manager",
+        subtitle_label = ctk.CTkLabel(logo_container, text=self.translator.translate("logo_subtitle"),
                                       font=self.font_small, text_color=TEXT_ACCENT)
         subtitle_label.grid(row=1, column=0, sticky="ew", pady=(4, 0))
 
         # Navigation Section
-        nav_label = ctk.CTkLabel(sidebar_frame, text="NAVIGATION",
+        nav_label = ctk.CTkLabel(sidebar_frame, text=self.translator.translate("nav_header"),
                                 font=self.font_label, text_color=TEXT_MUTED)
         nav_label.grid(row=1, column=0, sticky="w", padx=24, pady=(16, 8))
 
         # Modern Navigation Buttons
         nav_buttons = [
-            ("🏠 Dashboard", self.show_dashboard_view, PRIMARY_BLUE),
-            ("📊 Statistics", self.show_statistics_view, PRIMARY_PURPLE),
-            ("⚙️ Settings", self.show_settings_view, SUCCESS_GREEN),
-            ("📋 Activities", self.show_activities_view, WARNING_ORANGE),
-            ("📅 Scheduler", self.show_scheduler_view, PRIMARY_BLUE)
+            (self.translator.translate("nav_dashboard"), self.show_dashboard_view, PRIMARY_BLUE),
+            (self.translator.translate("nav_statistics"), self.show_statistics_view, PRIMARY_PURPLE),
+            (self.translator.translate("nav_settings"), self.show_settings_view, SUCCESS_GREEN),
+            (self.translator.translate("nav_activities"), self.show_activities_view, WARNING_ORANGE),
+            (self.translator.translate("nav_scheduler"), self.show_scheduler_view, PRIMARY_BLUE)
         ]
 
         for i, (text, command, color) in enumerate(nav_buttons):
@@ -151,7 +153,7 @@ class App(ctk.CTk):
             button.grid(row=i+2, column=0, sticky="ew", pady=2, padx=16)
 
         # Status Section
-        status_label = ctk.CTkLabel(sidebar_frame, text="STATUS",
+        status_label = ctk.CTkLabel(sidebar_frame, text=self.translator.translate("status_header"),
                                    font=self.font_label, text_color=TEXT_MUTED)
         status_label.grid(row=8, column=0, sticky="w", padx=24, pady=(32, 8))
         
@@ -160,7 +162,7 @@ class App(ctk.CTk):
         self.status_frame.grid(row=9, column=0, sticky="ew", padx=16, pady=(0, 24))
         self.status_frame.grid_columnconfigure(0, weight=1)
         
-        self.status_indicator = ctk.CTkLabel(self.status_frame, text="🟢 Monitoring Active",
+        self.status_indicator = ctk.CTkLabel(self.status_frame, text=self.translator.translate("status_monitoring"),
                                             font=self.font_small, text_color=SUCCESS_GREEN)
         self.status_indicator.grid(row=0, column=0, padx=16, pady=12)
 
@@ -194,11 +196,11 @@ class App(ctk.CTk):
         header_frame.grid(row=0, column=0, sticky="ew", pady=(0, 24))
         header_frame.grid_columnconfigure(0, weight=1)
         
-        title_label = ctk.CTkLabel(header_frame, text="Application Monitoring",
+        title_label = ctk.CTkLabel(header_frame, text=self.translator.translate("dashboard_title"),
                                   font=self.font_title, text_color=TEXT_PRIMARY)
         title_label.grid(row=0, column=0, sticky="w")
         
-        desc_label = ctk.CTkLabel(header_frame, text="Set time limits and monitor your application usage",
+        desc_label = ctk.CTkLabel(header_frame, text=self.translator.translate("dashboard_subtitle"),
                                  font=self.font_body, text_color=TEXT_MUTED)
         desc_label.grid(row=1, column=0, sticky="w", pady=(4, 0))
 
@@ -261,11 +263,14 @@ class App(ctk.CTk):
         if self.logic.settings_password_enabled:
             # If password_enabled is True, and hashed_password exists, prompt for password
             if self.logic.hashed_password:
-                dialog = PasswordInputDialog(self, title="Settings Password", prompt="Enter password to access settings:")
+                dialog = PasswordInputDialog(self, title=self.translator.translate("settings_title"), 
+                                             prompt=self.translator.translate("settings_password_prompt"), 
+                                             translator=self.translator)
                 entered_password = dialog.get_input()
 
                 if not self.logic._verify_password(entered_password, self.logic.hashed_password):
-                    messagebox.showerror("Authentication Failed", "Incorrect password. Access denied.")
+                    messagebox.showerror(self.translator.translate("error_auth_failed_title"), 
+                                         self.translator.translate("error_incorrect_password_access"))
                     return
             else:
                 messagebox.showwarning("Security Warning", "Please set a main password first to protect settings.")
@@ -307,13 +312,13 @@ class App(ctk.CTk):
         control_frame.grid_columnconfigure((0, 1), weight=1)
 
         # Panel Title
-        panel_title = ctk.CTkLabel(control_frame, text="Set Application Limits",
+        panel_title = ctk.CTkLabel(control_frame, text=self.translator.translate("control_panel_title"),
                                   font=self.font_heading, text_color=TEXT_PRIMARY)
         panel_title.grid(row=0, column=0, columnspan=2, padx=24, pady=(24, 16), sticky="w")
 
         # --- Left Column: App Selection ---
         # Section Label
-        app_section_label = ctk.CTkLabel(control_frame, text="📱 APPLICATION",
+        app_section_label = ctk.CTkLabel(control_frame, text=self.translator.translate("app_section_label"),
                                         font=self.font_label, text_color=TEXT_ACCENT)
         app_section_label.grid(row=1, column=0, padx=24, pady=(8, 8), sticky="w")
 
@@ -335,7 +340,7 @@ class App(ctk.CTk):
 
         # Browse Button
         browse_button = ctk.CTkButton(
-            control_frame, text="🔍 Browse for .exe",
+            control_frame, text=self.translator.translate("browse_button"),
             command=self.browse_for_app,
             font=self.font_button,
             fg_color="transparent",
@@ -350,7 +355,7 @@ class App(ctk.CTk):
 
         # --- Right Column: Time Limit ---
         # Section Label
-        time_section_label = ctk.CTkLabel(control_frame, text="⏱️ TIME LIMIT",
+        time_section_label = ctk.CTkLabel(control_frame, text=self.translator.translate("time_limit_label"),
                                          font=self.font_label, text_color=TEXT_ACCENT)
         time_section_label.grid(row=1, column=1, padx=24, pady=(8, 8), sticky="w")
 
@@ -361,7 +366,7 @@ class App(ctk.CTk):
 
         self.limit_entry = ctk.CTkEntry(
             time_container,
-            placeholder_text="Enter minutes (e.g., 60)",
+            placeholder_text=self.translator.translate("time_entry_placeholder"),
             font=self.font_body,
             fg_color="transparent",
             border_width=0,
@@ -373,7 +378,7 @@ class App(ctk.CTk):
 
         # Set Limit Button
         set_limit_button = ctk.CTkButton(
-            control_frame, text="✅ Set Limit",
+            control_frame, text=self.translator.translate("set_limit_button"),
             command=self.handle_set_limit_button,
             font=self.font_button,
             fg_color=SUCCESS_GREEN,
@@ -388,7 +393,7 @@ class App(ctk.CTk):
         status_container.grid(row=4, column=0, columnspan=2, padx=24, pady=(8, 16), sticky="ew")
         status_container.grid_columnconfigure(0, weight=1)
 
-        self.selected_app_label = ctk.CTkLabel(status_container, text="💡 Selected: None",
+        self.selected_app_label = ctk.CTkLabel(status_container, text=self.translator.translate("selected_app_none"),
                                               font=self.font_body, text_color=TEXT_MUTED, anchor="w")
         self.selected_app_label.grid(row=0, column=0, padx=16, pady=12, sticky="ew")
 
@@ -398,7 +403,7 @@ class App(ctk.CTk):
 
         self.keep_usage_checkbox = ctk.CTkCheckBox(
             options_container,
-            text="🔄 Include previous usage time in new timer",
+            text=self.translator.translate("keep_usage_checkbox"),
             font=self.font_body_medium,
             text_color=TEXT_SECONDARY,
             checkbox_height=20,
@@ -424,11 +429,11 @@ class App(ctk.CTk):
         header_frame.grid(row=0, column=0, sticky="ew", pady=(0, 16))
         header_frame.grid_columnconfigure(0, weight=1)
 
-        header_title = ctk.CTkLabel(header_frame, text="📊 Active Limits",
+        header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("active_limits_title"),
                                    font=self.font_heading, text_color=TEXT_PRIMARY)
         header_title.grid(row=0, column=0, sticky="w")
 
-        header_subtitle = ctk.CTkLabel(header_frame, text="Monitor and manage your application time limits",
+        header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("active_limits_subtitle"),
                                       font=self.font_body, text_color=TEXT_MUTED)
         header_subtitle.grid(row=1, column=0, sticky="w", pady=(2, 0))
 
@@ -446,7 +451,7 @@ class App(ctk.CTk):
         # Empty State
         self.empty_state_frame = ctk.CTkFrame(self.tracked_apps_frame, fg_color="transparent")
         self.empty_label = ctk.CTkLabel(self.empty_state_frame, 
-                                       text="🎯 No application limits set yet.\nClick 'Set Limit' above to get started!",
+                                       text=self.translator.translate("empty_state_text"),
                                        font=self.font_body, text_color=TEXT_MUTED,
                                        justify="center")
         self.empty_label.grid(row=0, column=0, padx=32, pady=48)
@@ -492,7 +497,7 @@ class App(ctk.CTk):
             return
 
         self.selected_app_name = app_name
-        self.selected_app_label.configure(text=f"💡 Selected: {self.selected_app_name}")
+        self.selected_app_label.configure(text=self.translator.translate("selected_app_label", app_name=self.selected_app_name))
 
         self.limit_entry.delete(0, tk.END)
         if self.selected_app_name in self.logic.blocked_apps:
@@ -512,7 +517,7 @@ class App(ctk.CTk):
             self.tracked_app_list = all_tracked_apps
             self.tracked_app_dropdown.configure(values=self.tracked_app_list)
         elif not all_tracked_apps:
-            self.tracked_app_dropdown.configure(values=["No tracked apps yet"])
+            self.tracked_app_dropdown.configure(values=[self.translator.translate("dropdown_empty")])
 
     def update_tracked_apps_display(self):
         # Only update if the dashboard view is currently active
@@ -620,7 +625,7 @@ class App(ctk.CTk):
 
         # Remove button
         remove_button = ctk.CTkButton(
-            action_frame, text="🗑️ Remove",
+            action_frame, text=self.translator.translate("remove_button"),
             command=lambda a=app_name: self.logic.remove_limit(a),
             font=self.font_button,
             fg_color=DANGER_RED,
@@ -664,18 +669,18 @@ class App(ctk.CTk):
             widgets['progress_bar'].configure(progress_color=SUCCESS_GREEN)
         
         # Update usage text
-        widgets['usage_label'].configure(text=f"📊 {usage_min:.1f} / {limit_min} minutes")
+        widgets['usage_label'].configure(text=self.translator.translate("usage_label", usage=usage_min, limit=limit_min))
         
         # Update remaining time
         remaining_min = max(0, limit_min - usage_min)
-        widgets['remaining_label'].configure(text=f"⏱️ {remaining_min:.1f} minutes remaining")
+        widgets['remaining_label'].configure(text=self.translator.translate("remaining_label", remaining=remaining_min))
         
         # Update status
         if is_blocked:
-            widgets['status_label'].configure(text="🔒 BLOCKED", text_color=DANGER_RED)
+            widgets['status_label'].configure(text=self.translator.translate("status_blocked"), text_color=DANGER_RED)
             widgets['status_container'].configure(fg_color="#2D1B1B")  # Dark red background
         else:
-            widgets['status_label'].configure(text="✅ ACTIVE", text_color=SUCCESS_GREEN)
+            widgets['status_label'].configure(text=self.translator.translate("status_active"), text_color=SUCCESS_GREEN)
             widgets['status_container'].configure(fg_color=BG_PANEL)
 
 

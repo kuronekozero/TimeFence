@@ -5,8 +5,9 @@ import hashlib # For password hashing
 from tkinter import messagebox
 
 class PasswordInputDialog(ctk.CTkToplevel):
-    def __init__(self, parent, title="Enter Password", prompt="", **kwargs):
+    def __init__(self, parent, title="Enter Password", prompt="", translator=None, **kwargs):
         super().__init__(parent, **kwargs)
+        self.translator = translator if translator else lambda x: x # Simple fallback
         self.title(title)
         self.geometry("400x220")
         self.configure(fg_color=BG_MAIN)
@@ -47,7 +48,7 @@ class PasswordInputDialog(ctk.CTkToplevel):
         entry_container.grid(row=2, column=0, padx=24, pady=(0, 20), sticky="ew")
         entry_container.grid_columnconfigure(0, weight=1)
 
-        self.entry = ctk.CTkEntry(entry_container, show="*", placeholder_text="Enter your password",
+        self.entry = ctk.CTkEntry(entry_container, show="*", placeholder_text=self.translator.translate("password_dialog_placeholder"),
                                  font=self.font_body, fg_color=BG_PANEL, border_width=0,
                                  text_color=TEXT_PRIMARY, placeholder_text_color=TEXT_MUTED,
                                  corner_radius=8, height=40)
@@ -59,14 +60,14 @@ class PasswordInputDialog(ctk.CTkToplevel):
         button_frame.grid(row=3, column=0, padx=24, pady=(0, 24), sticky="ew")
         button_frame.grid_columnconfigure((0, 1), weight=1)
 
-        cancel_button = ctk.CTkButton(button_frame, text="✖️ Cancel", command=self.cancel_action, 
+        cancel_button = ctk.CTkButton(button_frame, text=self.translator.translate("password_dialog_cancel"), command=self.cancel_action, 
                                      font=self.font_button, fg_color="transparent", 
                                      border_width=2, border_color=DANGER_RED,
                                      text_color=DANGER_RED, hover_color=BG_CARD_HOVER,
                                      corner_radius=10, height=40)
         cancel_button.grid(row=0, column=0, padx=(0, 8), sticky="ew")
 
-        ok_button = ctk.CTkButton(button_frame, text="✅ Confirm", command=self.ok_action, 
+        ok_button = ctk.CTkButton(button_frame, text=self.translator.translate("password_dialog_confirm"), command=self.ok_action, 
                                  font=self.font_button, fg_color=SUCCESS_GREEN, 
                                  hover_color=SUCCESS_GREEN_HOVER,
                                  corner_radius=10, height=40)
@@ -122,6 +123,7 @@ class SettingsUI(ctk.CTkFrame):
     def __init__(self, master, app_logic, **kwargs):
         super().__init__(master, fg_color="transparent", **kwargs)
         self.app_logic = app_logic  # Store the AppLogic instance
+        self.translator = self.app_logic.translator
         
         # Modern grid layout
         self.grid_columnconfigure(0, weight=1)
@@ -150,11 +152,11 @@ class SettingsUI(ctk.CTkFrame):
         header_frame.grid(row=0, column=0, sticky="ew", padx=32, pady=(32, 24))
         header_frame.grid_columnconfigure(0, weight=1)
         
-        title_label = ctk.CTkLabel(header_frame, text="⚙️ Application Settings",
+        title_label = ctk.CTkLabel(header_frame, text=self.translator.translate("settings_title"),
                                   font=self.font_title, text_color=TEXT_PRIMARY)
         title_label.grid(row=0, column=0, sticky="w")
         
-        desc_label = ctk.CTkLabel(header_frame, text="Configure your preferences and security settings",
+        desc_label = ctk.CTkLabel(header_frame, text=self.translator.translate("settings_subtitle"),
                                  font=self.font_body, text_color=TEXT_MUTED)
         desc_label.grid(row=1, column=0, sticky="w", pady=(4, 0))
 
@@ -176,6 +178,7 @@ class SettingsUI(ctk.CTkFrame):
         self._create_afk_settings_card()
         self._create_daily_reset_card()
         self._create_password_settings_card()
+        self._create_language_settings_card() # Add this call
         self._create_action_buttons()
 
     def _create_notification_settings_card(self):
@@ -193,11 +196,11 @@ class SettingsUI(ctk.CTkFrame):
         header_icon = ctk.CTkLabel(header_frame, text="🔔", font=self.font_heading)
         header_icon.grid(row=0, column=0, sticky="w")
         
-        header_title = ctk.CTkLabel(header_frame, text="Notification System",
+        header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("notifications_card_title"),
                                    font=self.font_heading, text_color=TEXT_PRIMARY)
         header_title.grid(row=0, column=1, sticky="w", padx=(12, 0))
         
-        header_subtitle = ctk.CTkLabel(header_frame, text="Get warned before applications are blocked with customizable timing and sound",
+        header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("notifications_card_subtitle"),
                                       font=self.font_body_medium, text_color=TEXT_MUTED)
         header_subtitle.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
 
@@ -208,7 +211,7 @@ class SettingsUI(ctk.CTkFrame):
 
         # Master enable/disable
         self.notifications_enabled_var = ctk.BooleanVar(value=True)
-        self.notifications_checkbox = ctk.CTkCheckBox(content_frame, text="📢 Enable Notification Warnings",
+        self.notifications_checkbox = ctk.CTkCheckBox(content_frame, text=self.translator.translate("enable_notifications_checkbox"),
                                                      variable=self.notifications_enabled_var, 
                                                      command=self._toggle_notification_entries,
                                                      font=self.font_body, text_color=TEXT_SECONDARY,
@@ -222,7 +225,7 @@ class SettingsUI(ctk.CTkFrame):
         sound_frame.grid(row=1, column=0, padx=20, pady=(0, 16), sticky="ew")
         
         self.sound_enabled_var = ctk.BooleanVar(value=True)
-        self.sound_checkbox = ctk.CTkCheckBox(sound_frame, text="🔊 Play notification sound",
+        self.sound_checkbox = ctk.CTkCheckBox(sound_frame, text=self.translator.translate("play_sound_checkbox"),
                                              variable=self.sound_enabled_var,
                                              font=self.font_body, text_color=TEXT_SECONDARY,
                                              checkbox_height=18, checkbox_width=18, border_width=2,
@@ -231,11 +234,11 @@ class SettingsUI(ctk.CTkFrame):
         self.sound_checkbox.grid(row=0, column=0, sticky="w")
 
         # Notification times section
-        times_label = ctk.CTkLabel(content_frame, text="⏰ Notification Times",
+        times_label = ctk.CTkLabel(content_frame, text=self.translator.translate("notification_times_label"),
                                   font=self.font_subheading, text_color=TEXT_PRIMARY)
         times_label.grid(row=2, column=0, padx=20, pady=(16, 8), sticky="w")
         
-        times_subtitle = ctk.CTkLabel(content_frame, text="Set multiple warning times (minutes before block)",
+        times_subtitle = ctk.CTkLabel(content_frame, text=self.translator.translate("notification_times_subtitle"),
                                      font=self.font_small, text_color=TEXT_MUTED)
         times_subtitle.grid(row=3, column=0, padx=20, pady=(0, 12), sticky="w")
 
@@ -254,7 +257,7 @@ class SettingsUI(ctk.CTkFrame):
         buttons_frame.grid(row=5, column=0, padx=20, pady=(0, 20), sticky="ew")
         buttons_frame.grid_columnconfigure(1, weight=1)
         
-        add_button = ctk.CTkButton(buttons_frame, text="➕ Add Warning Time", 
+        add_button = ctk.CTkButton(buttons_frame, text=self.translator.translate("add_warning_button"), 
                                   command=self._add_notification_time,
                                   font=self.font_button, fg_color=PRIMARY_BLUE,
                                   hover_color=PRIMARY_BLUE_HOVER, corner_radius=8, height=32, width=150)
@@ -292,7 +295,7 @@ class SettingsUI(ctk.CTkFrame):
         time_entry.bind("<KeyRelease>", lambda e, idx=index: self._on_notification_time_changed(idx))
         
         # Label
-        label = ctk.CTkLabel(time_container, text="minutes before block",
+        label = ctk.CTkLabel(time_container, text=self.translator.translate("minutes_before_block_label"),
                            font=self.font_body, text_color=TEXT_SECONDARY)
         label.grid(row=0, column=1, padx=(8, 12), pady=8, sticky="w")
         
@@ -370,11 +373,11 @@ class SettingsUI(ctk.CTkFrame):
         header_icon = ctk.CTkLabel(header_frame, text="💤", font=self.font_heading)
         header_icon.grid(row=0, column=0, sticky="w")
         
-        header_title = ctk.CTkLabel(header_frame, text="AFK Detection",
+        header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("afk_card_title"),
                                    font=self.font_heading, text_color=TEXT_PRIMARY)
         header_title.grid(row=0, column=1, sticky="w", padx=(12, 0))
         
-        header_subtitle = ctk.CTkLabel(header_frame, text="Pause tracking when you're away from keyboard",
+        header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("afk_card_subtitle"),
                                       font=self.font_body_medium, text_color=TEXT_MUTED)
         header_subtitle.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
 
@@ -385,7 +388,7 @@ class SettingsUI(ctk.CTkFrame):
 
         # AFK Enable checkbox
         self.afk_enabled_var = ctk.BooleanVar(value=True)
-        self.afk_checkbox = ctk.CTkCheckBox(content_frame, text="🔄 Enable AFK Detection",
+        self.afk_checkbox = ctk.CTkCheckBox(content_frame, text=self.translator.translate("enable_afk_checkbox"),
                                            variable=self.afk_enabled_var, command=self._toggle_afk_entry,
                                            font=self.font_body, text_color=TEXT_SECONDARY,
                                            checkbox_height=20, checkbox_width=20, border_width=2,
@@ -394,7 +397,7 @@ class SettingsUI(ctk.CTkFrame):
         self.afk_checkbox.grid(row=0, column=0, columnspan=3, padx=20, pady=(20, 16), sticky="w")
 
         # Timeout settings
-        self.afk_label = ctk.CTkLabel(content_frame, text="⏱️ Timeout after:",
+        self.afk_label = ctk.CTkLabel(content_frame, text=self.translator.translate("afk_timeout_label"),
                                      font=self.font_body, text_color=TEXT_SECONDARY)
         self.afk_label.grid(row=1, column=0, padx=(20, 12), pady=(0, 20), sticky="w")
 
@@ -408,7 +411,7 @@ class SettingsUI(ctk.CTkFrame):
                                              corner_radius=6, placeholder_text="60")
         self.afk_timeout_entry.grid(row=0, column=0, padx=12, pady=6, sticky="ew")
 
-        self.afk_seconds_label = ctk.CTkLabel(content_frame, text="seconds of inactivity",
+        self.afk_seconds_label = ctk.CTkLabel(content_frame, text=self.translator.translate("afk_seconds_label"),
                                              font=self.font_body, text_color=TEXT_SECONDARY)
         self.afk_seconds_label.grid(row=1, column=2, padx=(0, 20), pady=(0, 20), sticky="w")
 
@@ -427,11 +430,11 @@ class SettingsUI(ctk.CTkFrame):
         header_icon = ctk.CTkLabel(header_frame, text="🔄", font=self.font_heading)
         header_icon.grid(row=0, column=0, sticky="w")
         
-        header_title = ctk.CTkLabel(header_frame, text="Daily Reset",
+        header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("daily_reset_card_title"),
                                    font=self.font_heading, text_color=TEXT_PRIMARY)
         header_title.grid(row=0, column=1, sticky="w", padx=(12, 0))
         
-        header_subtitle = ctk.CTkLabel(header_frame, text="Automatically reset usage timers each day",
+        header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("daily_reset_card_subtitle"),
                                       font=self.font_body_medium, text_color=TEXT_MUTED)
         header_subtitle.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
 
@@ -442,7 +445,7 @@ class SettingsUI(ctk.CTkFrame):
 
         # Daily reset enable checkbox
         self.daily_reset_enabled_var = ctk.BooleanVar(value=True)
-        self.daily_reset_checkbox = ctk.CTkCheckBox(content_frame, text="🗓️ Enable Daily Timer Reset",
+        self.daily_reset_checkbox = ctk.CTkCheckBox(content_frame, text=self.translator.translate("enable_daily_reset_checkbox"),
                                                    variable=self.daily_reset_enabled_var, 
                                                    command=self._toggle_daily_reset_entries,
                                                    font=self.font_body, text_color=TEXT_SECONDARY,
@@ -452,7 +455,7 @@ class SettingsUI(ctk.CTkFrame):
         self.daily_reset_checkbox.grid(row=0, column=0, columnspan=6, padx=20, pady=(20, 16), sticky="w")
 
         # Reset time settings
-        self.daily_reset_label = ctk.CTkLabel(content_frame, text="⏰ Reset at:",
+        self.daily_reset_label = ctk.CTkLabel(content_frame, text=self.translator.translate("daily_reset_time_label"),
                                              font=self.font_body, text_color=TEXT_SECONDARY)
         self.daily_reset_label.grid(row=1, column=0, padx=(20, 16), pady=(0, 20), sticky="w")
 
@@ -479,7 +482,7 @@ class SettingsUI(ctk.CTkFrame):
         self.daily_reset_minute_entry.grid(row=0, column=2, padx=8, pady=6)
         self.daily_reset_minute_entry.insert(0, "00")
 
-        self.daily_reset_format_label = ctk.CTkLabel(content_frame, text="(24-hour format)",
+        self.daily_reset_format_label = ctk.CTkLabel(content_frame, text=self.translator.translate("daily_reset_format_label"),
                                                     font=self.font_small, text_color=TEXT_MUTED)
         self.daily_reset_format_label.grid(row=1, column=2, padx=(0, 20), pady=(0, 20), sticky="w")
 
@@ -498,11 +501,11 @@ class SettingsUI(ctk.CTkFrame):
         header_icon = ctk.CTkLabel(header_frame, text="🔐", font=self.font_heading)
         header_icon.grid(row=0, column=0, sticky="w")
         
-        header_title = ctk.CTkLabel(header_frame, text="Security Settings",
+        header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("security_card_title"),
                                    font=self.font_heading, text_color=TEXT_PRIMARY)
         header_title.grid(row=0, column=1, sticky="w", padx=(12, 0))
         
-        header_subtitle = ctk.CTkLabel(header_frame, text="Protect your settings and timer controls with a password",
+        header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("security_card_subtitle"),
                                       font=self.font_body_medium, text_color=TEXT_MUTED)
         header_subtitle.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
 
@@ -513,7 +516,7 @@ class SettingsUI(ctk.CTkFrame):
 
         # Password protection enable checkbox
         self.password_enabled_var = ctk.BooleanVar(value=False)
-        self.password_checkbox = ctk.CTkCheckBox(content_frame, text="🛡️ Enable Password Protection for Timer Removal",
+        self.password_checkbox = ctk.CTkCheckBox(content_frame, text=self.translator.translate("enable_password_checkbox"),
                                                variable=self.password_enabled_var, command=self._toggle_password_entries,
                                                font=self.font_body, text_color=TEXT_SECONDARY,
                                                checkbox_height=20, checkbox_width=20, border_width=2,
@@ -527,7 +530,7 @@ class SettingsUI(ctk.CTkFrame):
         passwords_frame.grid_columnconfigure((0, 1), weight=1)
 
         # New password
-        self.new_password_label = ctk.CTkLabel(passwords_frame, text="🔑 New Password:",
+        self.new_password_label = ctk.CTkLabel(passwords_frame, text=self.translator.translate("new_password_label"),
                                               font=self.font_body, text_color=TEXT_SECONDARY)
         self.new_password_label.grid(row=0, column=0, padx=(0, 12), pady=(0, 8), sticky="w")
 
@@ -535,14 +538,14 @@ class SettingsUI(ctk.CTkFrame):
         password_container.grid(row=1, column=0, padx=(0, 12), pady=(0, 12), sticky="ew")
         password_container.grid_columnconfigure(0, weight=1)
 
-        self.new_password_entry = ctk.CTkEntry(password_container, placeholder_text="Enter new password",
+        self.new_password_entry = ctk.CTkEntry(password_container, placeholder_text=self.translator.translate("new_password_placeholder"),
                                               font=self.font_body, fg_color="transparent", border_width=0,
                                               text_color=TEXT_PRIMARY, placeholder_text_color=TEXT_MUTED,
                                               corner_radius=6, show="*", height=36)
         self.new_password_entry.grid(row=0, column=0, padx=12, pady=8, sticky="ew")
 
         # Confirm password
-        self.confirm_password_label = ctk.CTkLabel(passwords_frame, text="✅ Confirm Password:",
+        self.confirm_password_label = ctk.CTkLabel(passwords_frame, text=self.translator.translate("confirm_password_label"),
                                                   font=self.font_body, text_color=TEXT_SECONDARY)
         self.confirm_password_label.grid(row=0, column=1, padx=(12, 0), pady=(0, 8), sticky="w")
 
@@ -550,7 +553,7 @@ class SettingsUI(ctk.CTkFrame):
         confirm_container.grid(row=1, column=1, padx=(12, 0), pady=(0, 12), sticky="ew")
         confirm_container.grid_columnconfigure(0, weight=1)
 
-        self.confirm_password_entry = ctk.CTkEntry(confirm_container, placeholder_text="Confirm new password",
+        self.confirm_password_entry = ctk.CTkEntry(confirm_container, placeholder_text=self.translator.translate("confirm_password_placeholder"),
                                                   font=self.font_body, fg_color="transparent", border_width=0,
                                                   text_color=TEXT_PRIMARY, placeholder_text_color=TEXT_MUTED,
                                                   corner_radius=6, show="*", height=36)
@@ -558,7 +561,7 @@ class SettingsUI(ctk.CTkFrame):
 
         # Settings access protection
         self.settings_password_enabled_var = ctk.BooleanVar(value=False)
-        self.settings_password_checkbox = ctk.CTkCheckBox(content_frame, text="🔒 Require password to access settings",
+        self.settings_password_checkbox = ctk.CTkCheckBox(content_frame, text=self.translator.translate("require_password_for_settings_checkbox"),
                                                          variable=self.settings_password_enabled_var,
                                                          font=self.font_body, text_color=TEXT_SECONDARY,
                                                          checkbox_height=20, checkbox_width=20, border_width=2,
@@ -566,15 +569,90 @@ class SettingsUI(ctk.CTkFrame):
                                                          corner_radius=6)
         self.settings_password_checkbox.grid(row=2, column=0, columnspan=2, padx=20, pady=(0, 20), sticky="w")
 
+    def _create_language_settings_card(self):
+        """Creates the language selection settings card."""
+        # Main card container
+        lang_card = ctk.CTkFrame(self.scrollable_frame, fg_color=BG_CARD, corner_radius=16,
+                                   border_width=1, border_color=BORDER_LIGHT)
+        lang_card.grid(row=4, column=0, padx=32, pady=(16, 16), sticky="ew")
+        lang_card.grid_columnconfigure(0, weight=1)
+
+        # Card header
+        header_frame = ctk.CTkFrame(lang_card, fg_color="transparent")
+        header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
+        
+        header_icon = ctk.CTkLabel(header_frame, text="🌐", font=self.font_heading)
+        header_icon.grid(row=0, column=0, sticky="w")
+        
+        header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("language_settings_title"),
+                                   font=self.font_heading, text_color=TEXT_PRIMARY)
+        header_title.grid(row=0, column=1, sticky="w", padx=(12, 0))
+        
+        header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("language_settings_subtitle"),
+                                      font=self.font_body_medium, text_color=TEXT_MUTED)
+        header_subtitle.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
+
+        # Settings content
+        content_frame = ctk.CTkFrame(lang_card, fg_color=BG_PANEL, corner_radius=12)
+        content_frame.grid(row=1, column=0, padx=24, pady=(0, 24), sticky="ew")
+        content_frame.grid_columnconfigure(0, weight=1)
+
+        # --- Language Selection Dropdown ---
+        
+        # Get available languages from the languages directory
+        lang_dir = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'languages')
+        available_lang_codes = [f.split('.')[0] for f in os.listdir(lang_dir) if f.endswith('.json')]
+        
+        # A mapping from language code to the translation key for its name
+        self.lang_key_map = {
+            "en": "language_option_english",
+            "ru": "language_option_russian",
+            "es": "language_option_spanish",
+            "fr": "language_option_french",
+            "ge": "language_option_german",
+            "pt": "language_option_portuguese"
+        }
+
+        # Filter the map to only include available languages and create display names
+        self.display_to_code_map = {}
+        for code in available_lang_codes:
+            if code in self.lang_key_map:
+                display_name = self.translator.translate(self.lang_key_map[code])
+                self.display_to_code_map[display_name] = code
+        
+        # The variable to hold the display name of the selected language
+        self.language_display_var = ctk.StringVar()
+        
+        # Set the initial value for the dropdown
+        current_lang_code = self.app_logic.language
+        current_lang_key = self.lang_key_map.get(current_lang_code, "language_option_english")
+        self.language_display_var.set(self.translator.translate(current_lang_key))
+
+        # Create the OptionMenu
+        lang_dropdown = ctk.CTkOptionMenu(
+            content_frame,
+            variable=self.language_display_var,
+            values=list(self.display_to_code_map.keys()),
+            font=self.font_body,
+            fg_color=BG_MAIN,
+            button_color=PRIMARY_BLUE,
+            button_hover_color=PRIMARY_BLUE_HOVER,
+            dropdown_fg_color=BG_PANEL,
+            dropdown_hover_color=BG_CARD_HOVER,
+            corner_radius=12,
+            height=40
+        )
+        lang_dropdown.grid(row=0, column=0, padx=20, pady=20, sticky="ew")
+
     def _create_action_buttons(self):
         """Creates the action buttons section with modern styling."""
         # Action buttons container
         action_frame = ctk.CTkFrame(self.scrollable_frame, fg_color="transparent")
-        action_frame.grid(row=4, column=0, padx=32, pady=(16, 32), sticky="ew")
+        action_frame.grid(row=5, column=0, padx=32, pady=(16, 32), sticky="ew") # Changed row to 5
         action_frame.grid_columnconfigure(1, weight=1)
 
         # Save button
-        self.save_button = ctk.CTkButton(action_frame, text="💾 Save All Settings", command=self._save_settings,
+        self.save_button = ctk.CTkButton(action_frame, text=self.translator.translate("save_settings_button"), command=self._save_settings,
                                         font=self.font_button, fg_color=SUCCESS_GREEN,
                                         hover_color=SUCCESS_GREEN_HOVER, corner_radius=12,
                                         height=48, width=200)
@@ -676,7 +754,7 @@ class SettingsUI(ctk.CTkFrame):
             minute_str = self.daily_reset_minute_entry.get()
 
             if not (timeout_str.isdigit() and hour_str.isdigit() and minute_str.isdigit()):
-                messagebox.showerror("Invalid Input", "Timeout, hour, and minute must be whole numbers.")
+                messagebox.showerror(self.translator.translate("error_invalid_input_title"), self.translator.translate("error_numbers_only"))
                 return
 
             # Validate notification times
@@ -684,23 +762,23 @@ class SettingsUI(ctk.CTkFrame):
             for widget_set in self.notification_time_widgets:
                 time_str = widget_set['entry'].get().strip()
                 if not time_str.isdigit():
-                    messagebox.showerror("Invalid Input", "All notification times must be whole numbers.")
+                    messagebox.showerror(self.translator.translate("error_invalid_input_title"), self.translator.translate("error_notification_times_numbers"))
                     return
                 time_val = int(time_str)
                 if time_val < 1:
-                    messagebox.showerror("Invalid Input", "All notification times must be at least 1 minute.")
+                    messagebox.showerror(self.translator.translate("error_invalid_input_title"), self.translator.translate("error_notification_times_positive"))
                     return
                 notification_times.append(time_val)
             
             if not notification_times:
-                messagebox.showerror("Invalid Input", "At least one notification time must be specified.")
+                messagebox.showerror(self.translator.translate("error_invalid_input_title"), self.translator.translate("error_notification_time_required"))
                 return
 
             hour = int(hour_str)
             minute = int(minute_str)
 
             if not (0 <= hour <= 23 and 0 <= minute <= 59):
-                messagebox.showerror("Invalid Time", "Please enter a valid time (Hour: 0-23, Minute: 0-59).")
+                messagebox.showerror(self.translator.translate("error_invalid_time_title"), self.translator.translate("error_invalid_time_format"))
                 return
 
             # --- Password Protection Validation ---
@@ -718,20 +796,22 @@ class SettingsUI(ctk.CTkFrame):
                         pass # Keep existing password
                     else:
                         # If password protection is enabled, but no password exists and fields are empty, require a new password.
-                        messagebox.showerror("Password Error", "New password and confirmation cannot be empty when enabling protection.")
+                        messagebox.showerror(self.translator.translate("error_password_title"), self.translator.translate("error_password_empty"))
                         return
                 elif new_password != confirm_password:
-                    messagebox.showerror("Password Error", "New password and confirmation do not match.")
+                    messagebox.showerror(self.translator.translate("error_password_title"), self.translator.translate("error_password_mismatch"))
                     return
                 elif new_password and confirm_password: # Only hash if new password is provided
                     hashed_password_to_save = self.app_logic._hash_password(new_password) # Hash the new password
 
             elif not password_enabled and self.app_logic.password_enabled: # User is trying to disable password protection
-                dialog = PasswordInputDialog(self, title="Confirm Password", prompt="Enter current password to disable protection:")
+                dialog = PasswordInputDialog(self, title=self.translator.translate("password_dialog_confirm_title"), 
+                                         prompt=self.translator.translate("disable_password_prompt"), 
+                                         translator=self.translator)
                 current_password_input = dialog.get_input()
                 
                 if not self.app_logic._verify_password(current_password_input, self.app_logic.hashed_password):
-                    messagebox.showerror("Authentication Failed", "Incorrect password. Cannot disable protection.")
+                    messagebox.showerror(self.translator.translate("error_auth_failed_title"), self.translator.translate("error_incorrect_password_disable"))
                     # Re-enable the checkbox as the action was denied
                     self.password_enabled_var.set(True)
                     self._toggle_password_entries()
@@ -741,6 +821,11 @@ class SettingsUI(ctk.CTkFrame):
                 hashed_password_to_save = None
 
             # --- Gather settings into a dictionary ---
+            
+            # Convert selected display name back to language code
+            selected_display_name = self.language_display_var.get()
+            language_code = self.display_to_code_map.get(selected_display_name, "en")
+
             settings_to_save = {
                 "notifications_enabled": self.notifications_enabled_var.get(),
                 "notification_times": notification_times,
@@ -752,22 +837,33 @@ class SettingsUI(ctk.CTkFrame):
                 "daily_reset_minute": minute,
                 "password_enabled": password_enabled,
                 "hashed_password": hashed_password_to_save,
-                "settings_password_enabled": self.settings_password_enabled_var.get() # Add new setting to save
+                "settings_password_enabled": self.settings_password_enabled_var.get(), # Add new setting to save
+                "language": language_code
             }
 
+            # Store current language before saving
+            current_language = self.app_logic.language
+            
             # --- Call the safe save method in AppLogic ---
             self.app_logic.save_general_settings(settings_to_save)
 
+            # --- Show language change message if needed ---
+            if language_code != current_language:
+                messagebox.showinfo(
+                    self.translator.translate("language_change_title"),
+                    self.translator.translate("language_change_message")
+                )
+
             # Show modern success feedback
-            self.status_label.configure(text="✅ Settings saved successfully!", text_color=SUCCESS_GREEN)
+            self.status_label.configure(text=self.translator.translate("settings_saved_success"), text_color=SUCCESS_GREEN)
             self.after(3000, lambda: self.status_label.configure(text=""))  # Clear after 3 seconds
             
             self._has_unsaved_changes = False  # Reset dirty flag after saving
 
         except Exception as e:
             # Show modern error feedback
-            self.status_label.configure(text="❌ Error saving settings", text_color=DANGER_RED)
-            messagebox.showerror("Error", f"An unexpected error occurred while saving settings:\n{e}")
+            self.status_label.configure(text=self.translator.translate("settings_saved_error"), text_color=DANGER_RED)
+            messagebox.showerror("Error", self.translator.translate("error_unexpected_save", e=e))
 
     def load_settings(self):
         if os.path.exists(SETTINGS_FILE):
@@ -810,6 +906,11 @@ class SettingsUI(ctk.CTkFrame):
                     self.confirm_password_entry.delete(0, "end") # Always clear on load
                     self.settings_password_enabled_var.set(settings.get("settings_password_enabled", False)) # Load new setting
 
+                    # Load language and set the display variable for the dropdown
+                    loaded_lang_code = settings.get("language", "en")
+                    lang_key = self.lang_key_map.get(loaded_lang_code, "language_option_english")
+                    self.language_display_var.set(self.translator.translate(lang_key))
+
                 except json.JSONDecodeError:
                     print(f"Error reading {SETTINGS_FILE}. Using default settings.")
                     self._set_default_settings()
@@ -840,6 +941,11 @@ class SettingsUI(ctk.CTkFrame):
         self.new_password_entry.delete(0, "end")
         self.confirm_password_entry.delete(0, "end")
         self.settings_password_enabled_var.set(False) # Set default for new setting
+        
+        # Set default for language display
+        default_lang_key = self.lang_key_map.get("en", "language_option_english")
+        self.language_display_var.set(self.translator.translate(default_lang_key))
+
         self._has_unsaved_changes = False # Ensure flag is false after setting defaults
 
     def _on_setting_changed(self, *args):
@@ -860,18 +966,20 @@ class SettingsUI(ctk.CTkFrame):
         self.new_password_entry.bind("<KeyRelease>", self._on_setting_changed)
         self.confirm_password_entry.bind("<KeyRelease>", self._on_setting_changed)
         self.settings_password_enabled_var.trace_add("write", self._on_setting_changed)
+        self.language_display_var.trace_add("write", self._on_setting_changed) # Bind display variable
 
     def has_unsaved_changes(self):
         return self._has_unsaved_changes
 
     def show_unsaved_changes_dialog(self):
-        dialog = UnsavedChangesDialog(self, "Unsaved Changes", "You have unsaved changes. Do you want to save them?")
+        dialog = UnsavedChangesDialog(self, self.translator.translate("unsaved_changes_title"), self.translator.translate("unsaved_changes_prompt"), self.translator)
         return dialog.get_result()
 
 
 class UnsavedChangesDialog(ctk.CTkToplevel):
-    def __init__(self, parent, title, prompt, **kwargs):
+    def __init__(self, parent, title, prompt, translator, **kwargs):
         super().__init__(parent, **kwargs)
+        self.translator = translator
         self.title(title)
         self.geometry("450x240")
         self.configure(fg_color=BG_MAIN)
@@ -898,7 +1006,7 @@ class UnsavedChangesDialog(ctk.CTkToplevel):
         header_frame = ctk.CTkFrame(self, fg_color="transparent")
         header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
         
-        title_label = ctk.CTkLabel(header_frame, text=f"⚠️ {title}",
+        title_label = ctk.CTkLabel(header_frame, text=f"⚠️ {self.title}",
                                   font=self.font_title, text_color=WARNING_ORANGE)
         title_label.grid(row=0, column=0, sticky="w")
 
@@ -915,21 +1023,21 @@ class UnsavedChangesDialog(ctk.CTkToplevel):
         button_frame.grid(row=2, column=0, padx=24, pady=(0, 24), sticky="ew")
         button_frame.grid_columnconfigure((0, 1, 2), weight=1)
 
-        save_button = ctk.CTkButton(button_frame, text="💾 Save & Leave", 
+        save_button = ctk.CTkButton(button_frame, text=self.translator.translate("unsaved_changes_save_button"), 
                                    command=self._save_and_leave_action,
                                    font=self.font_button, fg_color=SUCCESS_GREEN, 
                                    hover_color=SUCCESS_GREEN_HOVER,
                                    corner_radius=10, height=40)
         save_button.grid(row=0, column=0, padx=(0, 6), sticky="ew")
 
-        discard_button = ctk.CTkButton(button_frame, text="🗑️ Discard", 
+        discard_button = ctk.CTkButton(button_frame, text=self.translator.translate("unsaved_changes_discard_button"), 
                                       command=self._discard_changes_action,
                                       font=self.font_button, fg_color=DANGER_RED, 
                                       hover_color=DANGER_RED_HOVER,
                                       corner_radius=10, height=40)
         discard_button.grid(row=0, column=1, padx=3, sticky="ew")
 
-        return_button = ctk.CTkButton(button_frame, text="↩️ Return", 
+        return_button = ctk.CTkButton(button_frame, text=self.translator.translate("unsaved_changes_return_button"), 
                                      command=self._return_to_settings_action,
                                      font=self.font_button, fg_color="transparent", 
                                      border_width=2, border_color=TEXT_MUTED,

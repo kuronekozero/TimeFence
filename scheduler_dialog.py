@@ -42,15 +42,16 @@ class ScheduleDialog(ctk.CTkToplevel):
     and support for multiple applications.
     """
 
-    def __init__(self, master, app_logic, prefilled_date=None, prefilled_time=None, existing_schedule=None):
+    def __init__(self, master, app_logic, prefilled_date=None, prefilled_time=None, existing_schedule=None, translator=None):
         super().__init__(master)
         self.app_logic = app_logic
+        self.translator = translator if translator else app_logic.translator
         self.result = None
         self.existing_schedule = existing_schedule
         self.app_selectors = []  # To store (frame, dropdown) tuples
 
         # Window configuration
-        self.title("Edit Schedule Event" if existing_schedule else "Add Schedule Event")
+        self.title(self.translator.translate("schedule_dialog_edit_title") if existing_schedule else self.translator.translate("schedule_dialog_add_title"))
         self.geometry("600x700")  # Larger for better spacing
         self.configure(fg_color=BG_MAIN)
         self.transient(master)
@@ -98,13 +99,13 @@ class ScheduleDialog(ctk.CTkToplevel):
 
         # Icon and title
         icon = "✏️" if self.existing_schedule else "➕"
-        title_text = f"{icon} {'Edit Schedule Event' if self.existing_schedule else 'Create New Schedule'}"
+        title_text = f"{icon} {self.translator.translate('schedule_dialog_edit_header') if self.existing_schedule else self.translator.translate('schedule_dialog_create_header')}"
         
         title_label = ctk.CTkLabel(header_frame, text=title_text,
                                   font=self.font_title, text_color=TEXT_PRIMARY)
         title_label.grid(row=0, column=0, sticky="w")
 
-        subtitle = "Modify existing blocking schedule" if self.existing_schedule else "Set up application blocking for specific times"
+        subtitle = self.translator.translate("schedule_dialog_edit_subtitle") if self.existing_schedule else self.translator.translate("schedule_dialog_create_subtitle")
         subtitle_label = ctk.CTkLabel(header_frame, text=subtitle,
                                      font=self.font_body, text_color=TEXT_MUTED)
         subtitle_label.grid(row=1, column=0, sticky="w", pady=(4, 0))
@@ -134,11 +135,11 @@ class ScheduleDialog(ctk.CTkToplevel):
         header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
         header_frame.grid_columnconfigure(0, weight=1)
 
-        title_label = ctk.CTkLabel(header_frame, text="📱 Applications to Block",
+        title_label = ctk.CTkLabel(header_frame, text=self.translator.translate("apps_to_block_card_title"),
                                   font=self.font_heading, text_color=TEXT_PRIMARY)
         title_label.grid(row=0, column=0, sticky="w")
 
-        subtitle_label = ctk.CTkLabel(header_frame, text="Select which applications will be blocked during this time",
+        subtitle_label = ctk.CTkLabel(header_frame, text=self.translator.translate("apps_to_block_card_subtitle"),
                                      font=self.font_small, text_color=TEXT_MUTED)
         subtitle_label.grid(row=1, column=0, sticky="w", pady=(4, 0))
 
@@ -157,14 +158,14 @@ class ScheduleDialog(ctk.CTkToplevel):
         action_frame = ctk.CTkFrame(self.app_selector_container, fg_color="transparent")
         action_frame.grid(row=1, column=0, sticky="ew", padx=12, pady=(0, 12))
 
-        add_app_button = ctk.CTkButton(action_frame, text="➕ Add Application",
+        add_app_button = ctk.CTkButton(action_frame, text=self.translator.translate("add_app_button"),
                                       command=self._add_app_selector,
                                       font=self.font_body, fg_color=PRIMARY_BLUE,
                                       hover_color=PRIMARY_BLUE_HOVER, corner_radius=8,
                                       height=32)  # Smaller height
         add_app_button.pack(side="left", padx=(0, 8))
 
-        browse_button = ctk.CTkButton(action_frame, text="🔍 Browse...",
+        browse_button = ctk.CTkButton(action_frame, text=self.translator.translate("browse_button_schedule"),
                                      command=self._browse_for_app,
                                      font=self.font_body, fg_color="transparent",
                                      border_width=1, border_color=PRIMARY_PURPLE,
@@ -183,11 +184,11 @@ class ScheduleDialog(ctk.CTkToplevel):
         header_frame = ctk.CTkFrame(datetime_card, fg_color="transparent")
         header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
 
-        title_label = ctk.CTkLabel(header_frame, text="📅 Schedule Details",
+        title_label = ctk.CTkLabel(header_frame, text=self.translator.translate("schedule_details_card_title"),
                                   font=self.font_heading, text_color=TEXT_PRIMARY)
         title_label.grid(row=0, column=0, sticky="w")
 
-        subtitle_label = ctk.CTkLabel(header_frame, text="Choose when this blocking schedule will be active",
+        subtitle_label = ctk.CTkLabel(header_frame, text=self.translator.translate("schedule_details_card_subtitle"),
                                      font=self.font_small, text_color=TEXT_MUTED)
         subtitle_label.grid(row=1, column=0, sticky="w", pady=(4, 0))
 
@@ -198,7 +199,7 @@ class ScheduleDialog(ctk.CTkToplevel):
         content_frame.grid_columnconfigure(1, weight=2)  # Give less space to the time column
 
         # Date selection with modern styling
-        date_label = ctk.CTkLabel(content_frame, text="📆 Date:",
+        date_label = ctk.CTkLabel(content_frame, text=self.translator.translate("date_label"),
                                  font=self.font_body_bold, text_color=TEXT_SECONDARY)
         date_label.grid(row=0, column=0, padx=12, pady=(20, 8), sticky="w")
 
@@ -213,10 +214,17 @@ class ScheduleDialog(ctk.CTkToplevel):
         date_icon = ctk.CTkLabel(date_container, text="📅", font=self.font_body)
         date_icon.grid(row=0, column=0, padx=(8, 4), pady=8)
         
+        locale_map = {
+            "en": "en_US",
+            "ru": "ru_RU"
+        }
+        calendar_locale = locale_map.get(self.translator.language, "en_US")
+
         # Compact DateEntry with proper sizing
-        self.date_entry = DateEntry(date_container, width=12,  # Reverted width
+        self.date_entry = DateEntry(date_container, width=12,
                                    borderwidth=0, date_pattern='y-mm-dd',
-                                   selectmode='day', font=("Segoe UI", 11),  # Reverted font
+                                   selectmode='day', font=("Segoe UI", 11),
+                                   locale=calendar_locale,
                                    headersbackground=PRIMARY_BLUE,
                                    headersforeground=TEXT_PRIMARY,
                                    normalbackground=BG_CARD,
@@ -235,7 +243,7 @@ class ScheduleDialog(ctk.CTkToplevel):
         self.date_entry.grid(row=0, column=1, padx=(0, 8), pady=8, sticky="ew")
 
         # Time inputs
-        time_label = ctk.CTkLabel(content_frame, text="⏰ Time Range:",
+        time_label = ctk.CTkLabel(content_frame, text=self.translator.translate("time_range_label"),
                                  font=self.font_body_bold, text_color=TEXT_SECONDARY)
         time_label.grid(row=0, column=1, padx=12, pady=(20, 8), sticky="w")
 
@@ -248,7 +256,7 @@ class ScheduleDialog(ctk.CTkToplevel):
         start_container.grid(row=0, column=0, padx=(0, 8)) # Removed sticky="ew"
         start_container.grid_columnconfigure(0, weight=1)
 
-        self.start_time_entry = ctk.CTkEntry(start_container, placeholder_text="09:00",
+        self.start_time_entry = ctk.CTkEntry(start_container, placeholder_text=self.translator.translate("time_placeholder_start"),
                                              width=80, # Set fixed width
                                              font=self.font_body, fg_color="transparent",
                                              border_width=0, text_color=TEXT_PRIMARY,
@@ -264,7 +272,7 @@ class ScheduleDialog(ctk.CTkToplevel):
         end_container.grid(row=0, column=2, padx=(8, 0)) # Removed sticky="ew"
         end_container.grid_columnconfigure(0, weight=1)
 
-        self.end_time_entry = ctk.CTkEntry(end_container, placeholder_text="17:00",
+        self.end_time_entry = ctk.CTkEntry(end_container, placeholder_text=self.translator.translate("time_placeholder_end"),
                                           width=80, # Set fixed width
                                           font=self.font_body, fg_color="transparent",
                                           border_width=0, text_color=TEXT_PRIMARY,
@@ -277,7 +285,7 @@ class ScheduleDialog(ctk.CTkToplevel):
     def _create_recurring_section(self, parent):
         """Creates the recurring events configuration section."""
         # Recurring events toggle
-        recurring_label = ctk.CTkLabel(parent, text="🔄 Recurring Options:",
+        recurring_label = ctk.CTkLabel(parent, text=self.translator.translate("recurring_options_label"),
                                       font=self.font_body_bold, text_color=TEXT_SECONDARY)
         recurring_label.grid(row=2, column=0, columnspan=2, padx=12, pady=(24, 8), sticky="w")
 
@@ -293,7 +301,7 @@ class ScheduleDialog(ctk.CTkToplevel):
         recurring_header.grid_columnconfigure(0, weight=1)
 
         self.enable_recurring_checkbox = ctk.CTkCheckBox(
-            recurring_header, text="🔄 Make this a recurring event",
+            recurring_header, text=self.translator.translate("recurring_checkbox"),
             font=self.font_body_bold, text_color=TEXT_PRIMARY,
             fg_color=PRIMARY_BLUE, hover_color=PRIMARY_BLUE_HOVER,
             command=self._toggle_recurring_options
@@ -310,7 +318,7 @@ class ScheduleDialog(ctk.CTkToplevel):
         everyday_frame.grid(row=0, column=0, sticky="ew", padx=12, pady=(12, 8))
 
         self.repeat_everyday_checkbox = ctk.CTkCheckBox(
-            everyday_frame, text="📅 Repeat every day",
+            everyday_frame, text=self.translator.translate("repeat_every_day_checkbox"),
             font=self.font_body, text_color=TEXT_PRIMARY,
             fg_color=SUCCESS_GREEN, hover_color=SUCCESS_GREEN_HOVER,
             command=self._toggle_everyday_repeat
@@ -318,7 +326,7 @@ class ScheduleDialog(ctk.CTkToplevel):
         self.repeat_everyday_checkbox.grid(row=0, column=0, sticky="w")
 
         # Days of week selection
-        days_label = ctk.CTkLabel(self.recurring_options_frame, text="Repeat every:",
+        days_label = ctk.CTkLabel(self.recurring_options_frame, text=self.translator.translate("repeat_every_label"),
                                  font=self.font_body_bold, text_color=TEXT_SECONDARY)
         days_label.grid(row=1, column=0, padx=12, pady=(8, 4), sticky="w")
 
@@ -329,10 +337,10 @@ class ScheduleDialog(ctk.CTkToplevel):
 
         # Day of week checkboxes
         self.day_checkboxes = {}
-        days_of_week = [("Mon", "Monday"), ("Tue", "Tuesday"), ("Wed", "Wednesday"), 
-                       ("Thu", "Thursday"), ("Fri", "Friday"), ("Sat", "Saturday"), ("Sun", "Sunday")]
+        days_keys = ["day_mon", "day_tue", "day_wed", "day_thu", "day_fri", "day_sat", "day_sun"]
         
-        for i, (short_name, full_name) in enumerate(days_of_week):
+        for i, day_key in enumerate(days_keys):
+            short_name = self.translator.translate(day_key)
             checkbox = ctk.CTkCheckBox(
                 self.days_frame, text=short_name,
                 font=self.font_small, text_color=TEXT_PRIMARY,
@@ -379,7 +387,7 @@ class ScheduleDialog(ctk.CTkToplevel):
         button_container.pack(expand=True)
 
         # Cancel button
-        cancel_button = ctk.CTkButton(button_container, text="✖️ Cancel",
+        cancel_button = ctk.CTkButton(button_container, text=self.translator.translate("cancel_button"),
                                      command=self.destroy, font=self.font_button,
                                      fg_color="transparent", border_width=2, border_color=TEXT_MUTED,
                                      text_color=TEXT_MUTED, hover_color=BG_CARD_HOVER,
@@ -388,14 +396,14 @@ class ScheduleDialog(ctk.CTkToplevel):
 
         # Delete button (if editing)
         if self.existing_schedule:
-            delete_button = ctk.CTkButton(button_container, text="🗑️ Delete",
+            delete_button = ctk.CTkButton(button_container, text=self.translator.translate("delete_button"),
                                          command=self._delete, font=self.font_button,
                                          fg_color=DANGER_RED, hover_color=DANGER_RED_HOVER,
                                          corner_radius=10, height=40, width=120)
             delete_button.pack(side="left", padx=(0, 12))
 
         # Save button
-        save_text = "💾 Update" if self.existing_schedule else "✅ Create"
+        save_text = self.translator.translate("update_button") if self.existing_schedule else self.translator.translate("create_button")
         save_button = ctk.CTkButton(button_container, text=save_text,
                                    command=self._save, font=self.font_button,
                                    fg_color=SUCCESS_GREEN, hover_color=SUCCESS_GREEN_HOVER,
@@ -431,7 +439,7 @@ class ScheduleDialog(ctk.CTkToplevel):
 
         all_apps = self.app_logic.get_all_tracked_apps()
         if not all_apps: 
-            all_apps = ["No apps tracked"]
+            all_apps = [self.translator.translate("no_apps_tracked")]
         if app_to_select and app_to_select not in all_apps:
             all_apps.insert(0, app_to_select)
 
@@ -478,10 +486,11 @@ class ScheduleDialog(ctk.CTkToplevel):
             self.app_selectors = [s for s in self.app_selectors if s[1] is not dropdown_to_remove]
             self._update_app_selector_height()
         else:
-            messagebox.showwarning("Warning", "At least one application must be selected.", parent=self)
+            messagebox.showwarning(self.translator.translate("warning_title"), self.translator.translate("at_least_one_app_warning"), parent=self)
 
     def _browse_for_app(self):
-        filepath = filedialog.askopenfilename(filetypes=(("Executable files", "*.exe"), ("All files", "*.*")))
+        filepath = filedialog.askopenfilename(filetypes=((self.translator.translate("executable_files"), "*.exe"), 
+                                                          (self.translator.translate("all_files"), "*.*")))
         if filepath:
             self._add_app_selector(app_to_select=os.path.basename(filepath))
 
@@ -525,7 +534,7 @@ class ScheduleDialog(ctk.CTkToplevel):
             
             # Create custom dialog for deletion options
             delete_dialog = ctk.CTkToplevel(self)
-            delete_dialog.title("Delete Recurring Event")
+            delete_dialog.title(self.translator.translate("delete_recurring_dialog_title"))
             delete_dialog.geometry("400x200")
             delete_dialog.configure(fg_color=BG_MAIN)
             delete_dialog.transient(self)
@@ -542,12 +551,12 @@ class ScheduleDialog(ctk.CTkToplevel):
             main_frame.pack(expand=True, fill="both", padx=20, pady=20)
             main_frame.grid_columnconfigure(0, weight=1)
             
-            title_label = ctk.CTkLabel(main_frame, text="🗑️ Delete Recurring Event",
+            title_label = ctk.CTkLabel(main_frame, text=f"🗑️ {self.translator.translate('delete_recurring_dialog_title')}",
                                       font=self.font_heading, text_color=TEXT_PRIMARY)
             title_label.grid(row=0, column=0, pady=(0, 16))
             
             info_label = ctk.CTkLabel(main_frame, 
-                                     text="This is a recurring event. What would you like to delete?",
+                                     text=self.translator.translate("delete_recurring_prompt"),
                                      font=self.font_body, text_color=TEXT_SECONDARY, wraplength=350)
             info_label.grid(row=1, column=0, pady=(0, 20))
             
@@ -571,20 +580,20 @@ class ScheduleDialog(ctk.CTkToplevel):
                 delete_dialog.destroy()
             
             # Cancel button
-            cancel_btn = ctk.CTkButton(buttons_frame, text="Cancel", width=100,
+            cancel_btn = ctk.CTkButton(buttons_frame, text=self.translator.translate("cancel_button"), width=100,
                                       command=cancel_delete, font=self.font_body,
                                       fg_color="transparent", border_width=2, border_color=TEXT_MUTED,
                                       text_color=TEXT_MUTED, hover_color=BG_CARD_HOVER)
             cancel_btn.grid(row=0, column=0, padx=5)
             
             # Delete this instance button
-            delete_single_btn = ctk.CTkButton(buttons_frame, text="Delete This Only", width=120,
+            delete_single_btn = ctk.CTkButton(buttons_frame, text=self.translator.translate("delete_this_only_button"), width=120,
                                              command=delete_this_only, font=self.font_body,
                                              fg_color=WARNING_ORANGE, hover_color="#D97706")
             delete_single_btn.grid(row=0, column=1, padx=5)
             
             # Delete all instances button
-            delete_all_btn = ctk.CTkButton(buttons_frame, text="Delete All", width=100,
+            delete_all_btn = ctk.CTkButton(buttons_frame, text=self.translator.translate("delete_all_button"), width=100,
                                           command=delete_all, font=self.font_body,
                                           fg_color=DANGER_RED, hover_color=DANGER_RED_HOVER)
             delete_all_btn.grid(row=0, column=2, padx=5)
@@ -602,7 +611,7 @@ class ScheduleDialog(ctk.CTkToplevel):
             
         else:
             # Regular non-recurring event
-            if messagebox.askyesno("Confirm Delete", "Delete this schedule?", parent=self):
+            if messagebox.askyesno(self.translator.translate("confirm_delete_title"), self.translator.translate("confirm_delete_prompt"), parent=self):
                 self.result = {"action": "delete", "id": self.existing_schedule["id"]}
                 self.destroy()
 
@@ -610,7 +619,7 @@ class ScheduleDialog(ctk.CTkToplevel):
         app_names = [selector[1].get() for selector in self.app_selectors]
         app_names = [name for name in app_names if name and "No apps" not in name]
         if not app_names:
-            messagebox.showerror("Error", "Please select at least one application.", parent=self)
+            messagebox.showerror(self.translator.translate("error_title"), self.translator.translate("select_one_app_error"), parent=self)
             return
 
         date_str = self.date_entry.get_date().strftime("%Y-%m-%d")
@@ -622,10 +631,10 @@ class ScheduleDialog(ctk.CTkToplevel):
             if not (datetime.strptime(start_time, "%H:%M") and datetime.strptime(end_time, "%H:%M")):
                 raise ValueError()
             if start_time >= end_time:
-                messagebox.showerror("Error", "Start time must be before end time.", parent=self)
+                messagebox.showerror(self.translator.translate("error_title"), self.translator.translate("start_before_end_error"), parent=self)
                 return
         except ValueError:
-            messagebox.showerror("Error", "Please enter time in HH:MM format (e.g., 09:00 or 17:30).", parent=self)
+            messagebox.showerror(self.translator.translate("error_title"), self.translator.translate("time_format_error"), parent=self)
             return
 
         # Collect recurring data
@@ -642,7 +651,7 @@ class ScheduleDialog(ctk.CTkToplevel):
                 repeat_days = [i for i, checkbox in self.day_checkboxes.items() if checkbox.get()]
                 
                 if not repeat_days:
-                    messagebox.showerror("Error", "Please select at least one day for recurring events or disable recurring.", parent=self)
+                    messagebox.showerror(self.translator.translate("error_title"), self.translator.translate("select_one_day_error"), parent=self)
                     return
 
         self.result = {

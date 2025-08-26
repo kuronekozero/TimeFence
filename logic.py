@@ -11,6 +11,7 @@ from tkinter import messagebox
 from watcher import ActivityTracker
 from settings_ui import SETTINGS_FILE, PasswordInputDialog # Import PasswordInputDialog
 from notifications import NotificationManager # Import notification system
+from translator import Translator # Import Translator
 
 # SETTINGS_FILE = "settings.json" # This is now imported from settings_ui.py
 BLOCKED_STATE_FILE = "blocked_state.json"
@@ -31,6 +32,13 @@ class AppLogic:
         """
         self.ui = ui_app
 
+        # --- Initialize Language and Translator ---
+        # Must be done before loading other settings that might need translation
+        all_settings = self.get_all_settings()
+        self.language = all_settings.get("language", "en")
+        self.translator = Translator(self.language)
+        
+        # --- Load Application State & Settings ---
         self.blocked_apps = self.load_blocked_apps()
         self.schedules = self.load_schedules()
         self.blocked_for_today = self.load_blocked_state()
@@ -106,7 +114,8 @@ class AppLogic:
                     "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0,
                     "password_enabled": False, "hashed_password": None,
                     "settings_password_enabled": False,
-                    "notifications_enabled": True, "notification_times": [5], "sound_enabled": True} # Default settings including notifications
+                    "notifications_enabled": True, "notification_times": [5], "sound_enabled": True,
+                    "language": "en"} # Default settings including notifications and language
         try:
             with open(SETTINGS_FILE, "r") as f:
                 all_settings = json.load(f)
@@ -128,7 +137,8 @@ class AppLogic:
                     "settings_password_enabled": all_settings.get("settings_password_enabled", False),
                     "notifications_enabled": all_settings.get("notifications_enabled", True),
                     "notification_times": notification_times,
-                    "sound_enabled": all_settings.get("sound_enabled", True)
+                    "sound_enabled": all_settings.get("sound_enabled", True),
+                    "language": all_settings.get("language", "en")
                 }
         except json.JSONDecodeError:
             print(f"Error reading {SETTINGS_FILE}. Using default all settings.")
@@ -136,7 +146,8 @@ class AppLogic:
                     "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0,
                     "password_enabled": False, "hashed_password": None,
                     "settings_password_enabled": False,
-                    "notifications_enabled": True, "notification_times": [5], "sound_enabled": True} # Default settings including notifications
+                    "notifications_enabled": True, "notification_times": [5], "sound_enabled": True,
+                    "language": "en"} # Default settings including notifications and language
 
     def save_general_settings(self, new_settings):
         """
@@ -164,6 +175,13 @@ class AppLogic:
         self.notification_times = new_settings.get("notification_times", self.notification_times)
         self.sound_enabled = new_settings.get("sound_enabled", self.sound_enabled)
 
+        # Update language if it has changed
+        new_language = new_settings.get("language")
+        if new_language and new_language != self.language:
+            self.language = new_language
+            self.translator.set_language(new_language)
+            # No need to show message here, settings_ui will handle it
+
         # Ensure all settings are correctly set in all_settings for saving
         all_settings["password_enabled"] = self.password_enabled
         all_settings["hashed_password"] = self.hashed_password
@@ -171,6 +189,7 @@ class AppLogic:
         all_settings["notifications_enabled"] = self.notifications_enabled
         all_settings["notification_times"] = self.notification_times
         all_settings["sound_enabled"] = self.sound_enabled
+        all_settings["language"] = self.language # Ensure language is saved
 
         # Write the complete settings object back to the file
         with open(SETTINGS_FILE, "w") as f:

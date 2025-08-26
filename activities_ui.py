@@ -36,6 +36,7 @@ class ActivitiesUI(ctk.CTkFrame):
     def __init__(self, master, app_logic=None, **kwargs):
         super().__init__(master, **kwargs)
         self.app_logic = app_logic
+        self.translator = app_logic.translator if app_logic else None
         
         # --- Enhanced Typography System ---
         self.font_title = ctk.CTkFont(family="Segoe UI", size=24, weight="bold")
@@ -69,11 +70,11 @@ class ActivitiesUI(ctk.CTkFrame):
         header_frame.grid(row=0, column=0, sticky="ew", pady=(0, 24))
         header_frame.grid_columnconfigure(0, weight=1)
         
-        title_label = ctk.CTkLabel(header_frame, text="📋 Real-time Activity Monitor",
+        title_label = ctk.CTkLabel(header_frame, text=self.translator.translate("activities_title"),
                                   font=self.font_title, text_color=TEXT_PRIMARY)
         title_label.grid(row=0, column=0, sticky="w")
         
-        desc_label = ctk.CTkLabel(header_frame, text="Monitor detected applications and processes in real-time",
+        desc_label = ctk.CTkLabel(header_frame, text=self.translator.translate("activities_subtitle"),
                                  font=self.font_body, text_color=TEXT_MUTED)
         desc_label.grid(row=1, column=0, sticky="w", pady=(4, 0))
 
@@ -90,14 +91,14 @@ class ActivitiesUI(ctk.CTkFrame):
         
         # Activity Count Stat - get count from persistent storage
         activity_count = self.app_logic.get_activity_count() if self.app_logic else 0
-        self._create_stat_card(stats_container, "📊 Activities Detected", str(activity_count), 0, SUCCESS_GREEN)
+        self._create_stat_card(stats_container, self.translator.translate("activities_detected_stat"), str(activity_count), 0, SUCCESS_GREEN)
         
         # Status Indicator  
-        self._create_stat_card(stats_container, "🔄 Auto-scroll", "Enabled", 1, PRIMARY_BLUE)
+        self._create_stat_card(stats_container, self.translator.translate("autoscroll_stat"), self.translator.translate("autoscroll_enabled"), 1, PRIMARY_BLUE)
         
         # Session Time
         session_start = datetime.datetime.now().strftime("%H:%M")
-        self._create_stat_card(stats_container, "⏰ Session Started", session_start, 2, PRIMARY_PURPLE)
+        self._create_stat_card(stats_container, self.translator.translate("session_started_stat"), session_start, 2, PRIMARY_PURPLE)
         
         # --- Control Buttons ---
         button_container = ctk.CTkFrame(control_frame, fg_color="transparent")
@@ -106,7 +107,7 @@ class ActivitiesUI(ctk.CTkFrame):
         
         # Clear All Button
         self.clear_button = ctk.CTkButton(
-            button_container, text="🗑️ Clear All",
+            button_container, text=self.translator.translate("clear_all_button"),
             command=self._clear_all_activities,
             font=self.font_button,
             fg_color=DANGER_RED,
@@ -118,7 +119,7 @@ class ActivitiesUI(ctk.CTkFrame):
         
         # Auto-scroll Toggle
         self.autoscroll_button = ctk.CTkButton(
-            button_container, text="⏸️ Disable Auto-scroll",
+            button_container, text=self.translator.translate("disable_autoscroll_button"),
             command=self._toggle_auto_scroll,
             font=self.font_button,
             fg_color=PRIMARY_BLUE,
@@ -130,7 +131,7 @@ class ActivitiesUI(ctk.CTkFrame):
         
         # Export Button
         self.export_button = ctk.CTkButton(
-            button_container, text="💾 Export Log",
+            button_container, text=self.translator.translate("export_log_button"),
             command=self._export_activities,
             font=self.font_button,
             fg_color=SUCCESS_GREEN,
@@ -142,7 +143,7 @@ class ActivitiesUI(ctk.CTkFrame):
         
         # Refresh Button
         self.refresh_button = ctk.CTkButton(
-            button_container, text="🔄 Refresh",
+            button_container, text=self.translator.translate("refresh_button"),
             command=self._refresh_display,
             font=self.font_button,
             fg_color="transparent",
@@ -186,11 +187,11 @@ class ActivitiesUI(ctk.CTkFrame):
         header_frame.grid(row=0, column=0, sticky="ew", pady=(0, 16))
         header_frame.grid_columnconfigure(0, weight=1)
         
-        header_title = ctk.CTkLabel(header_frame, text="📝 Activity Log",
+        header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("activity_log_title"),
                                    font=self.font_heading, text_color=TEXT_PRIMARY)
         header_title.grid(row=0, column=0, sticky="w")
         
-        header_subtitle = ctk.CTkLabel(header_frame, text="Real-time monitoring of detected applications and processes",
+        header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("activity_log_subtitle"),
                                       font=self.font_body, text_color=TEXT_MUTED)
         header_subtitle.grid(row=1, column=0, sticky="w", pady=(2, 0))
         
@@ -222,11 +223,11 @@ class ActivitiesUI(ctk.CTkFrame):
     def _insert_welcome_message(self):
         """Inserts a modern welcome message into the activity log."""
         current_time = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        welcome_text = f"""🎯 ACTIVITY MONITOR STARTED
+        welcome_text = f"""{self.translator.translate("welcome_message_title")}
 
-🔄 Real-time monitoring is now active
-📊 All detected applications will appear below
-⏰ Session started at {current_time}
+{self.translator.translate("welcome_message_monitoring")}
+{self.translator.translate("welcome_message_apps_below")}
+{self.translator.translate("welcome_message_session_start", current_time=current_time)}
 
 """
         self.textbox.insert("end", welcome_text)
@@ -236,8 +237,8 @@ class ActivitiesUI(ctk.CTkFrame):
         activity_count = self.app_logic.get_activity_count() if self.app_logic else 0
         if activity_count > 0:
             result = messagebox.askyesno(
-                "Clear Activities", 
-                f"Are you sure you want to clear all {activity_count} activity entries?\n\nThis action cannot be undone.",
+                self.translator.translate("clear_activities_title"), 
+                self.translator.translate("clear_activities_prompt", activity_count=activity_count),
                 icon="warning"
             )
             if not result:
@@ -261,23 +262,24 @@ class ActivitiesUI(ctk.CTkFrame):
         self.auto_scroll_enabled = not self.auto_scroll_enabled
         
         if self.auto_scroll_enabled:
-            self.autoscroll_button.configure(text="⏸️ Disable Auto-scroll")
-            self.autoscroll_status_label.configure(text="Enabled", text_color=SUCCESS_GREEN)
+            self.autoscroll_button.configure(text=self.translator.translate("disable_autoscroll_button"))
+            self.autoscroll_status_label.configure(text=self.translator.translate("autoscroll_enabled"), text_color=SUCCESS_GREEN)
         else:
-            self.autoscroll_button.configure(text="▶️ Enable Auto-scroll")
-            self.autoscroll_status_label.configure(text="Disabled", text_color=WARNING_ORANGE)
+            self.autoscroll_button.configure(text=self.translator.translate("enable_autoscroll_button"))
+            self.autoscroll_status_label.configure(text=self.translator.translate("autoscroll_disabled"), text_color=WARNING_ORANGE)
 
     def _export_activities(self):
         """Exports activity log to a text file."""
         activity_count = self.app_logic.get_activity_count() if self.app_logic else 0
         if activity_count == 0:
-            messagebox.showinfo("Export", "No activities to export!")
+            messagebox.showinfo(self.translator.translate("export_title"), self.translator.translate("export_no_activities"))
             return
             
         filename = filedialog.asksaveasfilename(
-            title="Export Activity Log",
+            title=self.translator.translate("export_log_dialog_title"),
             defaultextension=".txt",
-            filetypes=[("Text files", "*.txt"), ("All files", "*.*")],
+            filetypes=[(self.translator.translate("export_file_type_text"), "*.txt"), 
+                       (self.translator.translate("export_file_type_all"), "*.*")],
             initialfile=f"activity_log_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
         )
         
@@ -286,9 +288,11 @@ class ActivitiesUI(ctk.CTkFrame):
                 content = self.textbox.get("1.0", "end-1c")
                 with open(filename, "w", encoding="utf-8") as f:
                     f.write(content)
-                messagebox.showinfo("Export Complete", f"Activity log exported successfully to:\n{filename}")
+                messagebox.showinfo(self.translator.translate("export_complete_title"), 
+                                  self.translator.translate("export_complete_message", filename=filename))
             except Exception as e:
-                messagebox.showerror("Export Error", f"Failed to export activity log:\n{str(e)}")
+                messagebox.showerror(self.translator.translate("export_error_title"), 
+                                   self.translator.translate("export_error_message", e=str(e)))
 
     def _refresh_display(self):
         """Refreshes the display (placeholder for future functionality)."""
