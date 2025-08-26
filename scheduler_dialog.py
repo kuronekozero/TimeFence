@@ -271,6 +271,105 @@ class ScheduleDialog(ctk.CTkToplevel):
                                           placeholder_text_color=TEXT_MUTED, justify="center")
         self.end_time_entry.grid(row=0, column=0, padx=12, pady=8, sticky="ew")
 
+        # --- Recurring Events Section ---
+        self._create_recurring_section(content_frame)
+
+    def _create_recurring_section(self, parent):
+        """Creates the recurring events configuration section."""
+        # Recurring events toggle
+        recurring_label = ctk.CTkLabel(parent, text="🔄 Recurring Options:",
+                                      font=self.font_body_bold, text_color=TEXT_SECONDARY)
+        recurring_label.grid(row=2, column=0, columnspan=2, padx=12, pady=(24, 8), sticky="w")
+
+        # Main recurring container
+        self.recurring_container = ctk.CTkFrame(parent, fg_color=BG_MAIN, corner_radius=8,
+                                               border_width=1, border_color=BORDER_LIGHT)
+        self.recurring_container.grid(row=3, column=0, columnspan=2, padx=12, pady=(0, 20), sticky="ew")
+        self.recurring_container.grid_columnconfigure(0, weight=1)
+
+        # Enable recurring checkbox
+        recurring_header = ctk.CTkFrame(self.recurring_container, fg_color="transparent")
+        recurring_header.grid(row=0, column=0, sticky="ew", padx=16, pady=12)
+        recurring_header.grid_columnconfigure(0, weight=1)
+
+        self.enable_recurring_checkbox = ctk.CTkCheckBox(
+            recurring_header, text="🔄 Make this a recurring event",
+            font=self.font_body_bold, text_color=TEXT_PRIMARY,
+            fg_color=PRIMARY_BLUE, hover_color=PRIMARY_BLUE_HOVER,
+            command=self._toggle_recurring_options
+        )
+        self.enable_recurring_checkbox.grid(row=0, column=0, sticky="w")
+
+        # Recurring options container (initially hidden)
+        self.recurring_options_frame = ctk.CTkFrame(self.recurring_container, fg_color=BG_PANEL, corner_radius=8)
+        self.recurring_options_frame.grid(row=1, column=0, sticky="ew", padx=16, pady=(0, 16))
+        self.recurring_options_frame.grid_columnconfigure(0, weight=1)
+
+        # Repeat everyday option
+        everyday_frame = ctk.CTkFrame(self.recurring_options_frame, fg_color="transparent")
+        everyday_frame.grid(row=0, column=0, sticky="ew", padx=12, pady=(12, 8))
+
+        self.repeat_everyday_checkbox = ctk.CTkCheckBox(
+            everyday_frame, text="📅 Repeat every day",
+            font=self.font_body, text_color=TEXT_PRIMARY,
+            fg_color=SUCCESS_GREEN, hover_color=SUCCESS_GREEN_HOVER,
+            command=self._toggle_everyday_repeat
+        )
+        self.repeat_everyday_checkbox.grid(row=0, column=0, sticky="w")
+
+        # Days of week selection
+        days_label = ctk.CTkLabel(self.recurring_options_frame, text="Repeat every:",
+                                 font=self.font_body_bold, text_color=TEXT_SECONDARY)
+        days_label.grid(row=1, column=0, padx=12, pady=(8, 4), sticky="w")
+
+        # Days checkboxes container
+        self.days_frame = ctk.CTkFrame(self.recurring_options_frame, fg_color=BG_MAIN, corner_radius=6)
+        self.days_frame.grid(row=2, column=0, sticky="ew", padx=12, pady=(0, 12))
+        self.days_frame.grid_columnconfigure((0, 1, 2, 3, 4, 5, 6), weight=1)
+
+        # Day of week checkboxes
+        self.day_checkboxes = {}
+        days_of_week = [("Mon", "Monday"), ("Tue", "Tuesday"), ("Wed", "Wednesday"), 
+                       ("Thu", "Thursday"), ("Fri", "Friday"), ("Sat", "Saturday"), ("Sun", "Sunday")]
+        
+        for i, (short_name, full_name) in enumerate(days_of_week):
+            checkbox = ctk.CTkCheckBox(
+                self.days_frame, text=short_name,
+                font=self.font_small, text_color=TEXT_PRIMARY,
+                fg_color=PRIMARY_PURPLE, hover_color=PRIMARY_PURPLE_HOVER,
+                width=16, command=self._on_day_checkbox_change
+            )
+            checkbox.grid(row=0, column=i, padx=4, pady=8)
+            self.day_checkboxes[i] = checkbox
+
+        # Initially hide recurring options
+        self.recurring_options_frame.grid_remove()
+
+    def _toggle_recurring_options(self):
+        """Shows/hides the recurring options based on checkbox state."""
+        if self.enable_recurring_checkbox.get():
+            self.recurring_options_frame.grid()
+        else:
+            self.recurring_options_frame.grid_remove()
+
+    def _toggle_everyday_repeat(self):
+        """When 'repeat everyday' is checked, disable day checkboxes and vice versa."""
+        is_everyday = self.repeat_everyday_checkbox.get()
+        
+        for checkbox in self.day_checkboxes.values():
+            if is_everyday:
+                checkbox.deselect()
+                checkbox.configure(state="disabled")
+            else:
+                checkbox.configure(state="normal")
+
+    def _on_day_checkbox_change(self):
+        """When any day checkbox changes, disable 'repeat everyday' if any day is selected."""
+        any_day_selected = any(checkbox.get() for checkbox in self.day_checkboxes.values())
+        
+        if any_day_selected:
+            self.repeat_everyday_checkbox.deselect()
+
     def _create_footer(self):
         """Creates the footer with action buttons."""
         footer_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -387,19 +486,125 @@ class ScheduleDialog(ctk.CTkToplevel):
             self._add_app_selector(app_to_select=os.path.basename(filepath))
 
     def _populate_fields(self, prefilled_time):
-        """Populates the time fields."""
+        """Populates the time fields and recurring options."""
         if self.existing_schedule:
             self.start_time_entry.insert(0, self.existing_schedule.get("start_time", ""))
             self.end_time_entry.insert(0, self.existing_schedule.get("end_time", ""))
+            
+            # Populate recurring options
+            is_recurring = self.existing_schedule.get("is_recurring", False)
+            if is_recurring:
+                self.enable_recurring_checkbox.select()
+                self._toggle_recurring_options()  # Show recurring options
+                
+                repeat_everyday = self.existing_schedule.get("repeat_everyday", False)
+                if repeat_everyday:
+                    self.repeat_everyday_checkbox.select()
+                    self._toggle_everyday_repeat()
+                else:
+                    # Set individual days
+                    repeat_days = self.existing_schedule.get("repeat_days", [])
+                    for day_index in repeat_days:
+                        if day_index in self.day_checkboxes:
+                            self.day_checkboxes[day_index].select()
         elif prefilled_time:
             self.start_time_entry.insert(0, prefilled_time)
 
 
 
     def _delete(self):
-        if self.existing_schedule and messagebox.askyesno("Confirm Delete", "Delete this schedule?", parent=self):
-            self.result = {"action": "delete", "id": self.existing_schedule["id"]}
-            self.destroy()
+        if not self.existing_schedule:
+            return
+            
+        is_recurring = self.existing_schedule.get("is_recurring", False)
+        recurring_group_id = self.existing_schedule.get("recurring_group_id")
+        
+        if is_recurring and recurring_group_id:
+            # For recurring events, ask if user wants to delete this instance or all instances
+            from tkinter import messagebox as mb
+            
+            # Create custom dialog for deletion options
+            delete_dialog = ctk.CTkToplevel(self)
+            delete_dialog.title("Delete Recurring Event")
+            delete_dialog.geometry("400x200")
+            delete_dialog.configure(fg_color=BG_MAIN)
+            delete_dialog.transient(self)
+            delete_dialog.grab_set()
+            
+            # Center the dialog
+            delete_dialog.update_idletasks()
+            x = self.winfo_x() + (self.winfo_width() // 2) - (delete_dialog.winfo_width() // 2)
+            y = self.winfo_y() + (self.winfo_height() // 2) - (delete_dialog.winfo_height() // 2)
+            delete_dialog.geometry(f"400x200+{x}+{y}")
+            
+            # Dialog content
+            main_frame = ctk.CTkFrame(delete_dialog, fg_color="transparent")
+            main_frame.pack(expand=True, fill="both", padx=20, pady=20)
+            main_frame.grid_columnconfigure(0, weight=1)
+            
+            title_label = ctk.CTkLabel(main_frame, text="🗑️ Delete Recurring Event",
+                                      font=self.font_heading, text_color=TEXT_PRIMARY)
+            title_label.grid(row=0, column=0, pady=(0, 16))
+            
+            info_label = ctk.CTkLabel(main_frame, 
+                                     text="This is a recurring event. What would you like to delete?",
+                                     font=self.font_body, text_color=TEXT_SECONDARY, wraplength=350)
+            info_label.grid(row=1, column=0, pady=(0, 20))
+            
+            # Buttons frame
+            buttons_frame = ctk.CTkFrame(main_frame, fg_color="transparent")
+            buttons_frame.grid(row=2, column=0, sticky="ew")
+            buttons_frame.grid_columnconfigure((0, 1, 2), weight=1)
+            
+            delete_result = {"action": None}
+            
+            def delete_this_only():
+                delete_result["action"] = "delete_single"
+                delete_dialog.destroy()
+            
+            def delete_all():
+                delete_result["action"] = "delete_all"
+                delete_dialog.destroy()
+            
+            def cancel_delete():
+                delete_result["action"] = "cancel"
+                delete_dialog.destroy()
+            
+            # Cancel button
+            cancel_btn = ctk.CTkButton(buttons_frame, text="Cancel", width=100,
+                                      command=cancel_delete, font=self.font_body,
+                                      fg_color="transparent", border_width=2, border_color=TEXT_MUTED,
+                                      text_color=TEXT_MUTED, hover_color=BG_CARD_HOVER)
+            cancel_btn.grid(row=0, column=0, padx=5)
+            
+            # Delete this instance button
+            delete_single_btn = ctk.CTkButton(buttons_frame, text="Delete This Only", width=120,
+                                             command=delete_this_only, font=self.font_body,
+                                             fg_color=WARNING_ORANGE, hover_color="#D97706")
+            delete_single_btn.grid(row=0, column=1, padx=5)
+            
+            # Delete all instances button
+            delete_all_btn = ctk.CTkButton(buttons_frame, text="Delete All", width=100,
+                                          command=delete_all, font=self.font_body,
+                                          fg_color=DANGER_RED, hover_color=DANGER_RED_HOVER)
+            delete_all_btn.grid(row=0, column=2, padx=5)
+            
+            # Wait for user choice
+            delete_dialog.wait_window()
+            
+            if delete_result["action"] == "delete_single":
+                self.result = {"action": "delete_single", "id": self.existing_schedule["id"]}
+                self.destroy()
+            elif delete_result["action"] == "delete_all":
+                self.result = {"action": "delete_all", "recurring_group_id": recurring_group_id}
+                self.destroy()
+            # If cancel, do nothing
+            
+        else:
+            # Regular non-recurring event
+            if messagebox.askyesno("Confirm Delete", "Delete this schedule?", parent=self):
+                self.result = {"action": "delete", "id": self.existing_schedule["id"]}
+                self.destroy()
 
     def _save(self):
         app_names = [selector[1].get() for selector in self.app_selectors]
@@ -423,7 +628,39 @@ class ScheduleDialog(ctk.CTkToplevel):
             messagebox.showerror("Error", "Please enter time in HH:MM format (e.g., 09:00 or 17:30).", parent=self)
             return
 
-        self.result = {"app_names": app_names, "date": date_str, "start_time": start_time, "end_time": end_time}
+        # Collect recurring data
+        is_recurring = self.enable_recurring_checkbox.get()
+        
+        if is_recurring:
+            repeat_everyday = self.repeat_everyday_checkbox.get()
+            
+            if repeat_everyday:
+                # If repeat everyday is selected
+                repeat_days = list(range(7))  # All days (0=Monday, 6=Sunday)
+            else:
+                # Collect selected days
+                repeat_days = [i for i, checkbox in self.day_checkboxes.items() if checkbox.get()]
+                
+                if not repeat_days:
+                    messagebox.showerror("Error", "Please select at least one day for recurring events or disable recurring.", parent=self)
+                    return
+
+        self.result = {
+            "app_names": app_names, 
+            "date": date_str, 
+            "start_time": start_time, 
+            "end_time": end_time,
+            "is_recurring": is_recurring
+        }
+        
+        if is_recurring:
+            self.result["repeat_everyday"] = repeat_everyday
+            self.result["repeat_days"] = repeat_days
+            
+            # If editing an existing recurring event, preserve the recurring_group_id
+            if self.existing_schedule and self.existing_schedule.get("recurring_group_id"):
+                self.result["recurring_group_id"] = self.existing_schedule["recurring_group_id"]
+        
         if self.existing_schedule:
             self.result["id"] = self.existing_schedule["id"]
         self.destroy()

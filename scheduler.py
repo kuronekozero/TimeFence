@@ -360,6 +360,11 @@ class SchedulerUI(ctk.CTkFrame):
                 app_text_y = start_y + block_height * 0.4
                 time_text_y = start_y + block_height * 0.7
                 
+                # Add recurring indicator to display text if it's a recurring event
+                is_recurring = schedule.get("is_recurring", False)
+                if is_recurring:
+                    display_text = f"🔄 {display_text}"
+                
                 # App name text (no background rectangle - cleaner look)
                 main_text = self.canvas.create_text(
                     text_x, app_text_y, text=display_text,
@@ -412,6 +417,10 @@ class SchedulerUI(ctk.CTkFrame):
                         if result:
                             if result.get("action") == "delete":
                                 self.app_logic.remove_schedule(result["id"])
+                            elif result.get("action") == "delete_single":
+                                self.app_logic.remove_single_recurring_schedule(result["id"])
+                            elif result.get("action") == "delete_all":
+                                self.app_logic.remove_all_recurring_schedules(result["recurring_group_id"])
                             else:
                                 self.app_logic.update_schedule(result["id"], result)
                             self._on_resize() # Full refresh to prevent glitches
@@ -446,8 +455,16 @@ class SchedulerUI(ctk.CTkFrame):
         result = dialog.get_input()
 
         if result:
-            self.app_logic.add_schedule(app_names=result["app_names"], date=result["date"],
-                                        start_time=result["start_time"], end_time=result["end_time"])
+            self.app_logic.add_schedule(
+                app_names=result["app_names"], 
+                date=result["date"],
+                start_time=result["start_time"], 
+                end_time=result["end_time"],
+                is_recurring=result.get("is_recurring", False),
+                repeat_everyday=result.get("repeat_everyday", False),
+                repeat_days=result.get("repeat_days", []),
+                recurring_group_id=result.get("recurring_group_id")
+            )
             self._on_resize()  # Full refresh to prevent glitches
         else:
             self._on_resize()  # Refresh even if cancelled to fix any glitches

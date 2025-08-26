@@ -539,31 +539,108 @@ class AppLogic:
         for app_name in apps_to_close:
             self._close_application(app_name)
 
-    def add_schedule(self, app_names, date, start_time, end_time):
-        """Adds a new schedule rule with a unique ID."""
-        new_schedule = {
-            "id": str(uuid.uuid4()), # Generate a unique ID
-            "app_names": app_names,
-            "date": date,
-            "start_time": start_time,
-            "end_time": end_time
-        }
-        self.schedules.append(new_schedule)
+    def add_schedule(self, app_names, date, start_time, end_time, is_recurring=False, 
+                    repeat_everyday=False, repeat_days=None, recurring_group_id=None):
+        """Adds a new schedule rule with a unique ID. Handles both single and recurring events."""
+        if is_recurring:
+            # Handle recurring events
+            self._add_recurring_schedule(app_names, date, start_time, end_time, 
+                                       repeat_everyday, repeat_days, recurring_group_id)
+        else:
+            # Handle single event
+            new_schedule = {
+                "id": str(uuid.uuid4()),
+                "app_names": app_names,
+                "date": date,
+                "start_time": start_time,
+                "end_time": end_time,
+                "is_recurring": False
+            }
+            self.schedules.append(new_schedule)
+            self.save_schedules()
+            print(f"Schedule for {', '.join(app_names)} on {date} added.")
+    
+    def _add_recurring_schedule(self, app_names, date, start_time, end_time, 
+                              repeat_everyday, repeat_days, existing_group_id=None):
+        """Adds recurring schedule events."""
+        from datetime import datetime, timedelta
+        
+        # Generate a unique group ID for this recurring series if not provided
+        group_id = existing_group_id if existing_group_id else str(uuid.uuid4())
+        
+        # Parse the initial date
+        initial_date = datetime.strptime(date, "%Y-%m-%d").date()
+        
+        # Generate schedules for the next 365 days (1 year)
+        current_date = initial_date
+        end_date = initial_date + timedelta(days=365)
+        
+        schedules_added = 0
+        while current_date <= end_date:
+            day_of_week = current_date.weekday()  # Monday=0, Sunday=6
+            
+            # Check if this day should have a recurring event
+            should_add = False
+            if repeat_everyday:
+                should_add = True
+            elif repeat_days and day_of_week in repeat_days:
+                should_add = True
+            
+            if should_add:
+                new_schedule = {
+                    "id": str(uuid.uuid4()),
+                    "app_names": app_names,
+                    "date": current_date.strftime("%Y-%m-%d"),
+                    "start_time": start_time,
+                    "end_time": end_time,
+                    "is_recurring": True,
+                    "repeat_everyday": repeat_everyday,
+                    "repeat_days": repeat_days,
+                    "recurring_group_id": group_id
+                }
+                self.schedules.append(new_schedule)
+                schedules_added += 1
+            
+            current_date += timedelta(days=1)
+        
         self.save_schedules()
-        print(f"Schedule for {', '.join(app_names)} on {date} added.")  # Log to console
+        period_desc = "every day" if repeat_everyday else f"on selected days"
+        print(f"Recurring schedule for {', '.join(app_names)} {period_desc} added ({schedules_added} instances).")
 
     def update_schedule(self, schedule_id, updated_data):
         """Updates an existing schedule rule identified by its ID."""
         for i, schedule in enumerate(self.schedules):
             if schedule.get("id") == schedule_id:
-                # Update the dictionary, but keep the original ID
-                self.schedules[i].update(updated_data)
-                self.schedules[i]["id"] = schedule_id
-                self.save_schedules()
+                # If this is becoming a recurring event or updating a recurring event
+                if updated_data.get("is_recurring", False):
+                    # Get the original schedule to preserve some data
+                    original_schedule = self.schedules[i]
+                    
+                    # If it was already recurring, remove all instances of the old recurring group
+                    if original_schedule.get("is_recurring") and original_schedule.get("recurring_group_id"):
+                        self._remove_all_recurring_schedules(original_schedule["recurring_group_id"])
+                    else:
+                        # Remove the single instance
+                        self.schedules.remove(original_schedule)
+                    
+                    # Add the new recurring schedule
+                    self._add_recurring_schedule(
+                        updated_data["app_names"],
+                        updated_data["date"], 
+                        updated_data["start_time"],
+                        updated_data["end_time"],
+                        updated_data.get("repeat_everyday", False),
+                        updated_data.get("repeat_days", []),
+                        updated_data.get("recurring_group_id")  # Use existing group ID if available
+                    )
+                else:
+                    # Regular single event update
+                    self.schedules[i].update(updated_data)
+                    self.schedules[i]["id"] = schedule_id
+                    self.save_schedules()
                 print(f"Schedule {schedule_id} updated.")
                 return
         print(f"Warning: Schedule with ID {schedule_id} not found for update.")
-
 
     def remove_schedule(self, schedule_id):
         """Removes a schedule rule by its unique ID."""
@@ -578,6 +655,21 @@ class AppLogic:
             print(f"Schedule {schedule_id} removed.")
         else:
             print(f"Warning: Schedule with ID {schedule_id} not found for removal.")
+
+    def remove_single_recurring_schedule(self, schedule_id):
+        """Removes a single instance of a recurring schedule."""
+        self.remove_schedule(schedule_id)  # Use existing method
+
+    def remove_all_recurring_schedules(self, recurring_group_id):
+        """Removes all instances of a recurring schedule group."""
+        self._remove_all_recurring_schedules(recurring_group_id)
+        self.save_schedules()
+
+    def _remove_all_recurring_schedules(self, recurring_group_id):
+        """Helper method to remove all schedules with the given recurring_group_id."""
+        schedules_removed = 0
+        self.schedules = [s for s in self.schedules if s.get("recurring_group_id") != recurring_group_id]
+        print(f"All recurring schedules with group ID {recurring_group_id} removed.")
 
 
     def save_schedules(self):

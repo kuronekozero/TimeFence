@@ -1,9 +1,9 @@
 {
-    "last_usage_save_timestamp": "2025-08-26T00:18:16.330379",
+    "last_usage_save_timestamp": "2025-08-26T13:35:21.336248",
     "usage": {
         "python.exe": {
-            "total_seconds": 161.3346962928772,
-            "last_used": 1756156695.6047614
+            "total_seconds": 404.4075918197632,
+            "last_used": 1756204521.1735778
         },
         "Obsidian.exe": {
             "total_seconds": 0.0,
@@ -22,8 +22,8 @@
             "last_used": 1756155576.2685966
         },
         "YouTube Music.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756155544.261546
+            "total_seconds": 6.001184463500977,
+            "last_used": 1756203298.205729
         },
         "Discord.exe": {
             "total_seconds": 0.0,
@@ -38,16 +38,16 @@
             "last_used": 1756071280.986432
         },
         "Telegram.exe": {
-            "total_seconds": 400.08293628692627,
-            "last_used": 1756156686.7450552
+            "total_seconds": 568.1343610286713,
+            "last_used": 1756204074.382468
         },
         "pycharm64.exe": {
             "total_seconds": 0.0,
             "last_used": 1756152275.8747396
         },
         "Cursor.exe": {
-            "total_seconds": 141.35719537734985,
-            "last_used": 1756155803.6574492
+            "total_seconds": 852.9776518344879,
+            "last_used": 1756204097.8607984
         },
         "explorer.exe": {
             "total_seconds": 6.04909086227417,
