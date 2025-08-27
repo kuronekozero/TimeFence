@@ -1,8 +1,8 @@
 {
     "Discord.exe": {
         "keywords": [
-            "bagel",
-            "ushi"
+            "ushi",
+            "bagel"
         ],
         "case_sensitive": false,
         "block_mode": "keyword_only",
@@ -10,11 +10,10 @@
     },
     "Telegram.exe": {
         "keywords": [
-            "равиль",
-            "tomoemoe"
+            "amogus"
         ],
         "case_sensitive": false,
-        "block_mode": "keyword_only",
+        "block_mode": "full_app",
         "enabled": true
     }
 }

@@ -35,6 +35,52 @@
     "language_change_title": "Sprachwechsel",
     "language_change_message": "Bitte starten Sie die Anwendung neu, damit die Sprachänderungen wirksam werden.",
 
+    "configure_button": "⚙️ Konfigurieren",
+    "configure_button_active": "🎯 Konfiguriert",
+    "configuration_saved": "Konfiguration gespeichert",
+    "configuration_disabled": "Konfiguration deaktiviert",
+    "keyword_config_saved": "Die Schlüsselwortkonfiguration für {app_name} wurde erfolgreich gespeichert.",
+    "keyword_config_disabled": "Die Schlüsselwortfilterung für {app_name} wurde deaktiviert.",
+    "keyword_config_error": "Beim Konfigurieren der Schlüsselwortfilterung ist ein Fehler aufgetreten.",
+    "error": "Fehler",
+
+    "keyword_dialog_title": "Schlüsselwortkonfiguration - {app_name}",
+    "keyword_dialog_header_title": "🎯 Konfiguration des Schlüsselwortfilters",
+    "keyword_dialog_header_subtitle": "Anwendung: {app_name}",
+    "keyword_dialog_description": "Konfigurieren Sie, wann der Timer laufen soll, basierend auf Fenstertiteln. Der Timer läuft nur, wenn die angegebenen Schlüsselwörter erkannt werden.",
+
+    "keyword_enable_section_title": "Schlüsselwortfilterung für diese Anwendung aktivieren",
+    "keyword_enable_help_text": "Wenn deaktiviert, läuft der Timer immer, unabhängig von den Fenstertiteln.",
+
+    "keyword_config_section_title": "🔍 Schlüsselwortkonfiguration",
+    "keyword_entry_placeholder": "Geben Sie ein Schlüsselwort oder eine Phrase ein...",
+    "keyword_add_button": "Hinzufügen",
+    "keyword_empty_state": "Keine Schlüsselwörter konfiguriert. Der Timer läuft immer.",
+
+    "keyword_options_section_title": "⚙️ Optionen",
+    "keyword_case_sensitive_checkbox": "Groß-/Kleinschreibung beachten",
+    "keyword_block_mode_title": "Wenn der Timer abläuft:",
+    "keyword_block_mode_full_app": "Gesamte Anwendung blockieren",
+    "keyword_block_mode_keyword_only": "Nur bei erkannten Schlüsselwörtern blockieren",
+
+    "keyword_preview_section_title": "📋 Konfigurationsübersicht",
+    "keyword_preview_disabled": "Die Schlüsselwortfilterung ist deaktiviert. Der Timer läuft immer.",
+    "keyword_preview_no_keywords": "Keine Schlüsselwörter konfiguriert. Der Timer läuft immer.",
+    "keyword_preview_active": "Der Timer läuft, wenn {keyword_count} Schlüsselwort/Schlüsselwörter erkannt werden ({case_text}). Wenn der Timer abläuft, {block_text}.",
+    "keyword_preview_case_sensitive": "Groß-/Kleinschreibung beachten",
+    "keyword_preview_case_insensitive": "Groß-/Kleinschreibung ignorieren",
+    "keyword_preview_blocks_entire_app": "blockiert die gesamte Anwendung",
+    "keyword_preview_blocks_keywords_only": "blockiert nur passende Fenster",
+
+    "keyword_dialog_cancel_button": "Abbrechen",
+    "keyword_dialog_reset_button": "Zurücksetzen",
+    "keyword_dialog_save_button": "Speichern",
+    "keyword_dialog_reset_confirm_title": "Konfiguration zurücksetzen",
+    "keyword_dialog_reset_confirm_message": "Sind Sie sicher, dass Sie alle Schlüsselworteinstellungen zurücksetzen möchten?",
+    "keyword_dialog_duplicate_keyword_title": "Doppeltes Schlüsselwort",
+    "keyword_dialog_duplicate_keyword_message": "Das Schlüsselwort '{keyword}' befindet sich bereits in der Liste.",
+
+
     "settings_title": "⚙️ Anwendungseinstellungen",
     "settings_subtitle": "Passen Sie Ihre Präferenzen und Sicherheitsoptionen an",
     "password_dialog_title": "Passwort eingeben",

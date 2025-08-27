@@ -35,6 +35,52 @@
     "language_change_title": "Alteração de idioma",
     "language_change_message": "Por favor, reinicie a aplicação para que as alterações de idioma tenham efeito.",
 
+    "configure_button": "⚙️ Configurar",
+    "configure_button_active": "🎯 Configurado",
+    "configuration_saved": "Configuração guardada",
+    "configuration_disabled": "Configuração desativada",
+    "keyword_config_saved": "A configuração de palavras-chave para {app_name} foi guardada com sucesso.",
+    "keyword_config_disabled": "A filtragem de palavras-chave para {app_name} foi desativada.",
+    "keyword_config_error": "Ocorreu um erro ao configurar a filtragem de palavras-chave.",
+    "error": "Erro",
+
+    "keyword_dialog_title": "Configuração de palavras-chave - {app_name}",
+    "keyword_dialog_header_title": "🎯 Configuração do filtro de palavras-chave",
+    "keyword_dialog_header_subtitle": "Aplicação: {app_name}",
+    "keyword_dialog_description": "Configure quando o temporizador deve ser executado com base nos títulos das janelas. Só quando as palavras-chave especificadas forem detetadas é que o temporizador será acionado.",
+
+    "keyword_enable_section_title": "Ativar filtragem de palavras-chave para esta aplicação",
+    "keyword_enable_help_text": "Se estiver desativado, o temporizador será sempre executado independentemente dos títulos das janelas.",
+
+    "keyword_config_section_title": "🔍 Configuração de palavras-chave",
+    "keyword_entry_placeholder": "Introduza uma palavra-chave ou frase...",
+    "keyword_add_button": "Adicionar",
+    "keyword_empty_state": "Nenhuma palavra-chave configurada. O temporizador será sempre executado.",
+
+    "keyword_options_section_title": "⚙️ Opções",
+    "keyword_case_sensitive_checkbox": "Diferenciar maiúsculas de minúsculas",
+    "keyword_block_mode_title": "Quando o temporizador expirar:",
+    "keyword_block_mode_full_app": "Bloquear toda a aplicação",
+    "keyword_block_mode_keyword_only": "Bloquear apenas quando forem detetadas palavras-chave",
+
+    "keyword_preview_section_title": "📋 Resumo da configuração",
+    "keyword_preview_disabled": "A filtragem de palavras-chave está desativada. O temporizador será sempre executado.",
+    "keyword_preview_no_keywords": "Nenhuma palavra-chave configurada. O temporizador será sempre executado.",
+    "keyword_preview_active": "O temporizador executa-se quando {keyword_count} palavra(s)-chave são detetadas ({case_text}). Quando o temporizador expira, {block_text}.",
+    "keyword_preview_case_sensitive": "diferencia maiúsculas de minúsculas",
+    "keyword_preview_case_insensitive": "não diferencia maiúsculas de minúsculas",
+    "keyword_preview_blocks_entire_app": "bloqueia toda a aplicação",
+    "keyword_preview_blocks_keywords_only": "bloqueia apenas as janelas correspondentes",
+
+    "keyword_dialog_cancel_button": "Cancelar",
+    "keyword_dialog_reset_button": "Repor",
+    "keyword_dialog_save_button": "Guardar",
+    "keyword_dialog_reset_confirm_title": "Repor configuração",
+    "keyword_dialog_reset_confirm_message": "Tem a certeza de que pretende repor todas as definições de palavras-chave?",
+    "keyword_dialog_duplicate_keyword_title": "Palavra-chave duplicada",
+    "keyword_dialog_duplicate_keyword_message": "A palavra-chave '{keyword}' já existe na lista.",
+
+
     "settings_title": "⚙️ Definições da Aplicação",
     "settings_subtitle": "Configure as suas preferências e opções de segurança",
     "password_dialog_title": "Introduza a palavra-passe",

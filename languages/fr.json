@@ -35,6 +35,52 @@
     "language_change_title": "Changement de langue",
     "language_change_message": "Veuillez redémarrer l’application pour que les changements de langue prennent effet.",
 
+    "configure_button": "⚙️ Configurer",
+    "configure_button_active": "🎯 Configuré",
+    "configuration_saved": "Configuration enregistrée",
+    "configuration_disabled": "Configuration désactivée",
+    "keyword_config_saved": "La configuration des mots-clés pour {app_name} a été enregistrée avec succès.",
+    "keyword_config_disabled": "Le filtrage des mots-clés pour {app_name} a été désactivé.",
+    "keyword_config_error": "Une erreur est survenue lors de la configuration du filtrage des mots-clés.",
+    "error": "Erreur",
+
+    "keyword_dialog_title": "Configuration des mots-clés - {app_name}",
+    "keyword_dialog_header_title": "🎯 Configuration du filtre de mots-clés",
+    "keyword_dialog_header_subtitle": "Application : {app_name}",
+    "keyword_dialog_description": "Configurez quand le minuteur doit s’exécuter en fonction des titres de fenêtre. Le minuteur ne comptera que lorsque les mots-clés spécifiés seront détectés.",
+
+    "keyword_enable_section_title": "Activer le filtrage des mots-clés pour cette application",
+    "keyword_enable_help_text": "Si désactivé, le minuteur fonctionnera toujours, quel que soit le titre des fenêtres.",
+
+    "keyword_config_section_title": "🔍 Configuration des mots-clés",
+    "keyword_entry_placeholder": "Saisissez un mot-clé ou une phrase...",
+    "keyword_add_button": "Ajouter",
+    "keyword_empty_state": "Aucun mot-clé configuré. Le minuteur fonctionnera toujours.",
+
+    "keyword_options_section_title": "⚙️ Options",
+    "keyword_case_sensitive_checkbox": "Respecter la casse",
+    "keyword_block_mode_title": "Lorsque le minuteur expire :",
+    "keyword_block_mode_full_app": "Bloquer toute l’application",
+    "keyword_block_mode_keyword_only": "Bloquer uniquement lors de la détection de mots-clés",
+
+    "keyword_preview_section_title": "📋 Résumé de la configuration",
+    "keyword_preview_disabled": "Le filtrage des mots-clés est désactivé. Le minuteur fonctionnera toujours.",
+    "keyword_preview_no_keywords": "Aucun mot-clé configuré. Le minuteur fonctionnera toujours.",
+    "keyword_preview_active": "Le minuteur s’exécute lorsque {keyword_count} mot(s)-clé(s) sont détecté(s) ({case_text}). Lorsque le minuteur expire, {block_text}.",
+    "keyword_preview_case_sensitive": "sensible à la casse",
+    "keyword_preview_case_insensitive": "insensible à la casse",
+    "keyword_preview_blocks_entire_app": "bloque toute l’application",
+    "keyword_preview_blocks_keywords_only": "bloque uniquement les fenêtres correspondantes",
+
+    "keyword_dialog_cancel_button": "Annuler",
+    "keyword_dialog_reset_button": "Réinitialiser",
+    "keyword_dialog_save_button": "Enregistrer",
+    "keyword_dialog_reset_confirm_title": "Réinitialiser la configuration",
+    "keyword_dialog_reset_confirm_message": "Voulez-vous vraiment réinitialiser tous les paramètres des mots-clés ?",
+    "keyword_dialog_duplicate_keyword_title": "Mot-clé en double",
+    "keyword_dialog_duplicate_keyword_message": "Le mot-clé '{keyword}' est déjà dans la liste.",
+
+
     "settings_title": "⚙️ Paramètres de l’Application",
     "settings_subtitle": "Configurez vos préférences et vos options de sécurité",
     "password_dialog_title": "Entrez le mot de passe",

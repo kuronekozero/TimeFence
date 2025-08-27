@@ -35,6 +35,52 @@
     "language_change_title": "Cambio de idioma",
     "language_change_message": "Por favor, reinicia la aplicación para que los cambios de idioma tengan efecto.",
 
+    "configure_button": "⚙️ Configurar",
+    "configure_button_active": "🎯 Configurado",
+    "configuration_saved": "Configuración guardada",
+    "configuration_disabled": "Configuración deshabilitada",
+    "keyword_config_saved": "La configuración de palabras clave para {app_name} se ha guardado correctamente.",
+    "keyword_config_disabled": "El filtrado de palabras clave para {app_name} ha sido deshabilitado.",
+    "keyword_config_error": "Ocurrió un error al configurar el filtrado de palabras clave.",
+    "error": "Error",
+
+    "keyword_dialog_title": "Configuración de palabras clave - {app_name}",
+    "keyword_dialog_header_title": "🎯 Configuración del filtro de palabras clave",
+    "keyword_dialog_header_subtitle": "Aplicación: {app_name}",
+    "keyword_dialog_description": "Configure cuándo debe ejecutarse el temporizador según los títulos de las ventanas. Solo cuando se detecten las palabras clave especificadas, el temporizador contará.",
+
+    "keyword_enable_section_title": "Habilitar filtrado de palabras clave para esta aplicación",
+    "keyword_enable_help_text": "Si está deshabilitado, el temporizador siempre se ejecutará independientemente de los títulos de las ventanas.",
+
+    "keyword_config_section_title": "🔍 Configuración de palabras clave",
+    "keyword_entry_placeholder": "Ingrese una palabra clave o frase...",
+    "keyword_add_button": "Añadir",
+    "keyword_empty_state": "No hay palabras clave configuradas. El temporizador siempre se ejecutará.",
+
+    "keyword_options_section_title": "⚙️ Opciones",
+    "keyword_case_sensitive_checkbox": "Coincidencia sensible a mayúsculas",
+    "keyword_block_mode_title": "Cuando el temporizador expire:",
+    "keyword_block_mode_full_app": "Bloquear toda la aplicación",
+    "keyword_block_mode_keyword_only": "Bloquear solo cuando se detecten palabras clave",
+
+    "keyword_preview_section_title": "📋 Resumen de configuración",
+    "keyword_preview_disabled": "El filtrado de palabras clave está deshabilitado. El temporizador siempre se ejecutará.",
+    "keyword_preview_no_keywords": "No hay palabras clave configuradas. El temporizador siempre se ejecutará.",
+    "keyword_preview_active": "El temporizador se ejecuta cuando se detectan {keyword_count} palabra(s) clave ({case_text}). Cuando el temporizador expire, {block_text}.",
+    "keyword_preview_case_sensitive": "sensible a mayúsculas",
+    "keyword_preview_case_insensitive": "insensible a mayúsculas",
+    "keyword_preview_blocks_entire_app": "bloquea toda la aplicación",
+    "keyword_preview_blocks_keywords_only": "bloquea solo las ventanas coincidentes",
+
+    "keyword_dialog_cancel_button": "Cancelar",
+    "keyword_dialog_reset_button": "Restablecer",
+    "keyword_dialog_save_button": "Guardar",
+    "keyword_dialog_reset_confirm_title": "Restablecer configuración",
+    "keyword_dialog_reset_confirm_message": "¿Está seguro de que desea restablecer todos los ajustes de palabras clave?",
+    "keyword_dialog_duplicate_keyword_title": "Palabra clave duplicada",
+    "keyword_dialog_duplicate_keyword_message": "La palabra clave '{keyword}' ya está en la lista.",
+
+
     "settings_title": "⚙️ Ajustes de la Aplicación",
     "settings_subtitle": "Configura tus preferencias y parámetros de seguridad",
     "password_dialog_title": "Introduce la contraseña",

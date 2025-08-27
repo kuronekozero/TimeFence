@@ -40,6 +40,43 @@
     "keyword_config_disabled": "Keyword filtering for {app_name} has been disabled.",
     "keyword_config_error": "An error occurred while configuring keyword filtering.",
     "error": "Error",
+
+    "keyword_dialog_title": "Keyword Configuration - {app_name}",
+    "keyword_dialog_header_title": "🎯 Keyword Filter Configuration",
+    "keyword_dialog_header_subtitle": "Application: {app_name}",
+    "keyword_dialog_description": "Configure when the timer should run based on window titles. Only when specified keywords are detected will the timer count down.",
+    
+    "keyword_enable_section_title": "Enable keyword filtering for this application",
+    "keyword_enable_help_text": "When disabled, the timer will always run regardless of window titles.",
+    
+    "keyword_config_section_title": "🔍 Keywords Configuration",
+    "keyword_entry_placeholder": "Enter a keyword or phrase...",
+    "keyword_add_button": "Add",
+    "keyword_empty_state": "No keywords configured. Timer will always run.",
+    
+    "keyword_options_section_title": "⚙️ Options",
+    "keyword_case_sensitive_checkbox": "Case-sensitive matching",
+    "keyword_block_mode_title": "When timer expires:",
+    "keyword_block_mode_full_app": "Block entire application",
+    "keyword_block_mode_keyword_only": "Block only when keywords are detected",
+    
+    "keyword_preview_section_title": "📋 Configuration Summary",
+    "keyword_preview_disabled": "Keyword filtering is disabled. Timer will always run.",
+    "keyword_preview_no_keywords": "No keywords configured. Timer will always run.",
+    "keyword_preview_active": "Timer runs when {keyword_count} keyword(s) are detected ({case_text}). When timer expires, {block_text}.",
+    "keyword_preview_case_sensitive": "case-sensitive",
+    "keyword_preview_case_insensitive": "case-insensitive", 
+    "keyword_preview_blocks_entire_app": "blocks entire app",
+    "keyword_preview_blocks_keywords_only": "blocks only matching windows",
+    
+    "keyword_dialog_cancel_button": "Cancel",
+    "keyword_dialog_reset_button": "Reset", 
+    "keyword_dialog_save_button": "Save",
+    "keyword_dialog_reset_confirm_title": "Reset Configuration",
+    "keyword_dialog_reset_confirm_message": "Are you sure you want to reset all keyword settings?",
+    "keyword_dialog_duplicate_keyword_title": "Duplicate Keyword",
+    "keyword_dialog_duplicate_keyword_message": "The keyword '{keyword}' is already in the list.",
+
     "language_change_title": "Language Change",
     "language_change_message": "Please restart the application for the language change to take full effect.",
 

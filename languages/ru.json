@@ -35,6 +35,52 @@
     "language_change_title": "Смена языка",
     "language_change_message": "Пожалуйста, перезапустите приложение, чтобы изменения языка вступили в силу.",
 
+    "configure_button": "⚙️ Настроить",
+    "configure_button_active": "🎯 Настроено",
+    "configuration_saved": "Настройки сохранены",
+    "configuration_disabled": "Настройки отключены",
+    "keyword_config_saved": "Конфигурация ключевых слов для {app_name} успешно сохранена.",
+    "keyword_config_disabled": "Фильтрация по ключевым словам для {app_name} отключена.",
+    "keyword_config_error": "Произошла ошибка при настройке фильтрации по ключевым словам.",
+    "error": "Ошибка",
+
+    "keyword_dialog_title": "Настройка ключевых слов - {app_name}",
+    "keyword_dialog_header_title": "🎯 Настройка фильтра по ключевым словам",
+    "keyword_dialog_header_subtitle": "Приложение: {app_name}",
+    "keyword_dialog_description": "Настройте, когда должен работать таймер, на основе заголовков окон. Таймер будет работать только при обнаружении указанных ключевых слов.",
+
+    "keyword_enable_section_title": "Включить фильтрацию по ключевым словам для этого приложения",
+    "keyword_enable_help_text": "При отключении таймер будет работать всегда, независимо от заголовков окон.",
+
+    "keyword_config_section_title": "🔍 Настройка ключевых слов",
+    "keyword_entry_placeholder": "Введите ключевое слово или фразу...",
+    "keyword_add_button": "Добавить",
+    "keyword_empty_state": "Ключевые слова не настроены. Таймер будет работать всегда.",
+
+    "keyword_options_section_title": "⚙️ Параметры",
+    "keyword_case_sensitive_checkbox": "Учитывать регистр",
+    "keyword_block_mode_title": "Когда таймер истечёт:",
+    "keyword_block_mode_full_app": "Блокировать всё приложение",
+    "keyword_block_mode_keyword_only": "Блокировать только при совпадении ключевых слов",
+
+    "keyword_preview_section_title": "📋 Итоговая конфигурация",
+    "keyword_preview_disabled": "Фильтрация по ключевым словам отключена. Таймер будет работать всегда.",
+    "keyword_preview_no_keywords": "Ключевые слова не настроены. Таймер будет работать всегда.",
+    "keyword_preview_active": "Таймер работает, когда обнаружено {keyword_count} ключевое слово(а) ({case_text}). По истечении таймера {block_text}.",
+    "keyword_preview_case_sensitive": "с учётом регистра",
+    "keyword_preview_case_insensitive": "без учёта регистра",
+    "keyword_preview_blocks_entire_app": "блокирует всё приложение",
+    "keyword_preview_blocks_keywords_only": "блокирует только совпадающие окна",
+
+    "keyword_dialog_cancel_button": "Отмена",
+    "keyword_dialog_reset_button": "Сброс",
+    "keyword_dialog_save_button": "Сохранить",
+    "keyword_dialog_reset_confirm_title": "Сброс настроек",
+    "keyword_dialog_reset_confirm_message": "Вы уверены, что хотите сбросить все настройки ключевых слов?",
+    "keyword_dialog_duplicate_keyword_title": "Дубликат ключевого слова",
+    "keyword_dialog_duplicate_keyword_message": "Ключевое слово '{keyword}' уже есть в списке.",
+
+
     "settings_title": "⚙️ Настройки Приложения",
     "settings_subtitle": "Настройте ваши предпочтения и параметры безопасности",
     "password_dialog_title": "Введите пароль",

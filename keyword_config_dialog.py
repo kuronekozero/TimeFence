@@ -11,6 +11,7 @@ import tkinter as tk
 from tkinter import messagebox
 from typing import List, Optional, Dict, Any
 from keyword_filter import get_keyword_filter
+from icon_utils import set_window_icon, set_window_icon_and_dark_mode  # Import icon utilities
 
 # --- Style Constants (matching main UI) ---
 BG_MAIN = "#0F0F23"          # Deep navy blue
@@ -72,7 +73,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         self.current_config = self.keyword_filter.get_app_keywords(app_name)
         
         # Configure window
-        self.title(f"Keyword Configuration - {app_name}")
+        self.title(self.translator.translate("keyword_dialog_title", app_name=app_name))
         self.geometry("800x800")  # Made larger
         self.resizable(True, True)  # Allow resizing
         self.configure(fg_color=BG_MAIN)
@@ -84,6 +85,9 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         
         # Center the dialog
         self._center_dialog()
+        
+        # Set custom icon with multiple attempts (dialog windows need special handling)
+        self._set_dialog_icon()
         
         # --- Enhanced Typography System ---
         self.font_title = ctk.CTkFont(family="Segoe UI", size=20, weight="bold")
@@ -106,8 +110,58 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         self._update_keyword_display()
         self._update_enabled_state()
         
+        # Try setting icon again after UI is fully built
+        self.after(500, lambda: self._try_set_icon())
+        self.after(1000, lambda: self._try_set_icon())
+        
         # Handle window close
         self.protocol("WM_DELETE_WINDOW", self._on_cancel)
+    
+    def _set_dialog_icon(self):
+        """Set custom icon for the dialog window with multiple attempts."""
+        try:
+            import os
+            
+            # Method 1: Try immediate icon setting
+            set_window_icon(self)
+            
+            # Method 2: Try with small delays (dialog windows need time to initialize)
+            self.after(50, lambda: self._try_set_icon())
+            self.after(150, lambda: self._try_set_icon())
+            self.after(300, lambda: self._try_set_icon())
+            
+            # Method 3: Use the enhanced function with multiple attempts
+            self.after(100, lambda: set_window_icon_and_dark_mode(self))
+            
+        except Exception as e:
+            print(f"Warning: Could not set dialog icon: {e}")
+    
+    def _try_set_icon(self):
+        """Helper method to try setting the icon."""
+        try:
+            import os
+            
+            # Try direct ICO file approach
+            ico_path = os.path.join(os.path.dirname(__file__), "logo", "logo_icon.ico")
+            print(f"[ICON DEBUG] Trying to set icon: {ico_path}")
+            print(f"[ICON DEBUG] File exists: {os.path.exists(ico_path)}")
+            
+            if os.path.exists(ico_path):
+                self.wm_iconbitmap(ico_path)
+                print(f"[ICON DEBUG] ✅ Successfully set icon using wm_iconbitmap")
+            else:
+                # Fallback to the utility function
+                set_window_icon(self)
+                print(f"[ICON DEBUG] ✅ Used fallback set_window_icon function")
+                
+        except Exception as e:
+            print(f"[ICON DEBUG] ❌ Failed to set icon: {e}")
+            # Try alternative method
+            try:
+                set_window_icon(self)
+                print(f"[ICON DEBUG] ✅ Fallback method succeeded")
+            except Exception as e2:
+                print(f"[ICON DEBUG] ❌ Fallback also failed: {e2}")
     
     def _center_dialog(self):
         """Center the dialog on the parent window."""
@@ -152,20 +206,17 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         header_frame.grid_columnconfigure(0, weight=1)
         
         # Title with app icon
-        title_text = f"🎯 Keyword Filter Configuration"
-        title_label = ctk.CTkLabel(header_frame, text=title_text,
+        title_label = ctk.CTkLabel(header_frame, text=self.translator.translate("keyword_dialog_header_title"),
                                   font=self.font_title, text_color=TEXT_PRIMARY)
         title_label.grid(row=0, column=0, sticky="w")
         
         # App name
-        app_label = ctk.CTkLabel(header_frame, text=f"Application: {self.app_name}",
+        app_label = ctk.CTkLabel(header_frame, text=self.translator.translate("keyword_dialog_header_subtitle", app_name=self.app_name),
                                 font=self.font_heading, text_color=TEXT_ACCENT)
         app_label.grid(row=1, column=0, sticky="w", pady=(4, 0))
         
         # Description
-        desc_text = ("Configure when the timer should run based on window titles. "
-                    "Only when specified keywords are detected will the timer count down.")
-        desc_label = ctk.CTkLabel(header_frame, text=desc_text,
+        desc_label = ctk.CTkLabel(header_frame, text=self.translator.translate("keyword_dialog_description"),
                                  font=self.font_body, text_color=TEXT_MUTED,
                                  wraplength=550, justify="left")
         desc_label.grid(row=2, column=0, sticky="ew", pady=(8, 0))
@@ -203,7 +254,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         
         self.enable_checkbox = ctk.CTkCheckBox(
             enable_frame,
-            text="Enable keyword filtering for this application",
+            text=self.translator.translate("keyword_enable_section_title"),
             variable=self.enabled_var,
             command=self._update_enabled_state,
             font=self.font_subheading,
@@ -218,8 +269,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         self.enable_checkbox.grid(row=0, column=0, columnspan=2, sticky="w")
         
         # Help text
-        help_text = ("When disabled, the timer will always run regardless of window titles.")
-        help_label = ctk.CTkLabel(enable_frame, text=help_text,
+        help_label = ctk.CTkLabel(enable_frame, text=self.translator.translate("keyword_enable_help_text"),
                                  font=self.font_small, text_color=TEXT_MUTED)
         help_label.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
     
@@ -230,7 +280,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         keywords_frame.grid_columnconfigure(0, weight=1)
         
         # Section title
-        keywords_title = ctk.CTkLabel(keywords_frame, text="🔍 Keywords Configuration",
+        keywords_title = ctk.CTkLabel(keywords_frame, text=self.translator.translate("keyword_config_section_title"),
                                      font=self.font_heading, text_color=TEXT_PRIMARY)
         keywords_title.grid(row=0, column=0, sticky="w", padx=16, pady=(16, 8))
         
@@ -242,7 +292,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         # Input field
         self.keyword_entry = ctk.CTkEntry(
             input_container,
-            placeholder_text="Enter a keyword or phrase...",
+            placeholder_text=self.translator.translate("keyword_entry_placeholder"),
             font=self.font_body,
             fg_color=BG_MAIN,
             border_color=BORDER_LIGHT,
@@ -255,7 +305,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         
         # Add button
         add_button = ctk.CTkButton(
-            input_container, text="Add",
+            input_container, text=self.translator.translate("keyword_add_button"),
             command=self._add_keyword,
             font=self.font_button,
             fg_color=SUCCESS_GREEN,
@@ -283,7 +333,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         options_frame.grid_columnconfigure(0, weight=1)
         
         # Section title
-        options_title = ctk.CTkLabel(options_frame, text="⚙️ Options",
+        options_title = ctk.CTkLabel(options_frame, text=self.translator.translate("keyword_options_section_title"),
                                     font=self.font_heading, text_color=TEXT_PRIMARY)
         options_title.grid(row=0, column=0, sticky="w", padx=16, pady=(16, 8))
         
@@ -293,7 +343,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         
         self.case_checkbox = ctk.CTkCheckBox(
             case_frame,
-            text="Case-sensitive matching",
+            text=self.translator.translate("keyword_case_sensitive_checkbox"),
             variable=self.case_sensitive_var,
             font=self.font_body,
             text_color=TEXT_SECONDARY,
@@ -311,14 +361,14 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         block_mode_frame.grid(row=2, column=0, sticky="ew", padx=16, pady=(8, 16))
         block_mode_frame.grid_columnconfigure(0, weight=1)
         
-        block_title = ctk.CTkLabel(block_mode_frame, text="When timer expires:",
+        block_title = ctk.CTkLabel(block_mode_frame, text=self.translator.translate("keyword_block_mode_title"),
                                   font=self.font_subheading, text_color=TEXT_PRIMARY)
         block_title.grid(row=0, column=0, sticky="w", pady=(0, 8))
         
         # Radio buttons for block mode
         self.block_full_radio = ctk.CTkRadioButton(
             block_mode_frame,
-            text="Block entire application",
+            text=self.translator.translate("keyword_block_mode_full_app"),
             variable=self.block_mode_var,
             value="full_app",
             font=self.font_body,
@@ -330,7 +380,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         
         self.block_keyword_radio = ctk.CTkRadioButton(
             block_mode_frame,
-            text="Block only when keywords are detected",
+            text=self.translator.translate("keyword_block_mode_keyword_only"),
             variable=self.block_mode_var,
             value="keyword_only",
             font=self.font_body,
@@ -346,7 +396,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         preview_frame.grid(row=row, column=0, sticky="ew", padx=24, pady=(8, 24))
         preview_frame.grid_columnconfigure(0, weight=1)
         
-        preview_title = ctk.CTkLabel(preview_frame, text="📋 Configuration Summary",
+        preview_title = ctk.CTkLabel(preview_frame, text=self.translator.translate("keyword_preview_section_title"),
                                     font=self.font_heading, text_color=TEXT_PRIMARY)
         preview_title.grid(row=0, column=0, sticky="w", padx=16, pady=(16, 8))
         
@@ -368,7 +418,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         
         # Cancel button
         cancel_button = ctk.CTkButton(
-            footer_frame, text="Cancel",
+            footer_frame, text=self.translator.translate("keyword_dialog_cancel_button"),
             command=self._on_cancel,
             font=self.font_button,
             fg_color="transparent",
@@ -383,7 +433,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         
         # Reset button
         reset_button = ctk.CTkButton(
-            footer_frame, text="Reset",
+            footer_frame, text=self.translator.translate("keyword_dialog_reset_button"),
             command=self._on_reset,
             font=self.font_button,
             fg_color=WARNING_ORANGE,
@@ -395,7 +445,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         
         # Save button
         save_button = ctk.CTkButton(
-            footer_frame, text="Save",
+            footer_frame, text=self.translator.translate("keyword_dialog_save_button"),
             command=self._on_save,
             font=self.font_button,
             fg_color=SUCCESS_GREEN,
@@ -412,8 +462,8 @@ class KeywordConfigDialog(ctk.CTkToplevel):
             return
         
         if keyword in self.keywords_list:
-            messagebox.showwarning("Duplicate Keyword", 
-                                 f"The keyword '{keyword}' is already in the list.")
+            messagebox.showwarning(self.translator.translate("keyword_dialog_duplicate_keyword_title"), 
+                                 self.translator.translate("keyword_dialog_duplicate_keyword_message", keyword=keyword))
             return
         
         self.keywords_list.append(keyword)
@@ -437,7 +487,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         if not self.keywords_list:
             empty_label = ctk.CTkLabel(
                 self.keywords_display_frame,
-                text="No keywords configured. Timer will always run.",
+                text=self.translator.translate("keyword_empty_state"),
                 font=self.font_small,
                 text_color=TEXT_MUTED
             )
@@ -494,17 +544,19 @@ class KeywordConfigDialog(ctk.CTkToplevel):
     def _update_preview(self):
         """Update the configuration preview."""
         if not self.enabled_var.get():
-            preview_text = "Keyword filtering is disabled. Timer will always run."
+            preview_text = self.translator.translate("keyword_preview_disabled")
         elif not self.keywords_list:
-            preview_text = "No keywords configured. Timer will always run."
+            preview_text = self.translator.translate("keyword_preview_no_keywords")
         else:
             keyword_count = len(self.keywords_list)
-            case_text = "case-sensitive" if self.case_sensitive_var.get() else "case-insensitive"
+            case_text = self.translator.translate("keyword_preview_case_sensitive") if self.case_sensitive_var.get() else self.translator.translate("keyword_preview_case_insensitive")
             block_mode = self.block_mode_var.get()
-            block_text = "blocks entire app" if block_mode == "full_app" else "blocks only matching windows"
+            block_text = self.translator.translate("keyword_preview_blocks_entire_app") if block_mode == "full_app" else self.translator.translate("keyword_preview_blocks_keywords_only")
             
-            preview_text = (f"Timer runs when {keyword_count} keyword(s) are detected "
-                          f"({case_text}). When timer expires, {block_text}.")
+            preview_text = self.translator.translate("keyword_preview_active", 
+                                                   keyword_count=keyword_count, 
+                                                   case_text=case_text, 
+                                                   block_text=block_text)
         
         self.preview_label.configure(text=preview_text)
     
@@ -519,7 +571,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         )
         
         if not success:
-            messagebox.showerror("Error", "Failed to save configuration.")
+            messagebox.showerror(self.translator.translate("error"), self.translator.translate("keyword_config_error"))
             return
         
         # Set enabled state
@@ -535,8 +587,8 @@ class KeywordConfigDialog(ctk.CTkToplevel):
     
     def _on_reset(self):
         """Handle reset button click."""
-        result = messagebox.askyesno("Reset Configuration", 
-                                   "Are you sure you want to reset all keyword settings?")
+        result = messagebox.askyesno(self.translator.translate("keyword_dialog_reset_confirm_title"), 
+                                   self.translator.translate("keyword_dialog_reset_confirm_message"))
         if result:
             self.keywords_list = []
             self.case_sensitive_var.set(False)
