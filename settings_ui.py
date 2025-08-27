@@ -124,7 +124,7 @@ TEXT_ACCENT = "#A78BFA"       # Accent text (light purple)
 BORDER_LIGHT = "#334155"      # Light border
 BORDER_ACCENT = "#3B82F6"     # Accent border
 
-SETTINGS_FILE = "settings.json"
+# Settings are now handled securely by AppLogic using SecureSettingsManager
 
 class SettingsUI(ctk.CTkFrame):
     def __init__(self, master, app_logic, **kwargs):
@@ -893,6 +893,7 @@ class SettingsUI(ctk.CTkFrame):
                                          translator=self.translator)
                 current_password_input = dialog.get_input()
                 
+                # Verify current password to disable protection
                 if not self.app_logic._verify_password(current_password_input, self.app_logic.hashed_password):
                     messagebox.showerror(self.translator.translate("error_auth_failed_title"), self.translator.translate("error_incorrect_password_disable"))
                     # Re-enable the checkbox as the action was denied
@@ -960,59 +961,59 @@ class SettingsUI(ctk.CTkFrame):
             messagebox.showerror("Error", self.translator.translate("error_unexpected_save", e=e))
 
     def load_settings(self):
-        if os.path.exists(SETTINGS_FILE):
-            with open(SETTINGS_FILE, "r") as f:
-                try:
-                    settings = json.load(f)
-                    # Load Notification settings
-                    self.notifications_enabled_var.set(settings.get("notifications_enabled", True))
-                    self.sound_enabled_var.set(settings.get("sound_enabled", True))
-                    
-                    # Load notification times (handle both old and new format)
-                    if "notification_times" in settings:
-                        self.notification_times_values = settings["notification_times"]
-                    elif "notification_minutes_before" in settings:
-                        # Convert old format to new format
-                        self.notification_times_values = [settings["notification_minutes_before"]]
-                    else:
-                        self.notification_times_values = [5]  # Default
-                    
-                    # Recreate notification time widgets with loaded values
-                    self._create_notification_time_widgets()
-                    
-                    # Load AFK settings
-                    self.afk_enabled_var.set(settings.get("afk_enabled", True))
-                    timeout = settings.get("afk_timeout", 60)
-                    self.afk_timeout_entry.delete(0, "end")
-                    self.afk_timeout_entry.insert(0, str(timeout))
-                    # Load Daily Reset settings
-                    self.daily_reset_enabled_var.set(settings.get("daily_reset_enabled", True))
-                    reset_hour = settings.get("daily_reset_hour", 0)
-                    reset_minute = settings.get("daily_reset_minute", 0)
-                    self.daily_reset_hour_entry.delete(0, "end")
-                    self.daily_reset_hour_entry.insert(0, f"{reset_hour:02d}")
-                    self.daily_reset_minute_entry.delete(0, "end")
-                    self.daily_reset_minute_entry.insert(0, f"{reset_minute:02d}")
+        """Load settings from the secure settings manager via AppLogic."""
+        try:
+            settings = self.app_logic.get_all_settings()
+            
+            # Load Notification settings
+            self.notifications_enabled_var.set(settings.get("notifications_enabled", True))
+            self.sound_enabled_var.set(settings.get("sound_enabled", True))
+            
+            # Load notification times (handle both old and new format)
+            if "notification_times" in settings:
+                self.notification_times_values = settings["notification_times"]
+            elif "notification_minutes_before" in settings:
+                # Convert old format to new format
+                self.notification_times_values = [settings["notification_minutes_before"]]
+            else:
+                self.notification_times_values = [5]  # Default
+            
+            # Recreate notification time widgets with loaded values
+            self._create_notification_time_widgets()
+            
+            # Load AFK settings
+            self.afk_enabled_var.set(settings.get("afk_enabled", True))
+            timeout = settings.get("afk_timeout", 60)
+            self.afk_timeout_entry.delete(0, "end")
+            self.afk_timeout_entry.insert(0, str(timeout))
+            
+            # Load Daily Reset settings
+            self.daily_reset_enabled_var.set(settings.get("daily_reset_enabled", True))
+            reset_hour = settings.get("daily_reset_hour", 0)
+            reset_minute = settings.get("daily_reset_minute", 0)
+            self.daily_reset_hour_entry.delete(0, "end")
+            self.daily_reset_hour_entry.insert(0, f"{reset_hour:02d}")
+            self.daily_reset_minute_entry.delete(0, "end")
+            self.daily_reset_minute_entry.insert(0, f"{reset_minute:02d}")
 
-                    # Load Password Protection settings
-                    self.password_enabled_var.set(settings.get("password_enabled", False))
-                    self.new_password_entry.delete(0, "end") # Always clear on load, never display hashed password
-                    self.confirm_password_entry.delete(0, "end") # Always clear on load
-                    self.settings_password_enabled_var.set(settings.get("settings_password_enabled", False)) # Load new setting
+            # Load Password Protection settings
+            self.password_enabled_var.set(settings.get("password_enabled", False))
+            self.new_password_entry.delete(0, "end") # Always clear on load, never display hashed password
+            self.confirm_password_entry.delete(0, "end") # Always clear on load
+            self.settings_password_enabled_var.set(settings.get("settings_password_enabled", False)) # Load new setting
 
-                    # Load language and set the display variable for the dropdown
-                    loaded_lang_code = settings.get("language", "en")
-                    lang_key = self.lang_key_map.get(loaded_lang_code, "language_option_english")
-                    self.language_display_var.set(self.translator.translate(lang_key))
+            # Load language and set the display variable for the dropdown
+            loaded_lang_code = settings.get("language", "en")
+            lang_key = self.lang_key_map.get(loaded_lang_code, "language_option_english")
+            self.language_display_var.set(self.translator.translate(lang_key))
 
-                    # Load autostart settings
-                    self.autostart_enabled_var.set(settings.get("autostart_enabled", False))
+            # Load autostart settings
+            self.autostart_enabled_var.set(settings.get("autostart_enabled", False))
 
-                except json.JSONDecodeError:
-                    print(f"Error reading {SETTINGS_FILE}. Using default settings.")
-                    self._set_default_settings()
-        else:
+        except Exception as e:
+            print(f"Error loading settings: {e}. Using default settings.")
             self._set_default_settings()
+            
         self._has_unsaved_changes = False # Ensure flag is false after loading
 
     def _set_default_settings(self):

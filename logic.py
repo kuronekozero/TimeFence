@@ -9,11 +9,11 @@ import uuid # For unique schedule IDs
 from tkinter import messagebox
 
 from watcher import ActivityTracker
-from settings_ui import SETTINGS_FILE, PasswordInputDialog # Import PasswordInputDialog
+from settings_ui import PasswordInputDialog # Import PasswordInputDialog
 from notifications import NotificationManager # Import notification system
 from translator import Translator # Import Translator
+from secure_settings import SecureSettingsManager # Import secure settings manager
 
-# SETTINGS_FILE = "settings.json" # This is now imported from settings_ui.py
 BLOCKED_STATE_FILE = "blocked_state.json"
 USAGE_DATA_FILE = "usage_data.json"
 SCHEDULES_FILE = "schedules.json" # New file for schedules
@@ -31,6 +31,12 @@ class AppLogic:
         :param ui_app: A reference to the main UI application instance.
         """
         self.ui = ui_app
+
+        # Initialize secure settings manager
+        self.secure_settings = SecureSettingsManager()
+        
+        # Cache for loaded settings
+        self._cached_settings = None
 
         # --- Initialize Language and Translator ---
         # Must be done before loading other settings that might need translation
@@ -107,65 +113,67 @@ class AppLogic:
         self.initialize_notification_manager()
         self.monitor_and_update_loop()
 
+    # File encryption detection no longer needed since settings always load
+    
     def get_all_settings(self):
-        """Loads all application settings from the settings file."""
-        if not os.path.exists(SETTINGS_FILE):
-            return {"afk_enabled": True, "afk_timeout": 60,
-                    "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0,
-                    "password_enabled": False, "hashed_password": None,
-                    "settings_password_enabled": False,
-                    "notifications_enabled": True, "notification_times": [5], "sound_enabled": True,
-                    "language": "en"} # Default settings including notifications and language
-        try:
-            with open(SETTINGS_FILE, "r") as f:
-                all_settings = json.load(f)
-                # Handle both old and new notification format
-                notification_times = all_settings.get("notification_times", None)
-                if notification_times is None:
-                    # Convert old format to new format
-                    old_minutes = all_settings.get("notification_minutes_before", 5)
-                    notification_times = [old_minutes]
-                
-                return {
-                    "afk_enabled": all_settings.get("afk_enabled", True),
-                    "afk_timeout": all_settings.get("afk_timeout", 60),
-                    "daily_reset_enabled": all_settings.get("daily_reset_enabled", True),
-                    "daily_reset_hour": all_settings.get("daily_reset_hour", 0),
-                    "daily_reset_minute": all_settings.get("daily_reset_minute", 0),
-                    "password_enabled": all_settings.get("password_enabled", False),
-                    "hashed_password": all_settings.get("hashed_password", None),
-                    "settings_password_enabled": all_settings.get("settings_password_enabled", False),
-                    "notifications_enabled": all_settings.get("notifications_enabled", True),
-                    "notification_times": notification_times,
-                    "sound_enabled": all_settings.get("sound_enabled", True),
-                    "language": all_settings.get("language", "en")
-                }
-        except json.JSONDecodeError:
-            print(f"Error reading {SETTINGS_FILE}. Using default all settings.")
-            return {"afk_enabled": True, "afk_timeout": 60,
-                    "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0,
-                    "password_enabled": False, "hashed_password": None,
-                    "settings_password_enabled": False,
-                    "notifications_enabled": True, "notification_times": [5], "sound_enabled": True,
-                    "language": "en"} # Default settings including notifications and language
+        """Loads all application settings from the encrypted settings file."""
+        # Return cached settings if available
+        if self._cached_settings is not None:
+            return self._cached_settings
+            
+        # Default settings to return if no file exists or loading fails
+        default_settings = {
+            "afk_enabled": True, "afk_timeout": 60,
+            "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0,
+            "password_enabled": False, "hashed_password": None,
+            "settings_password_enabled": False,
+            "notifications_enabled": True, "notification_times": [5], "sound_enabled": True,
+            "language": "en"
+        }
+        
+        # If neither encrypted nor legacy file exists, return defaults
+        if not self.secure_settings.file_exists() and not self.secure_settings.legacy_file_exists():
+            self._cached_settings = default_settings
+            return default_settings
+        
+        # Load settings with default encryption (provides security against file editing)
+        all_settings = self.secure_settings.load_settings(None)
+        
+        if all_settings is None:
+            # File doesn't exist or is corrupted - use defaults
+            print("Could not load settings file. Using defaults.")
+            self._cached_settings = default_settings
+            return default_settings
+        
+        # Handle both old and new notification format
+        notification_times = all_settings.get("notification_times", None)
+        if notification_times is None:
+            # Convert old format to new format
+            old_minutes = all_settings.get("notification_minutes_before", 5)
+            notification_times = [old_minutes]
+            all_settings["notification_times"] = notification_times
+        
+        # Ensure all expected keys exist with defaults
+        for key, default_value in default_settings.items():
+            if key not in all_settings:
+                all_settings[key] = default_value
+        
+        # Cache the successfully loaded settings
+        self._cached_settings = all_settings
+        return all_settings
 
     def save_general_settings(self, new_settings):
         """
-        Safely saves general settings by reading the existing file first
-        to preserve other keys like 'blocked_apps'.
+        Safely saves general settings using secure encryption.
         """
-        all_settings = {}
-        if os.path.exists(SETTINGS_FILE):
-            try:
-                with open(SETTINGS_FILE, "r") as f:
-                    all_settings = json.load(f)
-            except json.JSONDecodeError:
-                print(f"Warning: Could not read {SETTINGS_FILE} while saving. A new file will be created.")
-
+        # Load existing settings to preserve other keys
+        all_settings = self.get_all_settings()
+        
         # Update the settings with the new values
         all_settings.update(new_settings)
 
         # Update password settings directly as validation and hashing are done in UI
+        old_password_enabled = self.password_enabled
         self.password_enabled = new_settings.get("password_enabled", self.password_enabled)
         self.hashed_password = new_settings.get("hashed_password", self.hashed_password)
         self.settings_password_enabled = new_settings.get("settings_password_enabled", self.settings_password_enabled)
@@ -189,13 +197,31 @@ class AppLogic:
         all_settings["notifications_enabled"] = self.notifications_enabled
         all_settings["notification_times"] = self.notification_times
         all_settings["sound_enabled"] = self.sound_enabled
-        all_settings["language"] = self.language # Ensure language is saved
+        all_settings["language"] = self.language
 
-        # Write the complete settings object back to the file
-        with open(SETTINGS_FILE, "w") as f:
-            json.dump(all_settings, f, indent=4)
+        # Always use default encryption for settings file
+        # This ensures the app can load normally on startup while maintaining security against file editing
+        # Password protection is enforced at the application level, not file encryption level
+        encryption_password = None
 
-        print("Settings saved.")
+        # Save the encrypted settings
+        if self.secure_settings.save_settings(all_settings, encryption_password):
+            print("Settings saved securely.")
+            
+            # Clear cached settings since they've been updated
+            self._cached_settings = None
+            
+            # Handle password change scenario
+            if old_password_enabled != self.password_enabled:
+                if self.password_enabled:
+                    print("Password protection enabled for timer removal and settings access.")
+                else:
+                    print("Password protection disabled.")
+        else:
+            print("Error: Failed to save settings securely.")
+            # Could show an error message to the user here
+            raise Exception("Failed to save settings securely")
+
         # After saving, tell the logic to refresh its internal state
         self.refresh_afk_settings()
         self.refresh_daily_reset_settings()
@@ -249,6 +275,10 @@ class AppLogic:
             self.notification_manager.update_settings(self.notifications_enabled, self.notification_times, self.sound_enabled)
         
         print(f"[AppLogic] Notification settings refreshed: Enabled={self.notifications_enabled}, Times={self.notification_times}, Sound={self.sound_enabled}")
+
+    # Simplified authentication - no longer needed for startup, only for specific actions
+    
+    # Password protection is now handled per-action, not at startup
 
     def stop_tracker(self):
         """Stops the activity tracker and saves final data when the application is closed."""
@@ -695,29 +725,22 @@ class AppLogic:
 
 
     def save_schedules(self):
-        """Saves the current list of schedules to the settings file."""
-        all_settings = {}
-        if os.path.exists(SETTINGS_FILE):
-            try:
-                with open(SETTINGS_FILE, "r") as f:
-                    all_settings = json.load(f)
-            except json.JSONDecodeError:
-                pass  # If file is corrupt, it will be overwritten
-
+        """Saves the current list of schedules to the encrypted settings file."""
+        # Load existing settings
+        all_settings = self.get_all_settings()
+        
+        # Update schedules
         all_settings["schedules"] = self.schedules
-        with open(SETTINGS_FILE, "w") as f:
-            json.dump(all_settings, f, indent=4)
+        
+        # Always save with default encryption for normal app operation
+        if self.secure_settings.save_settings(all_settings, None):
+            # Clear cache since settings were updated
+            self._cached_settings = None
 
     def load_schedules(self):
-        """Loads schedules from the settings file."""
-        if not os.path.exists(SETTINGS_FILE):
-            return []
-        try:
-            with open(SETTINGS_FILE, "r") as f:
-                all_settings = json.load(f)
-                return all_settings.get("schedules", [])
-        except json.JSONDecodeError:
-            return []
+        """Loads schedules from the encrypted settings file."""
+        all_settings = self.get_all_settings()
+        return all_settings.get("schedules", [])
 
     def _close_application(self, app_name):
         for process in psutil.process_iter(['name']):
@@ -729,36 +752,31 @@ class AppLogic:
                 pass
 
     def save_blocked_apps(self):
-        # Load existing settings to preserve AFK or other settings
-        all_settings = {}
-        if os.path.exists(SETTINGS_FILE):
-            try:
-                with open(SETTINGS_FILE, "r") as f:
-                    all_settings = json.load(f)
-            except json.JSONDecodeError:
-                print(f"Warning: Could not read {SETTINGS_FILE}. Creating new settings.")
+        """Saves blocked apps to the encrypted settings file."""
+        # Load existing settings to preserve other settings
+        all_settings = self.get_all_settings()
 
         # Update only the blocked_apps section
         all_settings["blocked_apps"] = self.blocked_apps
 
-        with open(SETTINGS_FILE, "w") as f:
-            json.dump(all_settings, f, indent=4)
+        # Always save with default encryption for normal app operation
+        if self.secure_settings.save_settings(all_settings, None):
+            # Clear cache since settings were updated
+            self._cached_settings = None
 
     def load_blocked_apps(self):
-        if not os.path.exists(SETTINGS_FILE): return {}
-        try:
-            with open(SETTINGS_FILE, "r") as f:
-                all_settings = json.load(f)
-                loaded_data = all_settings.get("blocked_apps", {})
-                processed_blocked_apps = {}
-                for app_name, limit_info in loaded_data.items():
-                    if isinstance(limit_info, dict) and "limit" in limit_info and "usage_offset" in limit_info:
-                        processed_blocked_apps[app_name] = limit_info
-                    else: # Old format: just the limit (int)
-                        processed_blocked_apps[app_name] = {"limit": limit_info, "usage_offset": 0.0}
-                return processed_blocked_apps
-        except json.JSONDecodeError:
-            return {}
+        """Loads blocked apps from the encrypted settings file."""
+        all_settings = self.get_all_settings()
+        loaded_data = all_settings.get("blocked_apps", {})
+        processed_blocked_apps = {}
+        
+        for app_name, limit_info in loaded_data.items():
+            if isinstance(limit_info, dict) and "limit" in limit_info and "usage_offset" in limit_info:
+                processed_blocked_apps[app_name] = limit_info
+            else: # Old format: just the limit (int)
+                processed_blocked_apps[app_name] = {"limit": limit_info, "usage_offset": 0.0}
+        
+        return processed_blocked_apps
 
     def save_blocked_state(self):
         with open(BLOCKED_STATE_FILE, "w") as f:

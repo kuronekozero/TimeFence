@@ -1,93 +1,13 @@
 {
-    "last_usage_save_timestamp": "2025-08-27T15:59:50.042797",
+    "last_usage_save_timestamp": "2025-08-27T18:06:23.010683",
     "usage": {
         "python.exe": {
-            "total_seconds": 656.1222977638245,
-            "last_used": 1756299589.9048193
-        },
-        "Obsidian.exe": {
-            "total_seconds": 44.15355396270752,
-            "last_used": 1756288007.833155
-        },
-        "seelen-ui.exe": {
-            "total_seconds": 4.000814199447632,
-            "last_used": 1756294916.5246856
-        },
-        "firefox.exe": {
-            "total_seconds": 32.03707194328308,
-            "last_used": 1756298918.9894109
-        },
-        "msedge.exe": {
-            "total_seconds": 1225.7986629009247,
-            "last_used": 1756295300.9478433
-        },
-        "YouTube Music.exe": {
-            "total_seconds": 12.002762794494629,
-            "last_used": 1756298866.948456
-        },
-        "Discord.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756153642.0620477
-        },
-        "mintty.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1755971282.6782262
-        },
-        "PowerToys.PowerLauncher.exe": {
-            "total_seconds": 2.000480890274048,
-            "last_used": 1756287921.6708093
-        },
-        "Telegram.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756227505.0588148
+            "total_seconds": 77.69520115852356,
+            "last_used": 1756307182.8520312
         },
         "pycharm64.exe": {
-            "total_seconds": 350.3827884197235,
-            "last_used": 1756298928.9913533
-        },
-        "Cursor.exe": {
-            "total_seconds": 953.1943361759186,
-            "last_used": 1756299514.4815779
-        },
-        "explorer.exe": {
-            "total_seconds": 61.13677501678467,
-            "last_used": 1756298912.957647
-        },
-        "ImageGlass.exe": {
-            "total_seconds": 8.003709554672241,
-            "last_used": 1756288536.8596723
-        },
-        "igcmd.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756127661.4782784
-        },
-        "LockApp.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756138936.0595522
-        },
-        "Adobe Premiere Pro.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756145406.585641
-        },
-        "Notepad.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756149614.3965232
-        },
-        "ShareX.exe": {
-            "total_seconds": 26.009212970733643,
-            "last_used": 1756289539.7880027
-        },
-        "vlc.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756155476.248818
-        },
-        "Clipchamp.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756155598.27374
-        },
-        "regedit.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756224797.846083
+            "total_seconds": 2.018662452697754,
+            "last_used": 1756307097.424846
         }
     }
 }

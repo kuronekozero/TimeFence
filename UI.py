@@ -101,13 +101,15 @@ class App(ctk.CTk):
         # --- Start Tracker ---
         self.logic.start_tracker()
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
+        
+        # Password protection is handled per-action, not at startup
 
     def _set_custom_icon(self):
         """Set custom icon and dark title bar for the application window."""
         set_window_icon(self)
         # Also apply dark title bar after a small delay
         self.after(50, lambda: set_dark_title_bar(self))
-
+    
     def _configure_grid(self):
         """Configure the root window's grid layout with improved responsiveness."""
         self.grid_columnconfigure(1, weight=1)
@@ -202,6 +204,8 @@ class App(ctk.CTk):
         self.status_indicator = ctk.CTkLabel(self.status_frame, text=self.translator.translate("status_monitoring"),
                                             font=self.font_small, text_color=SUCCESS_GREEN)
         self.status_indicator.grid(row=0, column=0, padx=16, pady=12)
+        
+        # Password protection is shown only when accessing protected features
 
         # Version text at the bottom
         version_label = ctk.CTkLabel(sidebar_frame, text="v1.0.0",
@@ -216,7 +220,7 @@ class App(ctk.CTk):
 
         self.current_view = None
         self.show_dashboard_view()  # Show dashboard by default
-
+    
     def _create_dashboard_view(self):
         """Creates a modern dashboard with enhanced layout and visual hierarchy."""
         dashboard_frame = ctk.CTkFrame(self.main_content_frame, fg_color="transparent")
@@ -294,26 +298,23 @@ class App(ctk.CTk):
         self.current_view.grid(row=0, column=0, sticky="nsew")
 
     def show_settings_view(self):
-        # Check if password protection for settings is enabled
-        if self.logic.settings_password_enabled:
-            # If password_enabled is True, and hashed_password exists, prompt for password
-            if self.logic.hashed_password:
-                dialog = PasswordInputDialog(self, title=self.translator.translate("settings_title"), 
-                                             prompt=self.translator.translate("settings_password_prompt"), 
-                                             translator=self.translator)
-                entered_password = dialog.get_input()
+        # Check if settings access requires password protection
+        if self.logic.settings_password_enabled and self.logic.hashed_password:
+            dialog = PasswordInputDialog(self, title=self.translator.translate("settings_title"), 
+                                         prompt=self.translator.translate("settings_password_prompt"), 
+                                         translator=self.translator)
+            entered_password = dialog.get_input()
 
-                if not self.logic._verify_password(entered_password, self.logic.hashed_password):
-                    messagebox.showerror(self.translator.translate("error_auth_failed_title"), 
-                                         self.translator.translate("error_incorrect_password_access"))
-                    return
-            else:
-                messagebox.showwarning("Security Warning", "Please set a main password first to protect settings.")
+            # Verify the password for settings access
+            if not self.logic._verify_password(entered_password, self.logic.hashed_password):
+                messagebox.showerror(self.translator.translate("error_auth_failed_title"), 
+                                     self.translator.translate("error_incorrect_password_access"))
                 return
 
         if not self._clear_main_content():
             return # User chose to return to settings
-        # Create the settings view if it doesn't exist, or re-use it
+        
+        # Create the settings view
         if not hasattr(self, '_settings_content_frame') or not self._settings_content_frame.winfo_exists():
             self._settings_content_frame = SettingsUI(self.main_content_frame, app_logic=self.logic)
         self.current_view = self._settings_content_frame
