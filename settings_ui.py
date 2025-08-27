@@ -1108,7 +1108,7 @@ class UnsavedChangesDialog(ctk.CTkToplevel):
         header_frame = ctk.CTkFrame(self, fg_color="transparent")
         header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
         
-        title_label = ctk.CTkLabel(header_frame, text=f"⚠️ {self.title}",
+        title_label = ctk.CTkLabel(header_frame, text=f"⚠️ {title}",
                                   font=self.font_title, text_color=WARNING_ORANGE)
         title_label.grid(row=0, column=0, sticky="w")
 
@@ -1146,6 +1146,9 @@ class UnsavedChangesDialog(ctk.CTkToplevel):
                                      text_color=TEXT_MUTED, hover_color=BG_CARD_HOVER,
                                      corner_radius=10, height=40)
         return_button.grid(row=0, column=2, padx=(6, 0), sticky="ew")
+        
+        # Set custom icon and dark title bar after everything is created and positioned
+        self.after(100, lambda: set_window_icon_and_dark_mode(self))
 
     def _save_and_leave_action(self):
         self.result = "save"

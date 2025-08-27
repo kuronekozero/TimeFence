@@ -1,13 +1,29 @@
 {
-    "last_usage_save_timestamp": "2025-08-27T18:06:23.010683",
+    "last_usage_save_timestamp": "2025-08-27T18:36:25.612178",
     "usage": {
         "python.exe": {
-            "total_seconds": 77.69520115852356,
-            "last_used": 1756307182.8520312
+            "total_seconds": 400.477427482605,
+            "last_used": 1756308985.195137
         },
         "pycharm64.exe": {
-            "total_seconds": 2.018662452697754,
-            "last_used": 1756307097.424846
+            "total_seconds": 70.87451410293579,
+            "last_used": 1756308368.9492133
+        },
+        "YouTube Music.exe": {
+            "total_seconds": 4.00130558013916,
+            "last_used": 1756307847.3346536
+        },
+        "Discord.exe": {
+            "total_seconds": 24.004192352294922,
+            "last_used": 1756307961.4327686
+        },
+        "Telegram.exe": {
+            "total_seconds": 36.355135917663574,
+            "last_used": 1756307999.7881975
+        },
+        "Cursor.exe": {
+            "total_seconds": 293.16947865486145,
+            "last_used": 1756308512.1643386
         }
     }
 }
