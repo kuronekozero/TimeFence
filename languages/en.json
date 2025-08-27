@@ -42,6 +42,8 @@
     "password_dialog_placeholder": "Enter your password",
     "password_dialog_cancel": "✖️ Cancel",
     "password_dialog_confirm": "✅ Confirm",
+    "password_required_title": "Password Required",
+    "password_remove_limit_prompt": "Please enter your password to remove the limit:",
 
     "notifications_card_title": "Notification System",
     "notifications_card_subtitle": "Get warned before applications are blocked with customizable timing and sound",
@@ -109,6 +111,7 @@
     "error_auth_failed_title": "Authentication Failed",
     "error_incorrect_password_disable": "Incorrect password. Cannot disable protection.",
     "error_incorrect_password_access": "Incorrect password. Access denied.",
+    "error_incorrect_password_remove": "Incorrect password. Limit removal aborted.",
     "settings_password_prompt": "Enter password to access settings:",
     "disable_password_prompt": "Enter current password to disable protection:",
     "settings_saved_success": "✅ Settings saved successfully!",

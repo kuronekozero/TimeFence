@@ -4,3 +4,4 @@ requests
 pywin32
 pynput
 cryptography
+Pillow

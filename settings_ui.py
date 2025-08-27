@@ -5,12 +5,15 @@ import hashlib # For password hashing
 from tkinter import messagebox
 from autostart import autostart_manager
 
+# Import shared icon utility from separate module
+from icon_utils import set_window_icon_and_dark_mode
+
 class PasswordInputDialog(ctk.CTkToplevel):
     def __init__(self, parent, title="Enter Password", prompt="", translator=None, **kwargs):
         super().__init__(parent, **kwargs)
         self.translator = translator if translator else lambda x: x # Simple fallback
         self.title(title)
-        self.geometry("400x220")
+        self.geometry("400x280")
         self.configure(fg_color=BG_MAIN)
         self.grab_set()
         self.lift()
@@ -19,7 +22,7 @@ class PasswordInputDialog(ctk.CTkToplevel):
         self.update_idletasks()
         x = parent.winfo_x() + (parent.winfo_width() // 2) - (self.winfo_width() // 2)
         y = parent.winfo_y() + (parent.winfo_height() // 2) - (self.winfo_height() // 2)
-        self.geometry(f"400x220+{x}+{y}")
+        self.geometry(f"400x280+{x}+{y}")
 
         self.password = None
 
@@ -33,7 +36,7 @@ class PasswordInputDialog(ctk.CTkToplevel):
 
         # Modern header with icon
         header_frame = ctk.CTkFrame(self, fg_color="transparent")
-        header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
+        header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 20))
         
         title_label = ctk.CTkLabel(header_frame, text=f"🔐 {title}", 
                                   font=self.font_title, text_color=TEXT_PRIMARY)
@@ -42,23 +45,23 @@ class PasswordInputDialog(ctk.CTkToplevel):
         # Prompt message
         self.label = ctk.CTkLabel(self, text=prompt, font=self.font_body, 
                                  text_color=TEXT_SECONDARY, wraplength=350)
-        self.label.grid(row=1, column=0, padx=24, pady=(0, 16), sticky="ew")
+        self.label.grid(row=1, column=0, padx=24, pady=(0, 20), sticky="ew")
 
         # Modern password entry
         entry_container = ctk.CTkFrame(self, fg_color=BG_CARD, corner_radius=12)
-        entry_container.grid(row=2, column=0, padx=24, pady=(0, 20), sticky="ew")
+        entry_container.grid(row=2, column=0, padx=24, pady=(0, 24), sticky="ew")
         entry_container.grid_columnconfigure(0, weight=1)
 
         self.entry = ctk.CTkEntry(entry_container, show="*", placeholder_text=self.translator.translate("password_dialog_placeholder"),
                                  font=self.font_body, fg_color=BG_PANEL, border_width=0,
                                  text_color=TEXT_PRIMARY, placeholder_text_color=TEXT_MUTED,
                                  corner_radius=8, height=40)
-        self.entry.grid(row=0, column=0, padx=16, pady=12, sticky="ew")
+        self.entry.grid(row=0, column=0, padx=16, pady=16, sticky="ew")
         self.entry.bind("<Return>", lambda event=None: self.ok_action())
 
         # Modern button layout
         button_frame = ctk.CTkFrame(self, fg_color="transparent")
-        button_frame.grid(row=3, column=0, padx=24, pady=(0, 24), sticky="ew")
+        button_frame.grid(row=3, column=0, padx=24, pady=(0, 28), sticky="ew")
         button_frame.grid_columnconfigure((0, 1), weight=1)
 
         cancel_button = ctk.CTkButton(button_frame, text=self.translator.translate("password_dialog_cancel"), command=self.cancel_action, 
@@ -75,6 +78,9 @@ class PasswordInputDialog(ctk.CTkToplevel):
         ok_button.grid(row=0, column=1, padx=(8, 0), sticky="ew")
 
         self.entry.focus_set()
+        
+        # Set custom icon and dark title bar after everything is created and positioned
+        self.after(100, lambda: set_window_icon_and_dark_mode(self))
 
     def ok_action(self):
         self.password = self.entry.get()

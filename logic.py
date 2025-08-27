@@ -287,11 +287,14 @@ class AppLogic:
         """Removes the time limit for a given application."""
         if self.password_enabled:
             # Use CTkInputDialog for password input
-            dialog = PasswordInputDialog(self.ui, title="Password Required", prompt="Please enter your password to remove the limit:")
+            dialog = PasswordInputDialog(self.ui, title=self.translator.translate("password_required_title"), 
+                                        prompt=self.translator.translate("password_remove_limit_prompt"), 
+                                        translator=self.translator)
             password = dialog.get_input()
 
             if not self._verify_password(password, self.hashed_password):
-                messagebox.showerror("Authentication Failed", "Incorrect password. Limit removal aborted.")
+                messagebox.showerror(self.translator.translate("error_auth_failed_title"), 
+                                   self.translator.translate("error_incorrect_password_remove"))
                 return
 
         # Proceed with removal without a confirmation dialog

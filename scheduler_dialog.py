@@ -4,6 +4,7 @@ from tkinter import ttk
 from tkcalendar import DateEntry
 import os
 from datetime import date
+from icon_utils import set_window_icon_and_dark_mode  # Import the enhanced icon utility
 
 # --- Modern Style Constants (Synced with UI.py) ---
 # Background Colors
@@ -57,12 +58,29 @@ class ScheduleDialog(ctk.CTkToplevel):
         self.transient(master)
         self.grab_set()
 
-        # --- Style for DateEntry widget ---
+        # --- Enhanced Style for DateEntry widget and overall theming ---
         style = ttk.Style(self)
+        
+        # Configure the main entry widget style
         style.configure('TEntry',
                         fieldbackground=BG_MAIN,
+                        background=BG_MAIN,
                         foreground=TEXT_PRIMARY,
-                        insertcolor=TEXT_PRIMARY) # Cursor color
+                        insertcolor=TEXT_PRIMARY,
+                        borderwidth=0,
+                        relief="flat")
+        
+        # Configure calendar widget styles
+        style.configure('Calendar.Toplevel',
+                        background=BG_MAIN)
+        
+        # Configure the overall theme to dark
+        style.theme_use('clam')  # Use clam theme as base for better customization
+        
+        # Configure additional styles for better dark theme support
+        style.configure('TFrame', background=BG_MAIN, relief="flat", borderwidth=0)
+        style.configure('TLabel', background=BG_MAIN, foreground=TEXT_PRIMARY)
+        style.configure('TButton', background=BG_PANEL, foreground=TEXT_PRIMARY, borderwidth=0)
 
         # Center the window
         self.update_idletasks()
@@ -90,6 +108,9 @@ class ScheduleDialog(ctk.CTkToplevel):
         # Populate with existing data
         self._populate_initial_data(prefilled_date)
         self._populate_fields(prefilled_time)
+        
+        # Set custom icon and dark title bar after everything is created and positioned
+        self.after(100, lambda: set_window_icon_and_dark_mode(self))
 
     def _create_header(self):
         """Creates a modern dialog header."""
@@ -545,6 +566,9 @@ class ScheduleDialog(ctk.CTkToplevel):
             x = self.winfo_x() + (self.winfo_width() // 2) - (delete_dialog.winfo_width() // 2)
             y = self.winfo_y() + (self.winfo_height() // 2) - (delete_dialog.winfo_height() // 2)
             delete_dialog.geometry(f"400x200+{x}+{y}")
+            
+            # Set custom icon and dark title bar for the delete dialog
+            delete_dialog.after(50, lambda: set_window_icon_and_dark_mode(delete_dialog))
             
             # Dialog content
             main_frame = ctk.CTkFrame(delete_dialog, fg_color="transparent")

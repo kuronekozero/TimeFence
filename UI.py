@@ -6,8 +6,8 @@ import tkinter as tk
 from tkinter import filedialog
 import datetime
 from tkinter import messagebox # Added for password dialog
-
 from logic import AppLogic
+from icon_utils import set_window_icon, set_dark_title_bar  # Import the icon utilities
 
 from settings_ui import SettingsUI
 from activities_ui import ActivitiesUI
@@ -66,6 +66,9 @@ class App(ctk.CTk):
         self.title(self.translator.translate("window_title"))
         self.geometry("1100x800")  # Larger for modern design
         self.minsize(900, 650)     # Minimum size for usability
+        
+        # Set custom icon
+        self._set_custom_icon()
 
         # --- UI State ---
         self.selected_app_name = None
@@ -99,6 +102,12 @@ class App(ctk.CTk):
         self.logic.start_tracker()
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
 
+    def _set_custom_icon(self):
+        """Set custom icon and dark title bar for the application window."""
+        set_window_icon(self)
+        # Also apply dark title bar after a small delay
+        self.after(50, lambda: set_dark_title_bar(self))
+
     def _configure_grid(self):
         """Configure the root window's grid layout with improved responsiveness."""
         self.grid_columnconfigure(1, weight=1)
@@ -112,18 +121,45 @@ class App(ctk.CTk):
         sidebar_frame.grid_rowconfigure(7, weight=1)  # Last row expands
         sidebar_frame.grid_columnconfigure(0, weight=1)
 
-        # Logo Section with modern styling
+        # Logo Section with logo image and text
         logo_container = ctk.CTkFrame(sidebar_frame, fg_color="transparent", height=100)
-        logo_container.grid(row=0, column=0, sticky="ew", padx=24, pady=(32, 24))
-        logo_container.grid_columnconfigure(0, weight=1)
+        logo_container.grid(row=0, column=0, sticky="ew", padx=10, pady=(32, 24))
+        logo_container.grid_columnconfigure(1, weight=1)  # Text column expands
         
-        logo_label = ctk.CTkLabel(logo_container, text=self.translator.translate("logo_title"),
-                                  font=self.font_logo, text_color=TEXT_PRIMARY)
-        logo_label.grid(row=0, column=0, sticky="ew")
+        # Load and display the logo image
+        try:
+            logo_path = os.path.join(os.path.dirname(__file__), "logo", "logo_large.ico")
+            if os.path.exists(logo_path):
+                # Convert ICO to PhotoImage for display
+                from PIL import Image, ImageTk
+                pil_image = Image.open(logo_path)
+                # Resize to appropriate size for navigation bar (around 48x48)
+                pil_image = pil_image.resize((48, 48), Image.Resampling.LANCZOS)
+                logo_photo = ImageTk.PhotoImage(pil_image)
+                
+                logo_image_label = ctk.CTkLabel(logo_container, image=logo_photo, text="")
+                logo_image_label.grid(row=0, column=0, rowspan=2, sticky="w", padx=(0, 12))
+                # Keep reference to prevent garbage collection
+                self._logo_photo_ref = logo_photo
+            else:
+                print(f"Warning: Logo file not found at {logo_path}")
+        except Exception as e:
+            print(f"Warning: Could not load logo image: {e}")
         
-        subtitle_label = ctk.CTkLabel(logo_container, text=self.translator.translate("logo_subtitle"),
-                                      font=self.font_small, text_color=TEXT_ACCENT)
-        subtitle_label.grid(row=1, column=0, sticky="ew", pady=(4, 0))
+        # Text container for the two-line title
+        text_container = ctk.CTkFrame(logo_container, fg_color="transparent")
+        text_container.grid(row=0, column=1, sticky="ew")
+        text_container.grid_columnconfigure(0, weight=1)
+        
+        # "Activity" text (first line)
+        activity_label = ctk.CTkLabel(text_container, text="Activity",
+                                     font=self.font_logo, text_color=TEXT_PRIMARY)
+        activity_label.grid(row=0, column=0, sticky="w")
+        
+        # "Blocker" text (second line)
+        blocker_label = ctk.CTkLabel(text_container, text="Blocker",
+                                    font=self.font_logo, text_color=TEXT_PRIMARY)
+        blocker_label.grid(row=1, column=0, sticky="w", pady=(0, 0))
 
         # Navigation Section
         nav_label = ctk.CTkLabel(sidebar_frame, text=self.translator.translate("nav_header"),
