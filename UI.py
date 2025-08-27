@@ -14,6 +14,8 @@ from activities_ui import ActivitiesUI
 from settings_ui import PasswordInputDialog # Import PasswordInputDialog directly
 from scheduler import SchedulerUI # Import SchedulerUI directly
 from about import AboutUI # Import AboutUI
+from keyword_config_dialog import show_keyword_config_dialog # Import keyword configuration dialog
+from keyword_filter import get_keyword_filter # Import keyword filter
 
 # --- Style Constants ---
 # 🎨 Modern Color Palette with Gradients
@@ -660,13 +662,18 @@ class App(ctk.CTk):
         action_frame.grid(row=0, column=1, sticky="ns", padx=(8, 20), pady=16)
         action_frame.grid_columnconfigure(0, weight=1)
 
-        # Status indicator
-        status_container = ctk.CTkFrame(action_frame, fg_color=BG_PANEL, corner_radius=8)
-        status_container.grid(row=0, column=0, sticky="ew", pady=(0, 12))
-        
-        status_label = ctk.CTkLabel(status_container, text="", font=self.font_small,
-                                   text_color=SUCCESS_GREEN)
-        status_label.grid(row=0, column=0, padx=12, pady=6)
+        # Configure button for keyword filtering
+        configure_button = ctk.CTkButton(
+            action_frame, text=self.translator.translate("configure_button"),
+            command=lambda a=app_name: self._open_keyword_config(a),
+            font=self.font_button,
+            fg_color=PRIMARY_PURPLE,
+            hover_color=PRIMARY_PURPLE_HOVER,
+            corner_radius=10,
+            height=36,
+            width=120
+        )
+        configure_button.grid(row=0, column=0, sticky="ew", pady=(0, 8))
 
         # Remove button
         remove_button = ctk.CTkButton(
@@ -688,9 +695,8 @@ class App(ctk.CTk):
             'progress_bar': progress_bar,
             'usage_label': usage_label,
             'remaining_label': remaining_label,
-            'status_label': status_label,
-            'remove_button': remove_button,
-            'status_container': status_container
+            'configure_button': configure_button,
+            'remove_button': remove_button
         }
 
     def _update_app_card(self, app_name, index, usage_min, limit_min, is_blocked):
@@ -720,13 +726,34 @@ class App(ctk.CTk):
         remaining_min = max(0, limit_min - usage_min)
         widgets['remaining_label'].configure(text=self.translator.translate("remaining_label", remaining=remaining_min))
         
-        # Update status
-        if is_blocked:
-            widgets['status_label'].configure(text=self.translator.translate("status_blocked"), text_color=DANGER_RED)
-            widgets['status_container'].configure(fg_color="#2D1B1B")  # Dark red background
+        # Update configure button appearance based on keyword filtering status
+        keyword_filter = get_keyword_filter()
+        if keyword_filter.is_app_configured(app_name):
+            widgets['configure_button'].configure(text=self.translator.translate("configure_button_active"))
         else:
-            widgets['status_label'].configure(text=self.translator.translate("status_active"), text_color=SUCCESS_GREEN)
-            widgets['status_container'].configure(fg_color=BG_PANEL)
+            widgets['configure_button'].configure(text=self.translator.translate("configure_button"))
+
+    def _open_keyword_config(self, app_name: str):
+        """Open the keyword configuration dialog for the specified app."""
+        try:
+            result = show_keyword_config_dialog(self, app_name, self.translator)
+            
+            # Update the UI after configuration changes
+            if result in ["saved", "disabled"]:
+                self.update_tracked_apps_display()
+                
+                # Show a confirmation message
+                if result == "saved":
+                    message = self.translator.translate("keyword_config_saved", app_name=app_name)
+                    messagebox.showinfo(self.translator.translate("configuration_saved"), message)
+                elif result == "disabled":
+                    message = self.translator.translate("keyword_config_disabled", app_name=app_name)
+                    messagebox.showinfo(self.translator.translate("configuration_disabled"), message)
+                    
+        except Exception as e:
+            print(f"Error opening keyword configuration: {e}")
+            messagebox.showerror(self.translator.translate("error"), 
+                               self.translator.translate("keyword_config_error"))
 
 
 if __name__ == "__main__":

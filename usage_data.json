@@ -1,29 +1,41 @@
 {
-    "last_usage_save_timestamp": "2025-08-27T18:36:25.612178",
+    "last_usage_save_timestamp": "2025-08-27T22:29:50.873291",
     "usage": {
         "python.exe": {
-            "total_seconds": 400.477427482605,
-            "last_used": 1756308985.195137
+            "total_seconds": 2110.389143705368,
+            "last_used": 1756322988.8524718
         },
         "pycharm64.exe": {
             "total_seconds": 70.87451410293579,
             "last_used": 1756308368.9492133
         },
         "YouTube Music.exe": {
-            "total_seconds": 4.00130558013916,
-            "last_used": 1756307847.3346536
+            "total_seconds": 130.63355255126953,
+            "last_used": 1756314581.2057009
         },
         "Discord.exe": {
-            "total_seconds": 24.004192352294922,
-            "last_used": 1756307961.4327686
+            "total_seconds": 34.99817395210266,
+            "last_used": 1756314509.7693517
         },
         "Telegram.exe": {
-            "total_seconds": 36.355135917663574,
-            "last_used": 1756307999.7881975
+            "total_seconds": 385.84594440460205,
+            "last_used": 1756322312.4680607
         },
         "Cursor.exe": {
-            "total_seconds": 293.16947865486145,
-            "last_used": 1756308512.1643386
+            "total_seconds": 2225.7163274288177,
+            "last_used": 1756322810.6200426
+        },
+        "msedge.exe": {
+            "total_seconds": 2.000342845916748,
+            "last_used": 1756319941.09234
+        },
+        "PowerToys.PowerLauncher.exe": {
+            "total_seconds": 8.00278615951538,
+            "last_used": 1756322288.44201
+        },
+        "explorer.exe": {
+            "total_seconds": 4.0008156299591064,
+            "last_used": 1756322838.6268868
         }
     }
 }

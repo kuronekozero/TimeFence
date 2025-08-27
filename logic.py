@@ -13,6 +13,7 @@ from settings_ui import PasswordInputDialog # Import PasswordInputDialog
 from notifications import NotificationManager # Import notification system
 from translator import Translator # Import Translator
 from secure_settings import SecureSettingsManager # Import secure settings manager
+from keyword_filter import get_keyword_filter # Import keyword filter
 
 BLOCKED_STATE_FILE = "blocked_state.json"
 USAGE_DATA_FILE = "usage_data.json"
@@ -557,11 +558,25 @@ class AppLogic:
 
         # --- 2. Check for time limit blocks ---
         # (This part is similar to your old method but integrated here)
+        keyword_filter = get_keyword_filter()
+        
         for app, limit_info in self.blocked_apps.items():
-            # If app is already blocked for today, add to close list and continue
+            # If app is already blocked for today, check blocking mode
             if self.blocked_for_today.get(app) == datetime.date.today().isoformat():
                 if app in running_processes:
-                    apps_to_close.add(app)
+                    # Check if we should block the entire app or only when keywords match
+                    if keyword_filter.should_block_app_completely(app):
+                        # Full app blocking mode
+                        apps_to_close.add(app)
+                    else:
+                        # Keyword-only blocking mode - only block if keywords match current window
+                        current_window_title = self._get_current_window_title_for_app(app)
+                        if current_window_title and not keyword_filter.should_track_app(app, current_window_title):
+                            # Keywords don't match, so we can use the app
+                            pass
+                        else:
+                            # Keywords match, so block the app
+                            apps_to_close.add(app)
                 continue
 
             # Check if usage exceeds limit
@@ -590,6 +605,41 @@ class AppLogic:
         # --- 3. Close all apps identified for blocking ---
         for app_name in apps_to_close:
             self._close_application(app_name)
+    
+    def _get_current_window_title_for_app(self, app_name):
+        """
+        Get the current window title for a specific running application.
+        
+        Args:
+            app_name: Name of the application
+            
+        Returns:
+            str: Window title if found, None otherwise
+        """
+        try:
+            import win32gui
+            import win32process
+            
+            def enum_windows_callback(hwnd, result):
+                try:
+                    _, pid = win32process.GetWindowThreadProcessId(hwnd)
+                    process = psutil.Process(pid)
+                    if process.name() == app_name:
+                        window_title = win32gui.GetWindowText(hwnd)
+                        if window_title:  # Only add non-empty titles
+                            result.append(window_title)
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    pass
+            
+            window_titles = []
+            win32gui.EnumWindows(enum_windows_callback, window_titles)
+            
+            # Return the first window title found for this app
+            return window_titles[0] if window_titles else None
+            
+        except Exception as e:
+            print(f"Warning: Error getting window title for {app_name}: {e}")
+            return None
 
     def add_schedule(self, app_names, date, start_time, end_time, is_recurring=False, 
                     repeat_everyday=False, repeat_days=None, recurring_group_id=None):

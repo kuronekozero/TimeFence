@@ -60,10 +60,39 @@ class ActivityTracker:
     def _update_time_spent(self):
         if self.current_start_time and not self.is_afk and self.current_app_name:
             duration = time.time() - self.current_start_time
-            with self.lock:
-                self.app_times[self.current_app_name]["total_seconds"] += duration
-                self.app_times[self.current_app_name]["last_used"] = time.time()
+            
+            # Check if we should track time for this app based on keyword filtering
+            should_track = self._should_track_time_for_current_app()
+            
+            if should_track:
+                with self.lock:
+                    self.app_times[self.current_app_name]["total_seconds"] += duration
+                    self.app_times[self.current_app_name]["last_used"] = time.time()
+            
             self.current_start_time = time.time()
+    
+    def _should_track_time_for_current_app(self):
+        """
+        Determine if time should be tracked for the current app based on keyword filtering.
+        
+        Returns:
+            bool: True if time should be tracked, False otherwise
+        """
+        if not self.current_app_name:
+            return False
+        
+        try:
+            # Import here to avoid circular dependency
+            from keyword_filter import get_keyword_filter
+            keyword_filter = get_keyword_filter()
+            
+            # Check if this app should be tracked based on keywords
+            return keyword_filter.should_track_app(self.current_app_name, self.current_window_title)
+            
+        except Exception as e:
+            # If there's any error with keyword filtering, default to tracking
+            print(f"Warning: Error in keyword filtering: {e}")
+            return True
 
     def update_afk_settings(self, settings):
         """Updates AFK settings dynamically."""
@@ -110,11 +139,17 @@ class ActivityTracker:
 
         if self.current_app_name and self.current_start_time and not self.is_afk:
             current_duration = time.time() - self.current_start_time
-            # Ensure the current app's data is also up-to-date
-            if self.current_app_name not in usage_summary:
-                usage_summary[self.current_app_name] = {"total_seconds": 0.0, "last_used": 0.0}
-            usage_summary[self.current_app_name]["total_seconds"] += current_duration
-            usage_summary[self.current_app_name]["last_used"] = time.time() # Update last used for active app
+            
+            # IMPORTANT: Check keyword filtering before adding current session time
+            should_track_current = self._should_track_time_for_current_app()
+            
+            if should_track_current:
+                # Ensure the current app's data is also up-to-date
+                if self.current_app_name not in usage_summary:
+                    usage_summary[self.current_app_name] = {"total_seconds": 0.0, "last_used": 0.0}
+                
+                usage_summary[self.current_app_name]["total_seconds"] += current_duration
+                usage_summary[self.current_app_name]["last_used"] = time.time() # Update last used for active app
 
         return usage_summary
 

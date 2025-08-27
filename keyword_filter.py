@@ -1,0 +1,259 @@
+# FILE: keyword_filter.py
+"""
+Keyword Filter Module for Activity Blocker
+
+This module provides functionality to filter application usage based on window title keywords.
+It supports case-sensitive/insensitive matching and partial blocking modes.
+"""
+
+import re
+import json
+from typing import List, Dict, Any, Tuple
+
+
+class KeywordFilter:
+    """
+    Handles keyword-based filtering for application time tracking.
+    
+    This class determines whether an application should be tracked based on
+    keywords found in the window title, with support for various matching modes.
+    """
+    
+    def __init__(self):
+        """Initialize the keyword filter with default settings."""
+        self.app_keyword_configs = {}  # Dictionary to store keyword configurations per app
+        self.load_configurations()
+    
+    def load_configurations(self):
+        """Load keyword configurations from file."""
+        try:
+            with open("keyword_configs.json", "r", encoding="utf-8") as f:
+                self.app_keyword_configs = json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError):
+            # If file doesn't exist or is corrupted, start with empty configurations
+            self.app_keyword_configs = {}
+    
+    def save_configurations(self):
+        """Save keyword configurations to file."""
+        try:
+            with open("keyword_configs.json", "w", encoding="utf-8") as f:
+                json.dump(self.app_keyword_configs, f, indent=4, ensure_ascii=False)
+        except Exception as e:
+            print(f"Error saving keyword configurations: {e}")
+    
+    def set_app_keywords(self, app_name: str, keywords: List[str], case_sensitive: bool = False, 
+                        block_mode: str = "full_app") -> bool:
+        """
+        Set keyword configuration for a specific application.
+        
+        Args:
+            app_name: Name of the application (e.g., "Telegram.exe")
+            keywords: List of keywords/phrases to match in window titles
+            case_sensitive: Whether matching should be case-sensitive
+            block_mode: "full_app" blocks entire app when timer expires, 
+                       "keyword_only" blocks only when keywords are matched
+        
+        Returns:
+            bool: True if configuration was saved successfully
+        """
+        if not app_name or not isinstance(keywords, list):
+            return False
+        
+        # Clean up keywords - remove empty strings and duplicates
+        cleaned_keywords = list(set(keyword.strip() for keyword in keywords if keyword.strip()))
+        
+        if not cleaned_keywords:
+            # If no valid keywords, remove the configuration
+            if app_name in self.app_keyword_configs:
+                del self.app_keyword_configs[app_name]
+        else:
+            self.app_keyword_configs[app_name] = {
+                "keywords": cleaned_keywords,
+                "case_sensitive": case_sensitive,
+                "block_mode": block_mode,
+                "enabled": True
+            }
+        
+        self.save_configurations()
+        return True
+    
+    def get_app_keywords(self, app_name: str) -> Dict[str, Any]:
+        """
+        Get keyword configuration for a specific application.
+        
+        Args:
+            app_name: Name of the application
+            
+        Returns:
+            dict: Configuration dictionary with keywords, case_sensitive, block_mode, enabled
+        """
+        return self.app_keyword_configs.get(app_name, {
+            "keywords": [],
+            "case_sensitive": False,
+            "block_mode": "full_app",
+            "enabled": False
+        })
+    
+    def remove_app_keywords(self, app_name: str) -> bool:
+        """
+        Remove keyword configuration for a specific application.
+        
+        Args:
+            app_name: Name of the application
+            
+        Returns:
+            bool: True if configuration was removed successfully
+        """
+        if app_name in self.app_keyword_configs:
+            del self.app_keyword_configs[app_name]
+            self.save_configurations()
+            return True
+        return False
+    
+    def should_track_app(self, app_name: str, window_title: str) -> bool:
+        """
+        Determine if an application should be tracked based on its window title.
+        
+        Args:
+            app_name: Name of the application (e.g., "Telegram.exe")
+            window_title: Current window title
+            
+        Returns:
+            bool: True if the app should be tracked (timer should run)
+        """
+        # If no keyword configuration exists for this app, always track
+        if app_name not in self.app_keyword_configs:
+            return True
+        
+        config = self.app_keyword_configs[app_name]
+        
+        # If keyword filtering is disabled for this app, always track
+        if not config.get("enabled", False):
+            return True
+        
+        # If no keywords are configured, always track
+        keywords = config.get("keywords", [])
+        if not keywords:
+            return True
+        
+        # If no window title provided, don't track (can't match keywords)
+        if not window_title:
+            return False
+        
+        # Check if any keyword matches the window title
+        case_sensitive = config.get("case_sensitive", False)
+        
+        for keyword in keywords:
+            if self._keyword_matches_title(keyword, window_title, case_sensitive):
+                return True
+        
+        # No keywords matched
+        return False
+    
+    def _keyword_matches_title(self, keyword: str, title: str, case_sensitive: bool) -> bool:
+        """
+        Check if a keyword matches a window title.
+        
+        Args:
+            keyword: Keyword to search for
+            title: Window title to search in
+            case_sensitive: Whether to perform case-sensitive matching
+            
+        Returns:
+            bool: True if keyword is found in title
+        """
+        if not keyword or not title:
+            return False
+        
+        # Clean up strings by removing invisible Unicode characters and extra whitespace
+        import unicodedata
+        
+        def clean_string(s):
+            # Remove Unicode control characters and direction marks
+            cleaned = ''.join(char for char in s if unicodedata.category(char) != 'Cf')
+            # Normalize whitespace
+            return ' '.join(cleaned.split())
+        
+        # Clean and prepare strings for comparison
+        clean_keyword = clean_string(keyword)
+        clean_title = clean_string(title)
+        
+        search_keyword = clean_keyword if case_sensitive else clean_keyword.lower()
+        search_title = clean_title if case_sensitive else clean_title.lower()
+        
+        # Simple substring search
+        return search_keyword in search_title
+    
+    def should_block_app_completely(self, app_name: str) -> bool:
+        """
+        Determine if an app should be blocked completely when timer expires,
+        or only when specific keywords are matched.
+        
+        Args:
+            app_name: Name of the application
+            
+        Returns:
+            bool: True if entire app should be blocked, False if only keyword-specific blocking
+        """
+        if app_name not in self.app_keyword_configs:
+            return True  # Default behavior: block entire app
+        
+        config = self.app_keyword_configs[app_name]
+        return config.get("block_mode", "full_app") == "full_app"
+    
+    def get_all_configured_apps(self) -> List[str]:
+        """
+        Get list of all applications that have keyword configurations.
+        
+        Returns:
+            list: List of application names
+        """
+        return list(self.app_keyword_configs.keys())
+    
+    def is_app_configured(self, app_name: str) -> bool:
+        """
+        Check if an application has keyword configuration.
+        
+        Args:
+            app_name: Name of the application
+            
+        Returns:
+            bool: True if app has keyword configuration
+        """
+        return app_name in self.app_keyword_configs and self.app_keyword_configs[app_name].get("enabled", False)
+    
+    def get_app_summary(self, app_name: str) -> str:
+        """
+        Get a human-readable summary of the app's keyword configuration.
+        
+        Args:
+            app_name: Name of the application
+            
+        Returns:
+            str: Summary text describing the configuration
+        """
+        if not self.is_app_configured(app_name):
+            return "No keyword filtering"
+        
+        config = self.app_keyword_configs[app_name]
+        keywords = config.get("keywords", [])
+        case_sensitive = config.get("case_sensitive", False)
+        block_mode = config.get("block_mode", "full_app")
+        
+        if not keywords:
+            return "No keywords configured"
+        
+        keyword_text = f"{len(keywords)} keyword(s)"
+        case_text = "case-sensitive" if case_sensitive else "case-insensitive"
+        block_text = "blocks entire app" if block_mode == "full_app" else "blocks keywords only"
+        
+        return f"{keyword_text}, {case_text}, {block_text}"
+
+
+# Global instance for easy access
+keyword_filter = KeywordFilter()
+
+
+def get_keyword_filter() -> KeywordFilter:
+    """Get the global keyword filter instance."""
+    return keyword_filter
