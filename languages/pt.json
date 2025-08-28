@@ -136,8 +136,20 @@
     "autostart_enabled_description": "A aplicação será iniciada automaticamente ao ligar o Windows",
     "autostart_disabled_description": "A aplicação terá de ser iniciada manualmente",
 
-
     "save_settings_button": "💾 Guardar Todas as Definições",
+
+    "background_run_card_title": "Execução em segundo plano",
+    "background_run_card_subtitle": "Controle o comportamento da aplicação ao fechá-la",
+    "enable_background_run_checkbox": "🔄 Executar em segundo plano ao fechar a janela",
+    "background_run_enabled_description": "Quando ativado, ao fechar a janela a aplicação será minimizada para a bandeja do sistema em vez de encerrar totalmente. A aplicação continuará a registar o tempo e a enviar notificações.",
+    "background_run_disabled_description": "Quando desativado, ao fechar a janela a aplicação será encerrada completamente e a monitorização será interrompida.",
+
+    "tray_menu_show": "Mostrar Activity Blocker",
+    "tray_menu_settings": "Definições",
+    "tray_menu_exit": "Sair",
+    "tray_tooltip": "Activity Blocker — a ser executado em segundo plano",
+    "tray_notification_title": "Activity Blocker",
+    "tray_notification_message": "A aplicação foi minimizada para a bandeja do sistema. Clique com o botão direito no ícone da bandeja para aceder às opções.",
 
     "unsaved_changes_title": "Alterações não Guardadas",
     "unsaved_changes_prompt": "Tem alterações por guardar. Deseja guardá-las?",

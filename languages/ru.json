@@ -80,7 +80,6 @@
     "keyword_dialog_duplicate_keyword_title": "Дубликат ключевого слова",
     "keyword_dialog_duplicate_keyword_message": "Ключевое слово '{keyword}' уже есть в списке.",
 
-
     "settings_title": "⚙️ Настройки Приложения",
     "settings_subtitle": "Настройте ваши предпочтения и параметры безопасности",
     "password_dialog_title": "Введите пароль",
@@ -136,8 +135,21 @@
     "autostart_enabled_description": "Приложение будет автоматически запускаться при включении Windows",
     "autostart_disabled_description": "Приложение нужно запускать вручную",
 
-
     "save_settings_button": "💾 Сохранить Все Настройки",
+
+    "background_run_card_title": "Фоновый режим",
+    "background_run_card_subtitle": "Управляйте поведением приложения при закрытии",
+    "enable_background_run_checkbox": "🔄 Работать в фоне при закрытии окна",
+    "background_run_enabled_description": "Если включено, при закрытии окна приложение будет сворачиваться в системный трей вместо полного выхода. Приложение продолжит отслеживать время и отправлять уведомления.",
+    "background_run_disabled_description": "Если выключено, при закрытии окна приложение полностью завершит работу и остановит отслеживание.",
+
+    "tray_menu_show": "Показать Activity Blocker",
+    "tray_menu_settings": "Настройки",
+    "tray_menu_exit": "Выход",
+    "tray_tooltip": "Activity Blocker — работает в фоне",
+    "tray_notification_title": "Activity Blocker",
+    "tray_notification_message": "Приложение свернуто в системный трей. Щёлкните правой кнопкой по значку в трее для доступа к параметрам.",
+
 
     "unsaved_changes_title": "Несохраненные Изменения",
     "unsaved_changes_prompt": "У вас есть несохраненные изменения. Хотите сохранить их?",

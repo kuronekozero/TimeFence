@@ -136,8 +136,20 @@
     "autostart_enabled_description": "L’application se lancera automatiquement au démarrage de Windows",
     "autostart_disabled_description": "L’application devra être lancée manuellement",
 
-
     "save_settings_button": "💾 Enregistrer tous les paramètres",
+
+    "background_run_card_title": "Exécution en arrière-plan",
+    "background_run_card_subtitle": "Contrôlez le comportement de l’application lors de sa fermeture",
+    "enable_background_run_checkbox": "🔄 Exécuter en arrière-plan lors de la fermeture de la fenêtre",
+    "background_run_enabled_description": "Si activé, la fermeture de la fenêtre minimisera l’application dans la barre d’état système au lieu de la quitter complètement. L’application continuera à suivre le temps et à envoyer des notifications.",
+    "background_run_disabled_description": "Si désactivé, la fermeture de la fenêtre fermera complètement l’application et arrêtera tout suivi.",
+
+    "tray_menu_show": "Afficher Activity Blocker",
+    "tray_menu_settings": "Paramètres",
+    "tray_menu_exit": "Quitter",
+    "tray_tooltip": "Activity Blocker — en cours d’exécution en arrière-plan",
+    "tray_notification_title": "Activity Blocker",
+    "tray_notification_message": "L’application a été minimisée dans la barre d’état système. Cliquez avec le bouton droit sur l’icône de la barre pour accéder aux options.",
 
     "unsaved_changes_title": "Modifications non enregistrées",
     "unsaved_changes_prompt": "Vous avez des modifications non enregistrées. Voulez-vous les sauvegarder ?",

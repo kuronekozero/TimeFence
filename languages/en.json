@@ -135,6 +135,19 @@
     "autostart_enabled_description": "Application will start automatically when Windows boots",
     "autostart_disabled_description": "Application will need to be started manually",
 
+    "background_run_card_title": "Background Operation",
+    "background_run_card_subtitle": "Control how the application behaves when closed",
+    "enable_background_run_checkbox": "🔄 Run in background when closing the window",
+    "background_run_enabled_description": "When enabled, closing the window will minimize the app to system tray instead of fully exiting. The app will continue tracking time and sending notifications.",
+    "background_run_disabled_description": "When disabled, closing the window will completely exit the application and stop all tracking.",
+
+    "tray_menu_show": "Show Activity Blocker",
+    "tray_menu_settings": "Settings",
+    "tray_menu_exit": "Exit",
+    "tray_tooltip": "Activity Blocker - Running in background",
+    "tray_notification_title": "Activity Blocker",
+    "tray_notification_message": "App minimized to system tray. Right-click the tray icon to access options.",
+
     "save_settings_button": "💾 Save All Settings",
 
     "unsaved_changes_title": "Unsaved Changes",

@@ -187,6 +187,7 @@ class SettingsUI(ctk.CTkFrame):
         self._create_password_settings_card()
         self._create_language_settings_card()
         self._create_autostart_settings_card()
+        self._create_background_run_settings_card()
         self._create_action_buttons()
 
     def _create_notification_settings_card(self):
@@ -709,6 +710,63 @@ class SettingsUI(ctk.CTkFrame):
                 text_color=TEXT_MUTED
             )
 
+    def _create_background_run_settings_card(self):
+        """Creates the background run settings card with modern styling."""
+        # Main card container
+        background_card = ctk.CTkFrame(self.scrollable_frame, fg_color=BG_CARD, corner_radius=16,
+                                     border_width=1, border_color=BORDER_LIGHT)
+        background_card.grid(row=6, column=0, padx=32, pady=(16, 16), sticky="ew")
+        background_card.grid_columnconfigure(0, weight=1)
+
+        # Card header
+        header_frame = ctk.CTkFrame(background_card, fg_color="transparent")
+        header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
+        
+        header_icon = ctk.CTkLabel(header_frame, text="🔄", font=self.font_heading)
+        header_icon.grid(row=0, column=0, sticky="w")
+        
+        header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("background_run_card_title"),
+                                   font=self.font_heading, text_color=TEXT_PRIMARY)
+        header_title.grid(row=0, column=1, sticky="w", padx=(12, 0))
+        
+        header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("background_run_card_subtitle"),
+                                      font=self.font_body_medium, text_color=TEXT_MUTED)
+        header_subtitle.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
+
+        # Settings content
+        content_frame = ctk.CTkFrame(background_card, fg_color=BG_PANEL, corner_radius=12)
+        content_frame.grid(row=1, column=0, padx=24, pady=(0, 24), sticky="ew")
+        content_frame.grid_columnconfigure(0, weight=1)
+
+        # Background run enable checkbox
+        self.background_run_enabled_var = ctk.BooleanVar(value=False)
+        self.background_run_checkbox = ctk.CTkCheckBox(content_frame, text=self.translator.translate("enable_background_run_checkbox"),
+                                                      variable=self.background_run_enabled_var, command=self._toggle_background_run_description,
+                                                      font=self.font_body, text_color=TEXT_SECONDARY,
+                                                      checkbox_height=20, checkbox_width=20, border_width=2,
+                                                      fg_color=PRIMARY_PURPLE, hover_color=PRIMARY_PURPLE_HOVER,
+                                                      corner_radius=6)
+        self.background_run_checkbox.grid(row=0, column=0, padx=20, pady=(20, 16), sticky="w")
+
+        # Description label that changes based on background run state
+        self.background_run_description_label = ctk.CTkLabel(content_frame, text=self.translator.translate("background_run_disabled_description"),
+                                                            font=self.font_body_medium, text_color=TEXT_MUTED,
+                                                            wraplength=400)
+        self.background_run_description_label.grid(row=1, column=0, padx=20, pady=(0, 20), sticky="w")
+
+    def _toggle_background_run_description(self):
+        """Update the description label based on background run checkbox state."""
+        if self.background_run_enabled_var.get():
+            self.background_run_description_label.configure(
+                text=self.translator.translate("background_run_enabled_description"),
+                text_color=TEXT_SECONDARY
+            )
+        else:
+            self.background_run_description_label.configure(
+                text=self.translator.translate("background_run_disabled_description"),
+                text_color=TEXT_MUTED
+            )
+
     def _initialize_autostart_state(self):
         """Check the current system autostart state and sync with UI."""
         try:
@@ -729,7 +787,7 @@ class SettingsUI(ctk.CTkFrame):
         """Creates the action buttons section with modern styling."""
         # Action buttons container
         action_frame = ctk.CTkFrame(self.scrollable_frame, fg_color="transparent")
-        action_frame.grid(row=6, column=0, padx=32, pady=(16, 32), sticky="ew") # Changed row to 6
+        action_frame.grid(row=7, column=0, padx=32, pady=(16, 32), sticky="ew") # Changed row to 7
         action_frame.grid_columnconfigure(1, weight=1)
 
         # Save button
@@ -751,6 +809,7 @@ class SettingsUI(ctk.CTkFrame):
         self._toggle_daily_reset_entries()  # Set initial state for daily reset entries
         self._toggle_password_entries()  # Set initial state for password entries
         self._toggle_autostart_description()  # Set initial state for autostart description
+        self._toggle_background_run_description()  # Set initial state for background run description
         # No specific toggle needed for settings_password_checkbox as it doesn't enable/disable other widgets
 
         self._has_unsaved_changes = False  # Initialize the dirty flag
@@ -923,6 +982,7 @@ class SettingsUI(ctk.CTkFrame):
                 "hashed_password": hashed_password_to_save,
                 "settings_password_enabled": self.settings_password_enabled_var.get(),
                 "autostart_enabled": self.autostart_enabled_var.get(),
+                "background_run_enabled": self.background_run_enabled_var.get(),
                 "language": language_code
             }
 
@@ -1009,6 +1069,9 @@ class SettingsUI(ctk.CTkFrame):
 
             # Load autostart settings
             self.autostart_enabled_var.set(settings.get("autostart_enabled", False))
+            
+            # Load background run settings
+            self.background_run_enabled_var.set(settings.get("background_run_enabled", False))
 
         except Exception as e:
             print(f"Error loading settings: {e}. Using default settings.")
@@ -1046,6 +1109,9 @@ class SettingsUI(ctk.CTkFrame):
         
         # Default autostart settings (disabled by default)
         self.autostart_enabled_var.set(False)
+        
+        # Default background run settings (disabled by default)
+        self.background_run_enabled_var.set(False)
 
         self._has_unsaved_changes = False # Ensure flag is false after setting defaults
 
@@ -1069,6 +1135,7 @@ class SettingsUI(ctk.CTkFrame):
         self.settings_password_enabled_var.trace_add("write", self._on_setting_changed)
         self.language_display_var.trace_add("write", self._on_setting_changed) # Bind display variable
         self.autostart_enabled_var.trace_add("write", self._on_setting_changed)
+        self.background_run_enabled_var.trace_add("write", self._on_setting_changed)
 
     def has_unsaved_changes(self):
         return self._has_unsaved_changes

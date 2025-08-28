@@ -16,6 +16,7 @@ from scheduler import SchedulerUI # Import SchedulerUI directly
 from about import AboutUI # Import AboutUI
 from keyword_config_dialog import show_keyword_config_dialog # Import keyword configuration dialog
 from keyword_filter import get_keyword_filter # Import keyword filter
+from minimize_to_tray import MinimizeToTrayManager # Import minimize to tray functionality
 
 # --- Style Constants ---
 # 🎨 Modern Color Palette with Gradients
@@ -100,6 +101,13 @@ class App(ctk.CTk):
         self._configure_grid()
         self._create_main_layout()
 
+        # --- Initialize Minimize to Tray Manager ---
+        self.tray_manager = None
+        try:
+            self.tray_manager = MinimizeToTrayManager(self, self.translator.translate)
+        except Exception as e:
+            print(f"Warning: System tray functionality not available: {e}")
+        
         # --- Start Tracker ---
         self.logic.start_tracker()
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
@@ -322,6 +330,10 @@ class App(ctk.CTk):
         self.current_view = self._settings_content_frame
         self.current_view.grid(row=0, column=0, sticky="nsew")
 
+    def show_settings(self):
+        """Public method to show settings (for tray manager)."""
+        self.show_settings_view()
+
     def show_scheduler_view(self):
         if not self._clear_main_content():
             return # User chose to return to settings
@@ -506,7 +518,8 @@ class App(ctk.CTk):
         self.update_tracked_apps_display()
 
     def on_closing(self):
-        """Handles application closing, checking for unsaved settings."""
+        """Handles application closing, checking for unsaved settings and minimize to tray setting."""
+        # Check for unsaved settings first
         if hasattr(self, '_settings_content_frame') and self._settings_content_frame.winfo_exists():
             if self._settings_content_frame.has_unsaved_changes():
                 result = self._settings_content_frame.show_unsaved_changes_dialog()
@@ -517,8 +530,42 @@ class App(ctk.CTk):
                     return
                 # If "discard", proceed to close without saving
 
-        self.logic.stop_tracker()
-        self.destroy()
+        # Check if minimize to tray is enabled
+        all_settings = self.logic.get_all_settings()
+        background_run_enabled = all_settings.get("background_run_enabled", False)
+        
+        if background_run_enabled and self.tray_manager and self.tray_manager.is_tray_available():
+            # Minimize to tray instead of closing
+            try:
+                self.tray_manager.minimize_to_tray()
+                return  # Don't actually close the application
+            except Exception as e:
+                print(f"Error minimizing to tray: {e}")
+                # If tray fails, fall back to normal closing
+                messagebox.showwarning(
+                    "Tray Error", 
+                    "Could not minimize to system tray. The application will close normally."
+                )
+        
+        # Normal application closing
+        self._quit_application()
+
+    def _quit_application(self):
+        """Completely quit the application, cleaning up resources."""
+        try:
+            # Clean up tray resources if they exist
+            if hasattr(self, 'tray_manager') and self.tray_manager:
+                self.tray_manager.cleanup()
+            
+            # Stop the tracker
+            self.logic.stop_tracker()
+            
+            # Destroy the window
+            self.destroy()
+        except Exception as e:
+            print(f"Error during application quit: {e}")
+            # Force quit if there's an error
+            sys.exit(0)
 
     def handle_set_limit_button(self):
         """Called when the 'Set Limit' button is clicked. Now passes the checkbox state."""

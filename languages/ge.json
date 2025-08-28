@@ -136,6 +136,18 @@
     "autostart_enabled_description": "Die Anwendung wird beim Start von Windows automatisch ausgeführt",
     "autostart_disabled_description": "Die Anwendung muss manuell gestartet werden",
 
+    "background_run_card_title": "Hintergrundausführung",
+    "background_run_card_subtitle": "Steuern Sie das Verhalten der Anwendung beim Schließen",
+    "enable_background_run_checkbox": "🔄 Beim Schließen des Fensters im Hintergrund weiter ausführen",
+    "background_run_enabled_description": "Wenn aktiviert, wird die Anwendung beim Schließen des Fensters in den Systemtray minimiert, anstatt vollständig beendet zu werden. Die Anwendung verfolgt weiterhin die Zeit und sendet Benachrichtigungen.",
+    "background_run_disabled_description": "Wenn deaktiviert, wird die Anwendung beim Schließen des Fensters vollständig beendet und die Verfolgung gestoppt.",
+
+    "tray_menu_show": "Activity Blocker anzeigen",
+    "tray_menu_settings": "Einstellungen",
+    "tray_menu_exit": "Beenden",
+    "tray_tooltip": "Activity Blocker — läuft im Hintergrund",
+    "tray_notification_title": "Activity Blocker",
+    "tray_notification_message": "Die Anwendung wurde in den Systemtray minimiert. Klicken Sie mit der rechten Maustaste auf das Tray-Symbol, um auf die Optionen zuzugreifen.",
 
     "save_settings_button": "💾 Alle Einstellungen speichern",
 
