@@ -1,33 +1,33 @@
 {
-    "last_usage_save_timestamp": "2025-08-28T13:57:22.081222",
+    "last_usage_save_timestamp": "2025-08-28T23:19:37.106670",
     "usage": {
         "python.exe": {
-            "total_seconds": 434.0527038574219,
-            "last_used": 1756378641.584902
+            "total_seconds": 879.4962873458862,
+            "last_used": 1756412376.3234046
         },
         "pycharm64.exe": {
             "total_seconds": 16.016697883605957,
             "last_used": 1756378600.5779254
         },
         "YouTube Music.exe": {
-            "total_seconds": 23.15087866783142,
-            "last_used": 1756378620.5831506
+            "total_seconds": 95.83232879638672,
+            "last_used": 1756398890.9443326
         },
         "Discord.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756325169.24008
+            "total_seconds": 72.65682291984558,
+            "last_used": 1756403896.786252
         },
         "Telegram.exe": {
             "total_seconds": 0.0,
             "last_used": 1756322312.4680607
         },
         "Cursor.exe": {
-            "total_seconds": 88.01548194885254,
-            "last_used": 1756374942.931712
+            "total_seconds": 422.50309205055237,
+            "last_used": 1756398892.966062
         },
         "msedge.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756319941.09234
+            "total_seconds": 3212.30246257782,
+            "last_used": 1756404457.2331758
         },
         "PowerToys.PowerLauncher.exe": {
             "total_seconds": 0.0,
@@ -38,12 +38,16 @@
             "last_used": 1756322838.6268868
         },
         "seelen-ui.exe": {
-            "total_seconds": 10.749297380447388,
-            "last_used": 1756378623.3300564
+            "total_seconds": 12.749679327011108,
+            "last_used": 1756392669.915264
         },
         "Obsidian.exe": {
-            "total_seconds": 6.0010809898376465,
-            "last_used": 1756378614.581978
+            "total_seconds": 268.0547778606415,
+            "last_used": 1756393502.0890355
+        },
+        "firefox.exe": {
+            "total_seconds": 310.06376028060913,
+            "last_used": 1756405285.3798292
         }
     }
 }

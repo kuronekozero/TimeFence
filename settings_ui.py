@@ -152,6 +152,9 @@ class SettingsUI(ctk.CTkFrame):
         
         # --- Scrollable Content Container ---
         self._create_scrollable_content()
+        
+        # --- Floating Save Button (appears when not at bottom) ---
+        self._create_floating_save_button()
 
     def _create_page_header(self):
         """Creates a modern page header with title and description."""
@@ -189,6 +192,9 @@ class SettingsUI(ctk.CTkFrame):
         self._create_autostart_settings_card()
         self._create_background_run_settings_card()
         self._create_action_buttons()
+        
+        # Bind scroll events to control floating save button visibility
+        self._setup_scroll_detection()
 
     def _create_notification_settings_card(self):
         """Creates the advanced notification settings card with sound and multiple notifications."""
@@ -784,22 +790,15 @@ class SettingsUI(ctk.CTkFrame):
             print(f"Error checking autostart state: {e}")
 
     def _create_action_buttons(self):
-        """Creates the action buttons section with modern styling."""
-        # Action buttons container
-        action_frame = ctk.CTkFrame(self.scrollable_frame, fg_color="transparent")
-        action_frame.grid(row=7, column=0, padx=32, pady=(16, 32), sticky="ew") # Changed row to 7
-        action_frame.grid_columnconfigure(1, weight=1)
+        """Creates the status feedback section (save button removed since we have floating button)."""
+        # Status container (no save button since we have floating button)
+        status_frame = ctk.CTkFrame(self.scrollable_frame, fg_color="transparent")
+        status_frame.grid(row=7, column=0, padx=32, pady=(16, 32), sticky="ew") # Changed row to 7
+        status_frame.grid_columnconfigure(0, weight=1)
 
-        # Save button
-        self.save_button = ctk.CTkButton(action_frame, text=self.translator.translate("save_settings_button"), command=self._save_settings,
-                                        font=self.font_button, fg_color=SUCCESS_GREEN,
-                                        hover_color=SUCCESS_GREEN_HOVER, corner_radius=12,
-                                        height=48, width=200)
-        self.save_button.grid(row=0, column=0, sticky="w")
-
-        # Status label (for feedback)
-        self.status_label = ctk.CTkLabel(action_frame, text="", font=self.font_body_medium, text_color=TEXT_MUTED)
-        self.status_label.grid(row=0, column=1, padx=(20, 0), sticky="w")
+        # Status label (for feedback) - centered since no save button
+        self.status_label = ctk.CTkLabel(status_frame, text="", font=self.font_body_medium, text_color=TEXT_MUTED)
+        self.status_label.grid(row=0, column=0, sticky="ew")
 
         # Initialize settings and UI state after all components are created
         self.load_settings()
@@ -814,6 +813,77 @@ class SettingsUI(ctk.CTkFrame):
 
         self._has_unsaved_changes = False  # Initialize the dirty flag
         self._bind_widgets_for_changes()
+
+    def _create_floating_save_button(self):
+        """Creates a floating save button that appears when there's scrollable content."""
+        # Create floating button container (positioned absolutely)
+        self.floating_button_frame = ctk.CTkFrame(self, fg_color="transparent")
+        
+        # Floating save button (no shadow frame to avoid black background)
+        self.floating_save_button = ctk.CTkButton(
+            self.floating_button_frame,
+            text=self.translator.translate("save_settings_button"),
+            command=self._save_settings,
+            font=self.font_button,
+            fg_color=SUCCESS_GREEN,
+            hover_color=SUCCESS_GREEN_HOVER,
+            corner_radius=16,
+            height=48,
+            width=180
+        )
+        self.floating_save_button.grid(row=0, column=0)
+        
+        # Initially hide the floating button
+        self.floating_button_frame.place_forget()
+        self.floating_button_visible = False
+
+    def _setup_scroll_detection(self):
+        """Set up scroll event detection to show floating save button when content is scrollable."""
+        # Get the internal scrollable widget
+        scrollable_widget = self.scrollable_frame._parent_canvas
+        
+        # Bind mousewheel and scrollbar events
+        scrollable_widget.bind("<MouseWheel>", self._on_scroll_event)
+        scrollable_widget.bind("<Button-4>", self._on_scroll_event)  # Linux scroll up
+        scrollable_widget.bind("<Button-5>", self._on_scroll_event)  # Linux scroll down
+        
+        # Also bind to the scrollbar if it exists
+        if hasattr(self.scrollable_frame, '_scrollbar'):
+            self.scrollable_frame._scrollbar.bind("<ButtonRelease-1>", self._on_scroll_event)
+        
+        # Check initial state after a short delay to ensure everything is rendered
+        self.after(500, self._check_scroll_position)
+
+    def _on_scroll_event(self, event=None):
+        """Handle scroll events and update floating button visibility."""
+        # Use after_idle to ensure scroll position is updated
+        self.after_idle(self._check_scroll_position)
+
+    def _check_scroll_position(self):
+        """Check scroll position and show/hide floating save button accordingly."""
+        try:
+            # Get the scrollable canvas
+            canvas = self.scrollable_frame._parent_canvas
+            
+            # Get total content height and visible height
+            total_height = canvas.bbox("all")[3] if canvas.bbox("all") else 0
+            visible_height = canvas.winfo_height()
+            
+            # Show floating button if there's scrollable content (content is taller than visible area)
+            should_show = total_height > visible_height
+            
+            if should_show and not self.floating_button_visible:
+                self.floating_button_frame.place(relx=1.0, rely=1.0, anchor="se", x=-32, y=-32)
+                self.floating_button_visible = True
+            elif not should_show and self.floating_button_visible:
+                self.floating_button_frame.place_forget()
+                self.floating_button_visible = False
+                
+        except Exception as e:
+            # If there's any error in scroll detection, just hide the button
+            if self.floating_button_visible:
+                self.floating_button_frame.place_forget()
+                self.floating_button_visible = False
 
     def _toggle_notification_entries(self):
         """Toggle notification entries based on checkbox state with modern styling."""
