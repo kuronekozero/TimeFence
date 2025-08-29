@@ -1,20 +1,20 @@
 {
-    "last_usage_save_timestamp": "2025-08-28T23:19:37.106670",
+    "last_usage_save_timestamp": "2025-08-29T13:02:16.158891",
     "usage": {
         "python.exe": {
-            "total_seconds": 879.4962873458862,
-            "last_used": 1756412376.3234046
+            "total_seconds": 393.3239748477936,
+            "last_used": 1756461694.5529118
         },
         "pycharm64.exe": {
-            "total_seconds": 16.016697883605957,
+            "total_seconds": 0.0,
             "last_used": 1756378600.5779254
         },
         "YouTube Music.exe": {
-            "total_seconds": 95.83232879638672,
-            "last_used": 1756398890.9443326
+            "total_seconds": 1.3039829730987549,
+            "last_used": 1756461735.8646219
         },
         "Discord.exe": {
-            "total_seconds": 72.65682291984558,
+            "total_seconds": 0.0,
             "last_used": 1756403896.786252
         },
         "Telegram.exe": {
@@ -22,11 +22,11 @@
             "last_used": 1756322312.4680607
         },
         "Cursor.exe": {
-            "total_seconds": 422.50309205055237,
-            "last_used": 1756398892.966062
+            "total_seconds": 815.689239025116,
+            "last_used": 1756461634.4063032
         },
         "msedge.exe": {
-            "total_seconds": 3212.30246257782,
+            "total_seconds": 0.0,
             "last_used": 1756404457.2331758
         },
         "PowerToys.PowerLauncher.exe": {
@@ -38,15 +38,15 @@
             "last_used": 1756322838.6268868
         },
         "seelen-ui.exe": {
-            "total_seconds": 12.749679327011108,
+            "total_seconds": 0.0,
             "last_used": 1756392669.915264
         },
         "Obsidian.exe": {
-            "total_seconds": 268.0547778606415,
-            "last_used": 1756393502.0890355
+            "total_seconds": 40.00770688056946,
+            "last_used": 1756461734.5606291
         },
         "firefox.exe": {
-            "total_seconds": 310.06376028060913,
+            "total_seconds": 0.0,
             "last_used": 1756405285.3798292
         }
     }

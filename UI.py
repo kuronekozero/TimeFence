@@ -509,11 +509,12 @@ class App(ctk.CTk):
 
         # Empty State
         self.empty_state_frame = ctk.CTkFrame(self.tracked_apps_frame, fg_color="transparent")
+        self.empty_state_frame.grid_columnconfigure(0, weight=1)  # Allow column to expand
         self.empty_label = ctk.CTkLabel(self.empty_state_frame, 
                                        text=self.translator.translate("empty_state_text"),
                                        font=self.font_body, text_color=TEXT_MUTED,
                                        justify="center")
-        self.empty_label.grid(row=0, column=0, padx=32, pady=48)
+        self.empty_label.grid(row=0, column=0, padx=32, pady=48, sticky="ew")
 
         self.update_tracked_apps_display()
 

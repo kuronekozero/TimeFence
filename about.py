@@ -103,7 +103,7 @@ class AboutUI(ctk.CTkFrame):
         description = self.translator.translate("about_app_description")
         
         desc_label = ctk.CTkLabel(card, text=description, font=self.font_body,
-                                 text_color=TEXT_SECONDARY, wraplength=600, justify="left")
+                                 text_color=TEXT_SECONDARY, wraplength=600, justify="left", anchor="w")
         desc_label.grid(row=1, column=0, sticky="ew", padx=24, pady=(0, 24))
     
     def _create_features_card(self, parent):
@@ -151,7 +151,7 @@ class AboutUI(ctk.CTkFrame):
         dev_info = self.translator.translate("about_developer_description")
         
         dev_label = ctk.CTkLabel(card, text=dev_info, font=self.font_body,
-                                text_color=TEXT_SECONDARY, wraplength=600, justify="left")
+                                text_color=TEXT_SECONDARY, wraplength=600, justify="left", anchor="w")
         dev_label.grid(row=1, column=0, sticky="ew", padx=24, pady=(0, 16))
         
         # Contact info

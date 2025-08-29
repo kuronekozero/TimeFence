@@ -121,7 +121,7 @@
     "confirm_password_placeholder": "Neues Passwort bestätigen",
     "require_password_for_settings_checkbox": "🔒 Passwort für den Zugriff auf Einstellungen erforderlich",
 
-    "language_settings_title": "🌐 Spracheinstellungen",
+    "language_settings_title": "Spracheinstellungen",
     "language_settings_subtitle": "Wählen Sie die bevorzugte Sprache der Anwendung",
     "language_option_english": "English (Englisch)",
     "language_option_russian": "Русский (Russisch)",

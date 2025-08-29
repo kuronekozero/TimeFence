@@ -207,13 +207,14 @@ class SettingsUI(ctk.CTkFrame):
         # Card header
         header_frame = ctk.CTkFrame(notification_card, fg_color="transparent")
         header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
+        header_frame.grid_columnconfigure(1, weight=1)
         
         header_icon = ctk.CTkLabel(header_frame, text="🔔", font=self.font_heading)
         header_icon.grid(row=0, column=0, sticky="w")
         
         header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("notifications_card_title"),
                                    font=self.font_heading, text_color=TEXT_PRIMARY)
-        header_title.grid(row=0, column=1, sticky="w", padx=(12, 0))
+        header_title.grid(row=0, column=1, sticky="w", padx=(8, 0))
         
         header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("notifications_card_subtitle"),
                                       font=self.font_body_medium, text_color=TEXT_MUTED)
@@ -318,7 +319,8 @@ class SettingsUI(ctk.CTkFrame):
         remove_button = ctk.CTkButton(time_container, text="🗑️", width=32, height=32,
                                      command=lambda idx=index: self._remove_notification_time(idx),
                                      font=self.font_button, fg_color=DANGER_RED,
-                                     hover_color=DANGER_RED_HOVER, corner_radius=6)
+                                     hover_color=DANGER_RED_HOVER, corner_radius=6,
+                                     anchor="center")
         remove_button.grid(row=0, column=2, padx=(8, 12), pady=8)
         
         # Store widgets
@@ -384,13 +386,14 @@ class SettingsUI(ctk.CTkFrame):
         # Card header
         header_frame = ctk.CTkFrame(afk_card, fg_color="transparent")
         header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
+        header_frame.grid_columnconfigure(1, weight=1)
         
         header_icon = ctk.CTkLabel(header_frame, text="💤", font=self.font_heading)
         header_icon.grid(row=0, column=0, sticky="w")
         
         header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("afk_card_title"),
                                    font=self.font_heading, text_color=TEXT_PRIMARY)
-        header_title.grid(row=0, column=1, sticky="w", padx=(12, 0))
+        header_title.grid(row=0, column=1, sticky="w", padx=(8, 0))
         
         header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("afk_card_subtitle"),
                                       font=self.font_body_medium, text_color=TEXT_MUTED)
@@ -441,13 +444,14 @@ class SettingsUI(ctk.CTkFrame):
         # Card header
         header_frame = ctk.CTkFrame(reset_card, fg_color="transparent")
         header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
+        header_frame.grid_columnconfigure(1, weight=1)
         
         header_icon = ctk.CTkLabel(header_frame, text="🔄", font=self.font_heading)
         header_icon.grid(row=0, column=0, sticky="w")
         
         header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("daily_reset_card_title"),
                                    font=self.font_heading, text_color=TEXT_PRIMARY)
-        header_title.grid(row=0, column=1, sticky="w", padx=(12, 0))
+        header_title.grid(row=0, column=1, sticky="w", padx=(8, 0))
         
         header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("daily_reset_card_subtitle"),
                                       font=self.font_body_medium, text_color=TEXT_MUTED)
@@ -512,13 +516,14 @@ class SettingsUI(ctk.CTkFrame):
         # Card header
         header_frame = ctk.CTkFrame(password_card, fg_color="transparent")
         header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
+        header_frame.grid_columnconfigure(1, weight=1)
         
         header_icon = ctk.CTkLabel(header_frame, text="🔐", font=self.font_heading)
         header_icon.grid(row=0, column=0, sticky="w")
         
         header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("security_card_title"),
                                    font=self.font_heading, text_color=TEXT_PRIMARY)
-        header_title.grid(row=0, column=1, sticky="w", padx=(12, 0))
+        header_title.grid(row=0, column=1, sticky="w", padx=(8, 0))
         
         header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("security_card_subtitle"),
                                       font=self.font_body_medium, text_color=TEXT_MUTED)
@@ -595,13 +600,14 @@ class SettingsUI(ctk.CTkFrame):
         # Card header
         header_frame = ctk.CTkFrame(lang_card, fg_color="transparent")
         header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
+        header_frame.grid_columnconfigure(1, weight=1)
         
         header_icon = ctk.CTkLabel(header_frame, text="🌐", font=self.font_heading)
         header_icon.grid(row=0, column=0, sticky="w")
         
         header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("language_settings_title"),
                                    font=self.font_heading, text_color=TEXT_PRIMARY)
-        header_title.grid(row=0, column=1, sticky="w", padx=(12, 0))
+        header_title.grid(row=0, column=1, sticky="w", padx=(8, 0))
         
         header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("language_settings_subtitle"),
                                       font=self.font_body_medium, text_color=TEXT_MUTED)
@@ -670,13 +676,14 @@ class SettingsUI(ctk.CTkFrame):
         # Card header
         header_frame = ctk.CTkFrame(autostart_card, fg_color="transparent")
         header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
+        header_frame.grid_columnconfigure(1, weight=1)
         
         header_icon = ctk.CTkLabel(header_frame, text="🚀", font=self.font_heading)
         header_icon.grid(row=0, column=0, sticky="w")
         
         header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("autostart_card_title"),
                                    font=self.font_heading, text_color=TEXT_PRIMARY)
-        header_title.grid(row=0, column=1, sticky="w", padx=(12, 0))
+        header_title.grid(row=0, column=1, sticky="w", padx=(8, 0))
         
         header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("autostart_card_subtitle"),
                                       font=self.font_body_medium, text_color=TEXT_MUTED)
@@ -727,13 +734,14 @@ class SettingsUI(ctk.CTkFrame):
         # Card header
         header_frame = ctk.CTkFrame(background_card, fg_color="transparent")
         header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
+        header_frame.grid_columnconfigure(1, weight=1)
         
-        header_icon = ctk.CTkLabel(header_frame, text="🔄", font=self.font_heading)
+        header_icon = ctk.CTkLabel(header_frame, text="⚙️", font=self.font_heading)
         header_icon.grid(row=0, column=0, sticky="w")
         
         header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("background_run_card_title"),
                                    font=self.font_heading, text_color=TEXT_PRIMARY)
-        header_title.grid(row=0, column=1, sticky="w", padx=(12, 0))
+        header_title.grid(row=0, column=1, sticky="w", padx=(8, 0))
         
         header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("background_run_card_subtitle"),
                                       font=self.font_body_medium, text_color=TEXT_MUTED)

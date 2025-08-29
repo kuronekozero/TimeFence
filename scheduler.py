@@ -253,11 +253,13 @@ class SchedulerUI(ctk.CTkFrame):
                 self.canvas.create_rectangle(LEFT_MARGIN_WIDTH, y, canvas_width, y + HOUR_HEIGHT,
                                            fill=BG_PANEL, outline="")
             
-            # Hour label with modern styling
-            time_color = TEXT_ACCENT if hour in [9, 12, 17] else TEXT_MUTED  # Highlight key hours
+            # Hour label with modern styling - highlight current hour
+            current_hour = datetime.now().hour
+            is_current_hour = (hour == current_hour)
+            time_color = TEXT_ACCENT if is_current_hour else TEXT_MUTED
             self.canvas.create_text(LEFT_MARGIN_WIDTH / 2, y + HOUR_HEIGHT / 2, 
                                   text=f"{hour:02d}:00", fill=time_color,
-                                  font=("Segoe UI", 10, "bold" if hour in [9, 12, 17] else "normal"))
+                                  font=("Segoe UI", 10, "bold" if is_current_hour else "normal"))
             
             # Horizontal grid lines
             line_color = BORDER_LIGHT if hour % 6 == 0 else BG_CARD  # Stronger lines every 6 hours
