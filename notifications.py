@@ -3,6 +3,7 @@ import customtkinter as ctk
 import threading
 import time
 import os
+from resource_utils import get_sound_file
 
 # Sound support
 PYGAME_AVAILABLE = False
@@ -21,8 +22,8 @@ except ImportError:
     except ImportError:
         print("[NotificationSystem] Warning: No sound library available. Install pygame or playsound for sound support.")
 
-# Path to notification sound
-SOUND_FILE_PATH = os.path.join(os.path.dirname(__file__), "sounds", "notification_sound.mp3")
+# Path to notification sound - works in both dev and .exe
+SOUND_FILE_PATH = get_sound_file("notification_sound.mp3")
 
 # --- Style Constants (Synced with UI.py) ---
 # Background Colors

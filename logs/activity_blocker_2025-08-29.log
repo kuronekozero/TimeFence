@@ -1,0 +1,44 @@
+
+[2025-08-29 21:29:20] TEST - Activity Blocker v1.0.0
+This is a test error message
+============================================================
+
+[2025-08-29 21:29:20] CRASH - Activity Blocker v1.0.0
+CRASH REPORT
+Exception Type: ValueError
+Exception Message: This is a test exception
+
+Full Traceback:
+Traceback (most recent call last):
+  File "C:\Users\user\Desktop\aw-blocker\error_logging.py", line 126, in <module>
+    raise ValueError("This is a test exception")
+ValueError: This is a test exception
+
+
+System Information:
+- Python Version: 3.13.7 (tags/v3.13.7:bcee1c3, Aug 14 2025, 14:15:11) [MSC v.1944 64 bit (AMD64)]
+- Platform: nt
+
+============================================================
+
+[2025-08-29 21:29:51] TEST - Activity Blocker v1.0.0
+Test error message
+============================================================
+
+[2025-08-29 21:29:51] CRASH - Activity Blocker v1.0.0
+CRASH REPORT
+Exception Type: RuntimeError
+Exception Message: Test crash for logging
+
+Full Traceback:
+Traceback (most recent call last):
+  File "C:\Users\user\Desktop\aw-blocker\test_crash_protection.py", line 43, in test_crash_dialog
+    raise RuntimeError("Test crash for logging")
+RuntimeError: Test crash for logging
+
+
+System Information:
+- Python Version: 3.13.7 (tags/v3.13.7:bcee1c3, Aug 14 2025, 14:15:11) [MSC v.1944 64 bit (AMD64)]
+- Platform: nt
+
+============================================================

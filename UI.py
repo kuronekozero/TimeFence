@@ -17,6 +17,7 @@ from about import AboutUI # Import AboutUI
 from keyword_config_dialog import show_keyword_config_dialog # Import keyword configuration dialog
 from keyword_filter import get_keyword_filter # Import keyword filter
 from minimize_to_tray import MinimizeToTrayManager # Import minimize to tray functionality
+from version import get_version, get_full_app_name # Import version management
 
 # --- Style Constants ---
 # 🎨 Modern Color Palette with Gradients
@@ -66,7 +67,9 @@ class App(ctk.CTk):
         self.logic = AppLogic(self)
         self.translator = self.logic.translator
         
-        self.title(self.translator.translate("window_title"))
+        # Set window title with version
+        window_title = self.translator.translate("window_title")
+        self.title(f"{window_title} v{get_version()}")
         self.geometry("1100x800")  # Larger for modern design
         self.minsize(900, 650)     # Minimum size for usability
         
@@ -218,7 +221,7 @@ class App(ctk.CTk):
         # Password protection is shown only when accessing protected features
 
         # Version text at the bottom
-        version_label = ctk.CTkLabel(sidebar_frame, text="v1.0.0",
+        version_label = ctk.CTkLabel(sidebar_frame, text=f"v{get_version()}",
                                    font=self.font_tiny, text_color=TEXT_MUTED)
         version_label.grid(row=10, column=0, sticky="ew", padx=24, pady=(16, 16))
 
@@ -817,26 +820,94 @@ class App(ctk.CTk):
                                self.translator.translate("keyword_config_error"))
 
 
+def show_crash_dialog(error_message, exception=None):
+    """Show a user-friendly error dialog when the application crashes."""
+    try:
+        import tkinter as tk
+        import tkinter.messagebox as messagebox
+        from version import __support_email__
+        
+        # Try to log the crash (optional - won't break app if it fails)
+        log_file = None
+        try:
+            from error_logging import log_crash, log_error
+            if exception:
+                log_file = log_crash(exception)
+            else:
+                log_file = log_error(error_message, "CRASH")
+        except:
+            pass  # Logging is optional
+        
+        # Create a simple root window (hidden)
+        root = tk.Tk()
+        root.withdraw()  # Hide the root window
+        
+        # Prepare the error message
+        log_info = f"\n\nCrash details have been logged to: {log_file}" if log_file else ""
+        
+        crash_message = f"""Activity Blocker encountered an unexpected error and needs to close.
+
+Error Details:
+{error_message}
+
+If this problem persists, please contact support:
+Email: {__support_email__}
+
+The error details above can help with troubleshooting.{log_info}"""
+        
+        # Show error dialog
+        messagebox.showerror(
+            "Activity Blocker - Unexpected Error",
+            crash_message
+        )
+        
+        root.destroy()
+        
+    except Exception:
+        # If even the error dialog fails, fall back to console output
+        print(f"FATAL ERROR: Activity Blocker crashed with: {error_message}")
+        print(f"Please contact support: {__support_email__}")
+
+
 if __name__ == "__main__":
     try:
-        import psutil
-        import customtkinter
-    except ImportError:
-        print("Error: Required libraries not found.")
-        print("Please run: pip install customtkinter psutil")
+        # Check for required libraries first
+        try:
+            import psutil
+            import customtkinter
+        except ImportError:
+            print("Error: Required libraries not found.")
+            print("Please run: pip install customtkinter psutil")
+            sys.exit(1)
+
+        # Check for command line arguments
+        start_in_tray = False
+        if len(sys.argv) > 1:
+            if "--start-in-tray" in sys.argv:
+                start_in_tray = True
+
+        # Create and run the application with crash protection
+        app = App()
+        
+        # If requested to start in tray, minimize immediately after initialization
+        if start_in_tray and app.tray_manager and app.tray_manager.is_tray_available():
+            # Use after_idle to ensure the app is fully initialized before minimizing
+            app.after_idle(lambda: app.tray_manager.minimize_to_tray())
+        
+        # Start the main application loop
+        app.mainloop()
+        
+    except KeyboardInterrupt:
+        # Handle Ctrl+C gracefully
+        print("\nActivity Blocker was stopped by user (Ctrl+C)")
+        sys.exit(0)
+        
+    except SystemExit:
+        # Don't catch sys.exit() calls
+        raise
+        
+    except Exception as e:
+        # Catch any other unexpected errors and show user-friendly message
+        error_details = f"{type(e).__name__}: {str(e)}"
+        show_crash_dialog(error_details, exception=e)
         sys.exit(1)
-
-    # Check for command line arguments
-    start_in_tray = False
-    if len(sys.argv) > 1:
-        if "--start-in-tray" in sys.argv:
-            start_in_tray = True
-
-    app = App()
-    
-    # If requested to start in tray, minimize immediately after initialization
-    if start_in_tray and app.tray_manager and app.tray_manager.is_tray_available():
-        # Use after_idle to ensure the app is fully initialized before minimizing
-        app.after_idle(lambda: app.tray_manager.minimize_to_tray())
-    
-    app.mainloop()

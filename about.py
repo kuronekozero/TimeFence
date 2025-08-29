@@ -1,6 +1,7 @@
 # FILE: about.py
 import customtkinter as ctk
 from translator import Translator
+from version import get_version, get_full_app_name, get_about_text, __app_name__, __description__, __copyright__, __author__
 
 # --- Style Constants (matching UI.py) ---
 BG_MAIN = "#0F0F23"          # Deep navy blue
@@ -177,7 +178,7 @@ class AboutUI(ctk.CTkFrame):
         
         ctk.CTkLabel(version_frame, text=self.translator.translate("about_version_label"), font=self.font_subheading,
                     text_color=TEXT_ACCENT).grid(row=0, column=0, padx=16, pady=(16, 4))
-        ctk.CTkLabel(version_frame, text="v1.0.0", font=self.font_body,
+        ctk.CTkLabel(version_frame, text=f"v{get_version()}", font=self.font_body,
                     text_color=TEXT_PRIMARY).grid(row=1, column=0, padx=16, pady=(0, 16))
         
         # Framework info (right column)

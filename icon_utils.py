@@ -6,6 +6,7 @@ This module is separate to avoid circular import issues.
 
 import os
 from PIL import Image, ImageTk
+from resource_utils import get_logo_file
 
 try:
     import ctypes
@@ -80,7 +81,7 @@ def set_window_icon(window):
     """
     try:
         # First try with ICO file (preferred for Windows)
-        ico_path = os.path.join(os.path.dirname(__file__), "logo", "logo_icon.ico")
+        ico_path = get_logo_file("logo_icon.ico")
         
         if os.path.exists(ico_path):
             try:
@@ -95,7 +96,7 @@ def set_window_icon(window):
                 print(f"ICO method failed: {e}, trying PNG method...")
         
         # Fallback to PNG method
-        png_path = os.path.join(os.path.dirname(__file__), "logo", "logo_small.png")
+        png_path = get_logo_file("logo_small.png")
         
         if os.path.exists(png_path):
             # Load the image using PIL

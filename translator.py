@@ -1,5 +1,6 @@
 import json
 import os
+from resource_utils import get_language_file
 
 class Translator:
     def __init__(self, language='en'):
@@ -9,12 +10,11 @@ class Translator:
 
     def load_language(self, language):
         self.language = language
-        # Correctly construct path relative to this script's location
-        dir_path = os.path.dirname(os.path.realpath(__file__))
-        lang_file = os.path.join(dir_path, 'languages', f"{self.language}.json")
-
-        # Fallback language file path
-        fallback_file = os.path.join(dir_path, 'languages', 'en.json')
+        # Use resource utility to get correct path for both dev and .exe
+        lang_file = get_language_file(self.language)
+        
+        # Fallback to English if requested language not found
+        fallback_file = get_language_file('en')
 
         try:
             with open(lang_file, "r", encoding="utf-8") as f:
