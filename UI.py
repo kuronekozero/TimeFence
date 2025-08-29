@@ -335,6 +335,19 @@ class App(ctk.CTk):
         self.show_settings_view()
 
     def show_scheduler_view(self):
+        # Check if scheduler access requires password protection
+        if self.logic.scheduler_password_enabled and self.logic.hashed_password:
+            dialog = PasswordInputDialog(self, title=self.translator.translate("scheduler_title"), 
+                                         prompt=self.translator.translate("scheduler_password_prompt"), 
+                                         translator=self.translator)
+            entered_password = dialog.get_input()
+
+            # Verify the password for scheduler access
+            if not self.logic._verify_password(entered_password, self.logic.hashed_password):
+                messagebox.showerror(self.translator.translate("error_auth_failed_title"), 
+                                     self.translator.translate("error_incorrect_password_access"))
+                return
+
         if not self._clear_main_content():
             return # User chose to return to settings
         # Create the scheduler view if it doesn't exist, or re-use it

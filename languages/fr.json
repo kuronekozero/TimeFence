@@ -120,6 +120,7 @@
     "confirm_password_label": "✅ Confirmez le mot de passe :",
     "confirm_password_placeholder": "Confirmez le nouveau mot de passe",
     "require_password_for_settings_checkbox": "🔒 Mot de passe requis pour accéder aux paramètres",
+    "require_password_for_scheduler_checkbox": "📅 Mot de passe requis pour accéder au planificateur",
 
     "language_settings_title": "Paramètres de Langue",
     "language_settings_subtitle": "Choisissez la langue préférée de l’application",
@@ -186,6 +187,7 @@
     "error_incorrect_password_access": "Mot de passe incorrect. Accès refusé.",
     "error_incorrect_password_remove": "Mot de passe incorrect. Suppression de limite annulée.",
     "settings_password_prompt": "Entrez un mot de passe pour accéder aux paramètres :",
+    "scheduler_password_prompt": "Entrez un mot de passe pour accéder au planificateur :",
     "disable_password_prompt": "Entrez le mot de passe actuel pour désactiver la protection :",
     "settings_saved_success": "✅ Paramètres enregistrés avec succès !",
     "settings_saved_error": "❌ Erreur lors de l’enregistrement des paramètres",

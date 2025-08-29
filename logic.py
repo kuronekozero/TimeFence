@@ -60,6 +60,7 @@ class AppLogic:
         self.password_enabled = all_settings.get("password_enabled", False)
         self.hashed_password = all_settings.get("hashed_password", None)
         self.settings_password_enabled = all_settings.get("settings_password_enabled", False)
+        self.scheduler_password_enabled = all_settings.get("scheduler_password_enabled", False)
         
         # Notification Settings
         self.notifications_enabled = all_settings.get("notifications_enabled", True)
@@ -128,6 +129,7 @@ class AppLogic:
             "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0,
             "password_enabled": False, "hashed_password": None,
             "settings_password_enabled": False,
+            "scheduler_password_enabled": False,
             "notifications_enabled": True, "notification_times": [5], "sound_enabled": True,
             "language": "en"
         }
@@ -178,6 +180,7 @@ class AppLogic:
         self.password_enabled = new_settings.get("password_enabled", self.password_enabled)
         self.hashed_password = new_settings.get("hashed_password", self.hashed_password)
         self.settings_password_enabled = new_settings.get("settings_password_enabled", self.settings_password_enabled)
+        self.scheduler_password_enabled = new_settings.get("scheduler_password_enabled", self.scheduler_password_enabled)
         
         # Update notification settings
         self.notifications_enabled = new_settings.get("notifications_enabled", self.notifications_enabled)
@@ -195,6 +198,7 @@ class AppLogic:
         all_settings["password_enabled"] = self.password_enabled
         all_settings["hashed_password"] = self.hashed_password
         all_settings["settings_password_enabled"] = self.settings_password_enabled
+        all_settings["scheduler_password_enabled"] = self.scheduler_password_enabled
         all_settings["notifications_enabled"] = self.notifications_enabled
         all_settings["notification_times"] = self.notification_times
         all_settings["sound_enabled"] = self.sound_enabled
@@ -262,7 +266,9 @@ class AppLogic:
         """Reloads settings access password protection settings."""
         all_settings = self.get_all_settings()
         self.settings_password_enabled = all_settings.get("settings_password_enabled", False)
+        self.scheduler_password_enabled = all_settings.get("scheduler_password_enabled", False)
         print(f"[AppLogic] Settings access password protection refreshed: Enabled={self.settings_password_enabled}")
+        print(f"[AppLogic] Scheduler access password protection refreshed: Enabled={self.scheduler_password_enabled}")
 
     def refresh_notification_settings(self):
         """Reloads notification settings and updates the notification manager."""
