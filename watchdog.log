@@ -1,0 +1,17 @@
+[2025-08-29 13:44:41] Watchdog service started successfully
+[2025-08-29 13:45:00] Target application not running, attempting relaunch...
+[2025-08-29 13:45:03] Launching target application: C:\Users\user\AppData\Local\Programs\Python\Python313\python.exe C:\Users\user\Desktop\aw-blocker\UI.py --start-in-tray
+[2025-08-29 13:45:03] Target application launched with PID: 38052
+[2025-08-29 13:45:03] Target application relaunched successfully
+[2025-08-29 13:45:37] Target application not running, attempting relaunch...
+[2025-08-29 13:45:40] Launching target application: C:\Users\user\AppData\Local\Programs\Python\Python313\python.exe C:\Users\user\Desktop\aw-blocker\UI.py --start-in-tray
+[2025-08-29 13:45:40] Target application launched with PID: 33176
+[2025-08-29 13:45:40] Target application relaunched successfully
+[2025-08-29 13:45:48] Target application not running, attempting relaunch...
+[2025-08-29 13:45:50] Launching target application: C:\Users\user\AppData\Local\Programs\Python\Python313\python.exe C:\Users\user\Desktop\aw-blocker\UI.py --start-in-tray
+[2025-08-29 13:45:50] Target application launched with PID: 27636
+[2025-08-29 13:45:50] Target application relaunched successfully
+[2025-08-29 13:45:57] Target application not running, attempting relaunch...
+[2025-08-29 13:46:00] Launching target application: C:\Users\user\AppData\Local\Programs\Python\Python313\python.exe C:\Users\user\Desktop\aw-blocker\UI.py --start-in-tray
+[2025-08-29 13:46:00] Target application launched with PID: 36308
+[2025-08-29 13:46:00] Target application relaunched successfully

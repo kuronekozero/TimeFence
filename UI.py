@@ -813,5 +813,17 @@ if __name__ == "__main__":
         print("Please run: pip install customtkinter psutil")
         sys.exit(1)
 
+    # Check for command line arguments
+    start_in_tray = False
+    if len(sys.argv) > 1:
+        if "--start-in-tray" in sys.argv:
+            start_in_tray = True
+
     app = App()
+    
+    # If requested to start in tray, minimize immediately after initialization
+    if start_in_tray and app.tray_manager and app.tray_manager.is_tray_available():
+        # Use after_idle to ensure the app is fully initialized before minimizing
+        app.after_idle(lambda: app.tray_manager.minimize_to_tray())
+    
     app.mainloop()

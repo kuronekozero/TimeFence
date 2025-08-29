@@ -142,6 +142,21 @@
     "background_run_enabled_description": "Wenn aktiviert, wird die Anwendung beim Schließen des Fensters in den Systemtray minimiert, anstatt vollständig beendet zu werden. Die Anwendung verfolgt weiterhin die Zeit und sendet Benachrichtigungen.",
     "background_run_disabled_description": "Wenn deaktiviert, wird die Anwendung beim Schließen des Fensters vollständig beendet und die Verfolgung gestoppt.",
 
+    "watchdog_card_title": "Umgehungsschutz",
+    "watchdog_card_subtitle": "Verhindert, dass Benutzer Timer umgehen, indem sie die Anwendung schließen",
+    "enable_watchdog_checkbox": "🔒 Umgehungsschutz aktivieren",
+    "watchdog_enabled_description": "Der Schutz ist aktiv. Die Anwendung wird automatisch neu gestartet, wenn sie geschlossen wird, wodurch ein Umgehen der Timer verhindert wird. Diese Funktion verwendet einen Hintergrunddienst zur Überwachung der Anwendung.",
+    "watchdog_disabled_description": "Der Schutz ist deaktiviert. Benutzer können die Anwendung schließen, um aktive Timer und Zeitpläne zu umgehen.",
+    "watchdog_status_active": "🟢 Schutz aktiv",
+    "watchdog_status_inactive": "⚫ Schutz inaktiv",
+    "watchdog_status_error": "🔴 Dienstfehler",
+    "watchdog_status_warning": "🟡 Diensteinwarnung",
+    "watchdog_start_failed": "⚠️ Der Schutzdienst konnte nicht gestartet werden. Die Anwendung ist möglicherweise nicht vor dem Schließen geschützt.",
+    "watchdog_start_error": "❌ Fehler beim Starten des Schutzdienstes: {error}",
+    "watchdog_stop_failed": "⚠️ Der Schutzdienst konnte nicht vollständig beendet werden. Einige Hintergrundprozesse laufen möglicherweise weiter.",
+    "watchdog_stop_error": "❌ Fehler beim Beenden des Schutzdienstes: {error}",
+
+
     "tray_menu_show": "Activity Blocker anzeigen",
     "tray_menu_settings": "Einstellungen",
     "tray_menu_exit": "Beenden",

@@ -4,6 +4,7 @@ import os
 import hashlib # For password hashing
 from tkinter import messagebox
 from autostart import autostart_manager
+from watchdog import WatchdogManager
 
 # Import shared icon utility from separate module
 from icon_utils import set_window_icon_and_dark_mode
@@ -131,6 +132,7 @@ class SettingsUI(ctk.CTkFrame):
         super().__init__(master, fg_color="transparent", **kwargs)
         self.app_logic = app_logic  # Store the AppLogic instance
         self.translator = self.app_logic.translator
+        self.watchdog_manager = WatchdogManager()  # Initialize watchdog manager
         
         # Modern grid layout
         self.grid_columnconfigure(0, weight=1)
@@ -191,6 +193,7 @@ class SettingsUI(ctk.CTkFrame):
         self._create_language_settings_card()
         self._create_autostart_settings_card()
         self._create_background_run_settings_card()
+        self._create_watchdog_settings_card()
         self._create_action_buttons()
         
         # Bind scroll events to control floating save button visibility
@@ -707,8 +710,8 @@ class SettingsUI(ctk.CTkFrame):
         # Description label that changes based on autostart state
         self.autostart_description_label = ctk.CTkLabel(content_frame, text=self.translator.translate("autostart_disabled_description"),
                                                        font=self.font_body_medium, text_color=TEXT_MUTED,
-                                                       wraplength=400)
-        self.autostart_description_label.grid(row=1, column=0, padx=20, pady=(0, 20), sticky="w")
+                                                       wraplength=520, justify="left", anchor="w")
+        self.autostart_description_label.grid(row=1, column=0, padx=20, pady=(0, 20), sticky="ew")
 
     def _toggle_autostart_description(self):
         """Update the description label based on autostart checkbox state."""
@@ -765,8 +768,8 @@ class SettingsUI(ctk.CTkFrame):
         # Description label that changes based on background run state
         self.background_run_description_label = ctk.CTkLabel(content_frame, text=self.translator.translate("background_run_disabled_description"),
                                                             font=self.font_body_medium, text_color=TEXT_MUTED,
-                                                            wraplength=400)
-        self.background_run_description_label.grid(row=1, column=0, padx=20, pady=(0, 20), sticky="w")
+                                                            wraplength=520, justify="left", anchor="w")
+        self.background_run_description_label.grid(row=1, column=0, padx=20, pady=(0, 20), sticky="ew")
 
     def _toggle_background_run_description(self):
         """Update the description label based on background run checkbox state."""
@@ -780,6 +783,156 @@ class SettingsUI(ctk.CTkFrame):
                 text=self.translator.translate("background_run_disabled_description"),
                 text_color=TEXT_MUTED
             )
+
+    def _create_watchdog_settings_card(self):
+        """Creates the watchdog protection settings card with modern styling."""
+        # Main card container
+        watchdog_card = ctk.CTkFrame(self.scrollable_frame, fg_color=BG_CARD, corner_radius=16,
+                                   border_width=1, border_color=BORDER_LIGHT)
+        watchdog_card.grid(row=7, column=0, padx=32, pady=(16, 16), sticky="ew")
+        watchdog_card.grid_columnconfigure(0, weight=1)
+
+        # Card header
+        header_frame = ctk.CTkFrame(watchdog_card, fg_color="transparent")
+        header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
+        header_frame.grid_columnconfigure(1, weight=1)
+        
+        header_icon = ctk.CTkLabel(header_frame, text="🔒", font=self.font_heading)
+        header_icon.grid(row=0, column=0, sticky="w")
+        
+        header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("watchdog_card_title"),
+                                   font=self.font_heading, text_color=TEXT_PRIMARY)
+        header_title.grid(row=0, column=1, sticky="w", padx=(8, 0))
+        
+        header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("watchdog_card_subtitle"),
+                                      font=self.font_body_medium, text_color=TEXT_MUTED)
+        header_subtitle.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
+
+        # Settings content
+        content_frame = ctk.CTkFrame(watchdog_card, fg_color=BG_PANEL, corner_radius=12)
+        content_frame.grid(row=1, column=0, padx=24, pady=(0, 24), sticky="ew")
+        content_frame.grid_columnconfigure(0, weight=1)
+
+        # Watchdog enable checkbox
+        self.watchdog_enabled_var = ctk.BooleanVar(value=False)
+        self.watchdog_checkbox = ctk.CTkCheckBox(content_frame, text=self.translator.translate("enable_watchdog_checkbox"),
+                                               variable=self.watchdog_enabled_var, command=self._toggle_watchdog_description,
+                                               font=self.font_body, text_color=TEXT_SECONDARY,
+                                               checkbox_height=20, checkbox_width=20, border_width=2,
+                                               fg_color=DANGER_RED, hover_color=DANGER_RED_HOVER,
+                                               corner_radius=6)
+        self.watchdog_checkbox.grid(row=0, column=0, padx=20, pady=(20, 16), sticky="w")
+
+        # Description label that changes based on watchdog state
+        self.watchdog_description_label = ctk.CTkLabel(content_frame, text=self.translator.translate("watchdog_disabled_description"),
+                                                     font=self.font_body_medium, text_color=TEXT_MUTED,
+                                                     wraplength=520, justify="left", anchor="w")
+        self.watchdog_description_label.grid(row=1, column=0, padx=20, pady=(0, 20), sticky="ew")
+
+        # Status indicator
+        self.watchdog_status_label = ctk.CTkLabel(content_frame, text="",
+                                                font=self.font_small, text_color=TEXT_MUTED,
+                                                anchor="w")
+        self.watchdog_status_label.grid(row=2, column=0, padx=20, pady=(0, 16), sticky="ew")
+
+    def _toggle_watchdog_description(self):
+        """Update the description label based on watchdog checkbox state and handle service control."""
+        # If this is being called during initialization, check actual service status first
+        if hasattr(self, '_initializing_watchdog'):
+            actual_status = self.watchdog_manager.is_watchdog_running()
+            if actual_status != self.watchdog_enabled_var.get():
+                self.watchdog_enabled_var.set(actual_status)
+            
+        if self.watchdog_enabled_var.get():
+            # Start the watchdog service
+            try:
+                if self.watchdog_manager.start_watchdog():
+                    self.watchdog_description_label.configure(
+                        text=self.translator.translate("watchdog_enabled_description"),
+                        text_color=TEXT_SECONDARY
+                    )
+                    self.watchdog_status_label.configure(
+                        text=self.translator.translate("watchdog_status_active"),
+                        text_color=SUCCESS_GREEN
+                    )
+                else:
+                    # Failed to start - revert checkbox
+                    self.watchdog_enabled_var.set(False)
+                    self.watchdog_description_label.configure(
+                        text=self.translator.translate("watchdog_start_failed"),
+                        text_color=DANGER_RED
+                    )
+                    self.watchdog_status_label.configure(
+                        text=self.translator.translate("watchdog_status_error"),
+                        text_color=DANGER_RED
+                    )
+            except Exception as e:
+                # Error starting - revert checkbox
+                self.watchdog_enabled_var.set(False)
+                self.watchdog_description_label.configure(
+                    text=self.translator.translate("watchdog_start_error", error=str(e)),
+                    text_color=DANGER_RED
+                )
+                self.watchdog_status_label.configure(
+                    text=self.translator.translate("watchdog_status_error"),
+                    text_color=DANGER_RED
+                )
+        else:
+            # Stop the watchdog service
+            try:
+                if self.watchdog_manager.stop_watchdog():
+                    self.watchdog_description_label.configure(
+                        text=self.translator.translate("watchdog_disabled_description"),
+                        text_color=TEXT_MUTED
+                    )
+                    self.watchdog_status_label.configure(
+                        text=self.translator.translate("watchdog_status_inactive"),
+                        text_color=TEXT_MUTED
+                    )
+                else:
+                    self.watchdog_description_label.configure(
+                        text=self.translator.translate("watchdog_stop_failed"),
+                        text_color=WARNING_ORANGE
+                    )
+                    self.watchdog_status_label.configure(
+                        text=self.translator.translate("watchdog_status_warning"),
+                        text_color=WARNING_ORANGE
+                    )
+            except Exception as e:
+                self.watchdog_description_label.configure(
+                    text=self.translator.translate("watchdog_stop_error", error=str(e)),
+                    text_color=WARNING_ORANGE
+                )
+                self.watchdog_status_label.configure(
+                    text=self.translator.translate("watchdog_status_warning"),
+                    text_color=WARNING_ORANGE
+                )
+
+    def _initialize_watchdog_state(self):
+        """Check the current watchdog service state and sync with UI."""
+        try:
+            # Set flag to indicate we're initializing (prevents recursive calls)
+            self._initializing_watchdog = True
+            
+            # Check if watchdog is actually running in the system
+            current_watchdog_state = self.watchdog_manager.is_watchdog_running()
+            
+            # If there's a mismatch between saved settings and actual system state,
+            # prioritize the system state and update the UI accordingly
+            if current_watchdog_state != self.watchdog_enabled_var.get():
+                self.watchdog_enabled_var.set(current_watchdog_state)
+                # Note: Don't mark as unsaved changes since we're syncing with system state
+            
+            # Update UI based on actual status
+            self._toggle_watchdog_description()
+                
+        except Exception as e:
+            # If there's an error checking watchdog state, just log it
+            print(f"Error checking watchdog state: {e}")
+        finally:
+            # Remove the initialization flag
+            if hasattr(self, '_initializing_watchdog'):
+                delattr(self, '_initializing_watchdog')
 
     def _initialize_autostart_state(self):
         """Check the current system autostart state and sync with UI."""
@@ -801,7 +954,7 @@ class SettingsUI(ctk.CTkFrame):
         """Creates the status feedback section (save button removed since we have floating button)."""
         # Status container (no save button since we have floating button)
         status_frame = ctk.CTkFrame(self.scrollable_frame, fg_color="transparent")
-        status_frame.grid(row=7, column=0, padx=32, pady=(16, 32), sticky="ew") # Changed row to 7
+        status_frame.grid(row=8, column=0, padx=32, pady=(16, 32), sticky="ew") # Changed row to 8
         status_frame.grid_columnconfigure(0, weight=1)
 
         # Status label (for feedback) - centered since no save button
@@ -817,6 +970,7 @@ class SettingsUI(ctk.CTkFrame):
         self._toggle_password_entries()  # Set initial state for password entries
         self._toggle_autostart_description()  # Set initial state for autostart description
         self._toggle_background_run_description()  # Set initial state for background run description
+        self._initialize_watchdog_state()  # Check current watchdog state and sync UI
         # No specific toggle needed for settings_password_checkbox as it doesn't enable/disable other widgets
 
         self._has_unsaved_changes = False  # Initialize the dirty flag
@@ -1061,6 +1215,7 @@ class SettingsUI(ctk.CTkFrame):
                 "settings_password_enabled": self.settings_password_enabled_var.get(),
                 "autostart_enabled": self.autostart_enabled_var.get(),
                 "background_run_enabled": self.background_run_enabled_var.get(),
+                "watchdog_enabled": self.watchdog_enabled_var.get(),
                 "language": language_code
             }
 
@@ -1150,6 +1305,9 @@ class SettingsUI(ctk.CTkFrame):
             
             # Load background run settings
             self.background_run_enabled_var.set(settings.get("background_run_enabled", False))
+            
+            # Load watchdog settings
+            self.watchdog_enabled_var.set(settings.get("watchdog_enabled", False))
 
         except Exception as e:
             print(f"Error loading settings: {e}. Using default settings.")
@@ -1190,6 +1348,9 @@ class SettingsUI(ctk.CTkFrame):
         
         # Default background run settings (disabled by default)
         self.background_run_enabled_var.set(False)
+        
+        # Default watchdog settings (disabled by default)
+        self.watchdog_enabled_var.set(False)
 
         self._has_unsaved_changes = False # Ensure flag is false after setting defaults
 
@@ -1214,6 +1375,7 @@ class SettingsUI(ctk.CTkFrame):
         self.language_display_var.trace_add("write", self._on_setting_changed) # Bind display variable
         self.autostart_enabled_var.trace_add("write", self._on_setting_changed)
         self.background_run_enabled_var.trace_add("write", self._on_setting_changed)
+        self.watchdog_enabled_var.trace_add("write", self._on_setting_changed)
 
     def has_unsaved_changes(self):
         return self._has_unsaved_changes
