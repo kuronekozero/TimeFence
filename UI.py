@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog
 import datetime
 from tkinter import messagebox # Added for password dialog
-from logic import AppLogic
+from logic import AppLogic, format_time_display
 from icon_utils import set_window_icon, set_dark_title_bar  # Import the icon utilities
 
 from settings_ui import SettingsUI
@@ -78,7 +78,8 @@ class App(ctk.CTk):
 
         # --- UI State ---
         self.selected_app_name = None
-        self.tracked_app_list = ["Last detected apps"]
+        self.dropdown_placeholder = self.translator.translate("dropdown_placeholder")
+        self.tracked_app_list = [self.dropdown_placeholder]
         self.tracked_app_widgets = {}
 
         # --- Enhanced Typography System ---
@@ -434,22 +435,74 @@ class App(ctk.CTk):
                                          font=self.font_label, text_color=TEXT_ACCENT)
         time_section_label.grid(row=1, column=1, padx=24, pady=(8, 8), sticky="w")
 
-        # Time Entry Container
+        # Time Entry Container with three fields
         time_container = ctk.CTkFrame(control_frame, fg_color=BG_MAIN, corner_radius=12)
         time_container.grid(row=2, column=1, padx=24, pady=(0, 12), sticky="ew")
-        time_container.grid_columnconfigure(0, weight=1)
+        time_container.grid_columnconfigure((0, 2, 4), weight=1)
 
-        self.limit_entry = ctk.CTkEntry(
+        # Hours field
+        hours_label = ctk.CTkLabel(time_container, text=self.translator.translate("time_hours_label"),
+                                   font=self.font_tiny, text_color=TEXT_MUTED)
+        hours_label.grid(row=0, column=0, padx=(12, 4), pady=(8, 2), sticky="w")
+        
+        self.hours_entry = ctk.CTkEntry(
             time_container,
-            placeholder_text=self.translator.translate("time_entry_placeholder"),
+            placeholder_text=self.translator.translate("time_hours_placeholder"),
             font=self.font_body,
             fg_color="transparent",
             border_width=0,
             text_color=TEXT_PRIMARY,
             placeholder_text_color=TEXT_MUTED,
-            height=40
+            height=40,
+            width=60,
+            justify="center"
         )
-        self.limit_entry.grid(row=0, column=0, padx=16, pady=8, sticky="ew")
+        self.hours_entry.grid(row=1, column=0, padx=(12, 4), pady=(0, 8), sticky="ew")
+
+        # Minutes field
+        minutes_label = ctk.CTkLabel(time_container, text=self.translator.translate("time_minutes_label"),
+                                     font=self.font_tiny, text_color=TEXT_MUTED)
+        minutes_label.grid(row=0, column=2, padx=4, pady=(8, 2), sticky="w")
+        
+        self.minutes_entry = ctk.CTkEntry(
+            time_container,
+            placeholder_text=self.translator.translate("time_minutes_placeholder"),
+            font=self.font_body,
+            fg_color="transparent",
+            border_width=0,
+            text_color=TEXT_PRIMARY,
+            placeholder_text_color=TEXT_MUTED,
+            height=40,
+            width=60,
+            justify="center"
+        )
+        self.minutes_entry.grid(row=1, column=2, padx=4, pady=(0, 8), sticky="ew")
+
+        # Seconds field
+        seconds_label = ctk.CTkLabel(time_container, text=self.translator.translate("time_seconds_label"),
+                                     font=self.font_tiny, text_color=TEXT_MUTED)
+        seconds_label.grid(row=0, column=4, padx=(4, 12), pady=(8, 2), sticky="w")
+        
+        self.seconds_entry = ctk.CTkEntry(
+            time_container,
+            placeholder_text=self.translator.translate("time_seconds_placeholder"),
+            font=self.font_body,
+            fg_color="transparent",
+            border_width=0,
+            text_color=TEXT_PRIMARY,
+            placeholder_text_color=TEXT_MUTED,
+            height=40,
+            width=60,
+            justify="center"
+        )
+        self.seconds_entry.grid(row=1, column=4, padx=(4, 12), pady=(0, 8), sticky="ew")
+
+        # Colons between fields
+        colon1 = ctk.CTkLabel(time_container, text=":", font=self.font_heading, text_color=TEXT_SECONDARY)
+        colon1.grid(row=1, column=1, pady=(0, 8))
+        
+        colon2 = ctk.CTkLabel(time_container, text=":", font=self.font_heading, text_color=TEXT_SECONDARY)
+        colon2.grid(row=1, column=3, pady=(0, 8))
 
         # Set Limit Button
         set_limit_button = ctk.CTkButton(
@@ -486,10 +539,16 @@ class App(ctk.CTk):
             border_width=2,
             fg_color=PRIMARY_BLUE,
             hover_color=PRIMARY_BLUE_HOVER,
-            corner_radius=6
+            corner_radius=6,
+            command=self.on_toggle_keep_usage  # Save state on change
         )
         self.keep_usage_checkbox.grid(row=0, column=0, sticky="w")
-        self.keep_usage_checkbox.select()  # Checked by default
+        
+        # Set initial state from saved settings
+        if self.logic.include_previous_usage:
+            self.keep_usage_checkbox.select()
+        else:
+            self.keep_usage_checkbox.deselect()
 
     def _create_enhanced_display_panel(self, parent):
         """Creates a modern, enhanced display panel for tracked applications."""
@@ -585,10 +644,24 @@ class App(ctk.CTk):
             sys.exit(0)
 
     def handle_set_limit_button(self):
-        """Called when the 'Set Limit' button is clicked. Now passes the checkbox state."""
+        """Called when the 'Set Limit' button is clicked. Now collects time from three fields."""
         keep_usage = bool(self.keep_usage_checkbox.get())
-        self.logic.set_limit(self.selected_app_name, self.limit_entry.get(), keep_usage)
+        
+        # Get values from the three time fields
+        hours_str = self.hours_entry.get().strip() or "0"
+        minutes_str = self.minutes_entry.get().strip() or "0"
+        seconds_str = self.seconds_entry.get().strip() or "0"
+        
+        # Create time tuple for logic processing
+        time_values = (hours_str, minutes_str, seconds_str)
+        
+        self.logic.set_limit(self.selected_app_name, time_values, keep_usage)
         self._update_selection_ui(self.selected_app_name)
+
+    def on_toggle_keep_usage(self):
+        """Saves the state of the 'keep usage' checkbox."""
+        new_state = bool(self.keep_usage_checkbox.get())
+        self.logic.save_general_settings({"include_previous_usage": new_state})
 
     def browse_for_app(self):
         filepath = filedialog.askopenfilename(
@@ -600,7 +673,14 @@ class App(ctk.CTk):
             self._update_selection_ui(app_name)
 
     def select_app_from_dropdown(self, app_name: str):
-        if app_name and "No tracked apps" not in app_name:
+        if app_name == self.dropdown_placeholder:
+            self.selected_app_name = None
+            self.selected_app_label.configure(text=self.translator.translate("selected_app_none"))
+            # Clear time entries as well
+            self.hours_entry.delete(0, tk.END)
+            self.minutes_entry.delete(0, tk.END)
+            self.seconds_entry.delete(0, tk.END)
+        elif app_name and app_name != self.translator.translate("dropdown_empty"):
             self._update_selection_ui(app_name)
 
     def _update_selection_ui(self, app_name: str):
@@ -609,12 +689,33 @@ class App(ctk.CTk):
 
         self.selected_app_name = app_name
         self.selected_app_label.configure(text=self.translator.translate("selected_app_label", app_name=self.selected_app_name))
+        
+        # Also update dropdown to show selection
+        if self.tracked_app_dropdown:
+            self.tracked_app_dropdown.set(app_name)
 
-        self.limit_entry.delete(0, tk.END)
+        # Clear all time fields
+        self.hours_entry.delete(0, tk.END)
+        self.minutes_entry.delete(0, tk.END)
+        self.seconds_entry.delete(0, tk.END)
+        
         if self.selected_app_name in self.logic.blocked_apps:
-            # Retrieve the limit from the dictionary structure
+            # Retrieve the limit from the dictionary structure (now in seconds)
             limit_info = self.logic.blocked_apps.get(self.selected_app_name, {"limit": 0})
-            self.limit_entry.insert(0, str(limit_info["limit"]))
+            total_seconds = limit_info["limit"]
+            
+            # Convert total seconds back to hours, minutes, seconds
+            hours = total_seconds // 3600
+            minutes = (total_seconds % 3600) // 60
+            seconds = total_seconds % 60
+            
+            # Populate the fields
+            if hours > 0:
+                self.hours_entry.insert(0, str(hours))
+            if minutes > 0:
+                self.minutes_entry.insert(0, str(minutes))
+            if seconds > 0:
+                self.seconds_entry.insert(0, str(seconds))
 
     def update_dropdown(self, all_tracked_apps):
         # Only update the dropdown if the dashboard view is currently active and the dropdown widget exists
@@ -624,11 +725,22 @@ class App(ctk.CTk):
            not self.tracked_app_dropdown.winfo_exists():
             return
 
-        if all_tracked_apps and all_tracked_apps != self.tracked_app_list:
-            self.tracked_app_list = all_tracked_apps
+        if all_tracked_apps:
+            # Build the new list of values for the dropdown
+            self.tracked_app_list = [self.dropdown_placeholder] + all_tracked_apps
             self.tracked_app_dropdown.configure(values=self.tracked_app_list)
-        elif not all_tracked_apps:
-            self.tracked_app_dropdown.configure(values=[self.translator.translate("dropdown_empty")])
+
+            # Decide what to display in the dropdown
+            if self.selected_app_name and self.selected_app_name in self.tracked_app_list:
+                self.tracked_app_dropdown.set(self.selected_app_name)
+            else:
+                self.tracked_app_dropdown.set(self.dropdown_placeholder)
+        else:
+            # Handle case with no tracked apps
+            empty_text = self.translator.translate("dropdown_empty")
+            self.tracked_app_list = [empty_text]
+            self.tracked_app_dropdown.configure(values=self.tracked_app_list)
+            self.tracked_app_dropdown.set(empty_text)
 
     def update_tracked_apps_display(self):
         # Only update if the dashboard view is currently active
@@ -654,15 +766,14 @@ class App(ctk.CTk):
 
         # Create or update app cards
         for i, app_name in enumerate(sorted(list(apps_with_limits))):
-            # Retrieve limit and usage_offset from the new structure
+            # Retrieve limit and usage_offset from the new structure (now in seconds)
             limit_info = self.logic.blocked_apps.get(app_name, {"limit": 0, "usage_offset": 0.0})
-            limit_min = limit_info["limit"]
+            limit_seconds = limit_info["limit"]
             usage_offset = limit_info["usage_offset"]
 
             app_usage_data = self.logic.current_app_usage.get(app_name, {"total_seconds": 0.0, "last_used": 0.0})
             total_usage_sec = app_usage_data.get("total_seconds", 0.0)
-            current_usage_towards_limit_sec = total_usage_sec - usage_offset
-            usage_min_display = max(0, current_usage_towards_limit_sec / 60)
+            current_usage_towards_limit_sec = max(0, total_usage_sec - usage_offset)
 
             is_blocked = self.logic.blocked_for_today.get(app_name) == datetime.date.today().isoformat()
 
@@ -671,7 +782,7 @@ class App(ctk.CTk):
                 self._create_app_card(app_name, i)
 
             # Update existing card
-            self._update_app_card(app_name, i, usage_min_display, limit_min, is_blocked)
+            self._update_app_card(app_name, i, current_usage_towards_limit_sec, limit_seconds, is_blocked)
 
         # Show/hide empty state
         if not apps_with_limits:
@@ -763,7 +874,7 @@ class App(ctk.CTk):
             'remove_button': remove_button
         }
 
-    def _update_app_card(self, app_name, index, usage_min, limit_min, is_blocked):
+    def _update_app_card(self, app_name, index, usage_seconds, limit_seconds, is_blocked):
         """Updates an existing app card with current data."""
         widgets = self.tracked_app_widgets[app_name]
         card = widgets['card']
@@ -772,7 +883,7 @@ class App(ctk.CTk):
         card.grid(row=index, column=0, sticky="ew", padx=16, pady=8)
         
         # Update progress
-        progress = (usage_min / limit_min) if limit_min > 0 else 0
+        progress = (usage_seconds / limit_seconds) if limit_seconds > 0 else 0
         widgets['progress_bar'].set(min(progress, 1.0))
         
         # Update progress bar color based on usage
@@ -783,12 +894,17 @@ class App(ctk.CTk):
         else:
             widgets['progress_bar'].configure(progress_color=SUCCESS_GREEN)
         
+        # Format time for display
+        usage_formatted = format_time_display(usage_seconds)
+        limit_formatted = format_time_display(limit_seconds)
+        
         # Update usage text
-        widgets['usage_label'].configure(text=self.translator.translate("usage_label", usage=usage_min, limit=limit_min))
+        widgets['usage_label'].configure(text=self.translator.translate("usage_label", usage=usage_formatted, limit=limit_formatted))
         
         # Update remaining time
-        remaining_min = max(0, limit_min - usage_min)
-        widgets['remaining_label'].configure(text=self.translator.translate("remaining_label", remaining=remaining_min))
+        remaining_seconds = max(0, limit_seconds - usage_seconds)
+        remaining_formatted = format_time_display(remaining_seconds)
+        widgets['remaining_label'].configure(text=self.translator.translate("remaining_label", remaining=remaining_formatted))
         
         # Update configure button appearance based on keyword filtering status
         keyword_filter = get_keyword_filter()

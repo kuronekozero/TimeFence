@@ -19,6 +19,13 @@ BLOCKED_STATE_FILE = "blocked_state.json"
 USAGE_DATA_FILE = "usage_data.json"
 SCHEDULES_FILE = "schedules.json" # New file for schedules
 
+def format_time_display(total_seconds):
+    """Convert seconds to HH:MM:SS format for display."""
+    hours = int(total_seconds // 3600)
+    minutes = int((total_seconds % 3600) // 60)
+    seconds = int(total_seconds % 60)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+
 
 class AppLogic:
     """
@@ -66,6 +73,9 @@ class AppLogic:
         self.notifications_enabled = all_settings.get("notifications_enabled", True)
         self.notification_times = all_settings.get("notification_times", [5])
         self.sound_enabled = all_settings.get("sound_enabled", True)
+
+        # "Include Previous Usage" Setting
+        self.include_previous_usage = all_settings.get("include_previous_usage", True)
 
         # Now load usage data, which can depend on the daily reset settings
         self.current_app_usage = self.load_usage_data()
@@ -131,7 +141,8 @@ class AppLogic:
             "settings_password_enabled": False,
             "scheduler_password_enabled": False,
             "notifications_enabled": True, "notification_times": [5], "sound_enabled": True,
-            "language": "en"
+            "language": "en",
+            "include_previous_usage": True
         }
         
         # If neither encrypted nor legacy file exists, return defaults
@@ -194,6 +205,9 @@ class AppLogic:
             self.translator.set_language(new_language)
             # No need to show message here, settings_ui will handle it
 
+        # Update "Include Previous Usage" setting
+        self.include_previous_usage = new_settings.get("include_previous_usage", self.include_previous_usage)
+
         # Ensure all settings are correctly set in all_settings for saving
         all_settings["password_enabled"] = self.password_enabled
         all_settings["hashed_password"] = self.hashed_password
@@ -203,6 +217,7 @@ class AppLogic:
         all_settings["notification_times"] = self.notification_times
         all_settings["sound_enabled"] = self.sound_enabled
         all_settings["language"] = self.language
+        all_settings["include_previous_usage"] = self.include_previous_usage
 
         # Always use default encryption for settings file
         # This ensures the app can load normally on startup while maintaining security against file editing
@@ -293,16 +308,36 @@ class AppLogic:
         self.save_usage_data()
         self.tracker.stop()
 
-    def set_limit(self, app_name, limit_str, keep_usage):  # ✨ New parameter
+    def set_limit(self, app_name, time_values, keep_usage):  # ✨ Updated parameter
         """Validates and sets a time limit for a given application."""
         if not app_name:
-            messagebox.showerror("Error", "Please select an application first.")
+            messagebox.showerror(self.translator.translate("error"), 
+                               self.translator.translate("error_select_app"))
             return
-        if not limit_str.isdigit() or int(limit_str) <= 0:
-            messagebox.showerror("Error", "Please enter a valid positive number for the time limit.")
+        
+        # Validate and convert time values
+        try:
+            hours_str, minutes_str, seconds_str = time_values
+            hours = int(hours_str) if hours_str.isdigit() else 0
+            minutes = int(minutes_str) if minutes_str.isdigit() else 0
+            seconds = int(seconds_str) if seconds_str.isdigit() else 0
+            
+            # Validate ranges
+            if hours < 0 or minutes < 0 or seconds < 0:
+                raise ValueError("Negative values not allowed")
+            if minutes >= 60 or seconds >= 60:
+                raise ValueError("Minutes and seconds must be less than 60")
+            if hours == 0 and minutes == 0 and seconds == 0:
+                raise ValueError("At least one time component must be greater than 0")
+                
+            # Convert to total seconds
+            total_seconds = hours * 3600 + minutes * 60 + seconds
+            
+        except (ValueError, TypeError) as e:
+            messagebox.showerror(self.translator.translate("error"), 
+                               self.translator.translate("error_time_limit_format"))
             return
 
-        limit = int(limit_str)
         current_total_usage = self.current_app_usage.get(app_name, {}).get("total_seconds", 0.0)
 
         if keep_usage:
@@ -311,7 +346,8 @@ class AppLogic:
             # Only new usage from this point forward counts towards the limit
             usage_offset = current_total_usage
 
-        self.blocked_apps[app_name] = {"limit": limit, "usage_offset": usage_offset}
+        # Store limit in seconds instead of minutes
+        self.blocked_apps[app_name] = {"limit": total_seconds, "usage_offset": usage_offset}
         self.save_blocked_apps()
         
         # Reset notification status for this app since limit was changed
@@ -585,26 +621,27 @@ class AppLogic:
                             apps_to_close.add(app)
                 continue
 
-            # Check if usage exceeds limit
+            # Check if usage exceeds limit (now using seconds throughout)
             total_app_usage_seconds = self.current_app_usage.get(app, {}).get("total_seconds", 0)
             usage_offset = limit_info.get("usage_offset", 0.0)
             current_usage_towards_limit = total_app_usage_seconds - usage_offset
-            current_usage_minutes = current_usage_towards_limit / 60
-            limit_minutes = limit_info["limit"]
-            minutes_until_block = limit_minutes - current_usage_minutes
+            limit_seconds = limit_info["limit"]
+            seconds_until_block = limit_seconds - current_usage_towards_limit
+            minutes_until_block = seconds_until_block / 60  # Convert to minutes for notification display
 
             # Check for notification before blocking
-            if self.notification_manager and minutes_until_block > 0:
+            if self.notification_manager and seconds_until_block > 0:
                 should_show, notification_time = self.notification_manager.should_show_notification(app, minutes_until_block)
                 if should_show:
                     self.notification_manager.show_notification(app, minutes_until_block, notification_time)
 
-            if current_usage_minutes > limit_minutes:
+            if current_usage_towards_limit >= limit_seconds:
                 # Block the app for the rest of the day
                 self.blocked_for_today[app] = datetime.date.today().isoformat()
                 self.save_blocked_state()
-                messagebox.showwarning("Application Blocked",
-                                       f"{app} has been blocked for exceeding its time limit of {limit_info['limit']} minutes.")
+                limit_formatted = format_time_display(limit_seconds)
+                messagebox.showwarning(self.translator.translate("app_blocked_title", default="Application Blocked"),
+                                       self.translator.translate("app_blocked_message", app_name=app, limit=limit_formatted))
                 if app in running_processes:
                     apps_to_close.add(app)
 
