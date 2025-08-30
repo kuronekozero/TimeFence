@@ -409,6 +409,7 @@ class App(ctk.CTk):
             button_hover_color=PRIMARY_BLUE_HOVER,
             dropdown_fg_color=BG_PANEL,
             dropdown_hover_color=BG_CARD_HOVER,
+            dropdown_text_color=TEXT_PRIMARY,
             corner_radius=12,
             height=40
         )

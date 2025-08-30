@@ -585,6 +585,7 @@ class AppLogic:
         """
         running_processes = {p.name() for p in psutil.process_iter(['name'])}
         apps_to_close = set()
+        newly_blocked_apps = {} # Using a dict to store app name and its formatted limit
 
         # --- 1. Check for scheduled blocks ---
         current_dt = datetime.datetime.now()
@@ -639,47 +640,95 @@ class AppLogic:
                 # Block the app for the rest of the day
                 self.blocked_for_today[app] = datetime.date.today().isoformat()
                 self.save_blocked_state()
-                limit_formatted = format_time_display(limit_seconds)
-                messagebox.showwarning(self.translator.translate("app_blocked_title", default="Application Blocked"),
-                                       self.translator.translate("app_blocked_message", app_name=app, limit=limit_formatted))
+                
+                # If the app is running, add it to the list to be closed
                 if app in running_processes:
                     apps_to_close.add(app)
+                
+                # Prepare the notification message, but don't show it yet
+                limit_formatted = format_time_display(limit_seconds)
+                newly_blocked_apps[app] = limit_formatted
 
         # --- 3. Close all apps identified for blocking ---
         for app_name in apps_to_close:
             self._close_application(app_name)
+            
+        # --- 4. Now, show notifications for the apps that were just closed ---
+        for app_name, limit_formatted in newly_blocked_apps.items():
+            # Schedule the messagebox to appear after a short delay, ensuring the app is closed first
+            self.ui.after(100, 
+                          lambda app=app_name, limit=limit_formatted: messagebox.showwarning(
+                              self.translator.translate("app_blocked_title", default="Application Blocked"),
+                              self.translator.translate("app_blocked_message", app_name=app, limit=limit)
+                          ))
     
     def _get_current_window_title_for_app(self, app_name):
         """
         Get the current window title for a specific running application.
-        
+        Now returns the most relevant window title when multiple windows exist.
+
         Args:
             app_name: Name of the application
-            
+
         Returns:
             str: Window title if found, None otherwise
         """
         try:
             import win32gui
             import win32process
-            
+
             def enum_windows_callback(hwnd, result):
                 try:
                     _, pid = win32process.GetWindowThreadProcessId(hwnd)
                     process = psutil.Process(pid)
                     if process.name() == app_name:
                         window_title = win32gui.GetWindowText(hwnd)
-                        if window_title:  # Only add non-empty titles
-                            result.append(window_title)
+                        if window_title and win32gui.IsWindowVisible(hwnd):  # Only visible windows
+                            result.append((window_title, hwnd))
                 except (psutil.NoSuchProcess, psutil.AccessDenied):
                     pass
-            
-            window_titles = []
-            win32gui.EnumWindows(enum_windows_callback, window_titles)
-            
-            # Return the first window title found for this app
-            return window_titles[0] if window_titles else None
-            
+
+            window_info = []
+            win32gui.EnumWindows(enum_windows_callback, window_info)
+
+            if not window_info:
+                return None
+
+            # If only one window, return its title
+            if len(window_info) == 1:
+                return window_info[0][0]
+
+            # Multiple windows - find the most relevant one
+            # Priority 1: Foreground window (active window)
+            try:
+                foreground_hwnd = win32gui.GetForegroundWindow()
+                for title, hwnd in window_info:
+                    if hwnd == foreground_hwnd:
+                        return title
+            except:
+                pass
+
+            # Priority 2: Window with the longest title (likely main content window)
+            # This helps avoid system dialogs and find actual browser tabs
+            window_info.sort(key=lambda x: len(x[0]), reverse=True)
+
+            # Filter out generic/system titles that are likely not content windows
+            generic_titles = [
+                "Microsoft Edge", "Edge", "New Tab", "New tab",
+                "Restore pages", "Restore tabs", "Continue where you left off",
+                "Choose what to open", "Startup", "Settings", "Extensions"
+            ]
+
+            for title, hwnd in window_info:
+                # Skip very short titles and generic system titles
+                if len(title.strip()) > 10:  # Minimum reasonable title length
+                    title_lower = title.lower()
+                    if not any(generic.lower() in title_lower for generic in generic_titles):
+                        return title
+
+            # If all titles are generic or short, return the longest one anyway
+            return window_info[0][0]
+
         except Exception as e:
             print(f"Warning: Error getting window title for {app_name}: {e}")
             return None

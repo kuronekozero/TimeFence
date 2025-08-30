@@ -470,6 +470,7 @@ class ScheduleDialog(ctk.CTkToplevel):
                                         button_hover_color=PRIMARY_BLUE_HOVER,
                                         dropdown_fg_color=BG_CARD,
                                         dropdown_hover_color=BG_CARD_HOVER,
+                                        dropdown_text_color=TEXT_PRIMARY,
                                         corner_radius=6, height=32)  # Compact height
         app_dropdown.grid(row=0, column=0, sticky="ew", padx=8, pady=4)  # Reduced padding
         if app_to_select:
