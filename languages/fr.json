@@ -165,6 +165,13 @@
     "watchdog_stop_failed": "⚠️ Échec de l’arrêt complet du service de protection. Certains processus en arrière-plan peuvent encore être en cours d’exécution.",
     "watchdog_stop_error": "❌ Erreur lors de l’arrêt du service de protection : {error}",
 
+    "delay_card_title": "Paramètres de Délai de Réouverture",
+    "delay_card_subtitle": "Configurer le délai lors de la réouverture d'applications bloquées",
+    "enable_delay_checkbox": "⏳ Activer le délai de réouverture",
+    "delay_duration_label": "⏱️ Durée du délai :",
+    "delay_seconds_label": "secondes après la réouverture",
+    "delay_description": "Lorsqu'activé, les applications bloquées auront une période de grâce après la réouverture avant que le blocage ne reprenne. Cela empêche les boucles lors de la réouverture de navigateurs qui restaurent automatiquement la dernière page.",
+
     "tray_menu_show": "Afficher Activity Blocker",
     "tray_menu_settings": "Paramètres",
     "tray_menu_exit": "Quitter",

@@ -170,6 +170,13 @@
     "watchdog_stop_failed": "⚠️ No se pudo detener completamente el servicio de protección. Algunos procesos en segundo plano pueden seguir en ejecución.",
     "watchdog_stop_error": "❌ Error al detener el servicio de protección: {error}",
 
+    "delay_card_title": "Configuración de Retraso de Reapertura",
+    "delay_card_subtitle": "Configurar retraso al reaperturar aplicaciones bloqueadas",
+    "enable_delay_checkbox": "⏳ Habilitar retraso de reapertura",
+    "delay_duration_label": "⏱️ Duración del retraso:",
+    "delay_seconds_label": "segundos después de reaperturar",
+    "delay_description": "Cuando está habilitado, las aplicaciones bloqueadas tendrán un período de gracia después de reaperturarse antes de que se reanude el bloqueo. Esto previene bucles al reaperturar navegadores que automáticamente restauran la última página.",
+
     "tray_menu_show": "Mostrar Activity Blocker",
     "tray_menu_settings": "Configuración",
     "tray_menu_exit": "Salir",

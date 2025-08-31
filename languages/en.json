@@ -164,6 +164,13 @@
     "watchdog_stop_failed": "⚠️ Failed to stop protection service completely. Some background processes may still be running.",
     "watchdog_stop_error": "❌ Error stopping protection service: {error}",
 
+    "delay_card_title": "Reopen Delay Settings",
+    "delay_card_subtitle": "Configure delay when reopening blocked applications",
+    "enable_delay_checkbox": "⏳ Enable reopen delay",
+    "delay_duration_label": "⏱️ Delay duration:",
+    "delay_seconds_label": "seconds after reopening",
+    "delay_description": "When enabled, blocked applications will have a grace period after reopening before blocking resumes. This prevents loops when reopening browsers that automatically restore the last page.",
+
     "tray_menu_show": "Show Activity Blocker",
     "tray_menu_settings": "Settings",
     "tray_menu_exit": "Exit",

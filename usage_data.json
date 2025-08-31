@@ -1,17 +1,17 @@
 {
-    "last_usage_save_timestamp": "2025-08-31T20:39:46.492625",
+    "last_usage_save_timestamp": "2025-08-31T21:31:18.959767",
     "usage": {
         "python.exe": {
-            "total_seconds": 916.6835508346558,
-            "last_used": 1756661985.2117615
+            "total_seconds": 1131.6912977695465,
+            "last_used": 1756665077.2454126
         },
         "pycharm64.exe": {
             "total_seconds": 54.260425329208374,
             "last_used": 1756652404.3780947
         },
         "Cursor.exe": {
-            "total_seconds": 995.0316781997681,
-            "last_used": 1756661499.9794538
+            "total_seconds": 1512.866283416748,
+            "last_used": 1756664371.8034077
         },
         "seelen-ui.exe": {
             "total_seconds": 57.21162390708923,
@@ -26,28 +26,36 @@
             "last_used": 1756661962.1631172
         },
         "explorer.exe": {
-            "total_seconds": 46.00803470611572,
-            "last_used": 1756651604.236093
+            "total_seconds": 48.00844597816467,
+            "last_used": 1756663885.714617
         },
         "firefox.exe": {
-            "total_seconds": 528.1090221405029,
-            "last_used": 1756659644.3673067
+            "total_seconds": 540.1202402114868,
+            "last_used": 1756664788.7590356
         },
         "Telegram.exe": {
-            "total_seconds": 108.02174520492554,
-            "last_used": 1756650326.1705139
+            "total_seconds": 150.02977228164673,
+            "last_used": 1756664337.7969859
         },
         "SearchHost.exe": {
-            "total_seconds": 16.006125688552856,
-            "last_used": 1756659626.363476
+            "total_seconds": 34.00981092453003,
+            "last_used": 1756665018.279062
         },
         "Vesktop.exe": {
-            "total_seconds": 35.58343958854675,
-            "last_used": 1756661976.166248
+            "total_seconds": 43.58470058441162,
+            "last_used": 1756663893.7158902
         },
         "Obsidian.exe": {
-            "total_seconds": 4.804199695587158,
-            "last_used": 1756661718.115839
+            "total_seconds": 34.81017208099365,
+            "last_used": 1756663901.7171032
+        },
+        "PowerToys.PowerLauncher.exe": {
+            "total_seconds": 2.000248670578003,
+            "last_used": 1756664800.7618575
+        },
+        "msedge.exe": {
+            "total_seconds": 112.1315848827362,
+            "last_used": 1756665022.3020656
         }
     }
 }

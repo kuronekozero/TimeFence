@@ -1,0 +1,18 @@
+{
+    "firefox.exe": {
+        "keywords": [
+            "reddit"
+        ],
+        "case_sensitive": false,
+        "block_mode": "keyword_only",
+        "enabled": true
+    },
+    "msedge.exe": {
+        "keywords": [
+            "reddit"
+        ],
+        "case_sensitive": false,
+        "block_mode": "keyword_only",
+        "enabled": true
+    }
+}

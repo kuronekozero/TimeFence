@@ -163,6 +163,12 @@
     "watchdog_stop_failed": "⚠️ Der Schutzdienst konnte nicht vollständig beendet werden. Einige Hintergrundprozesse laufen möglicherweise weiter.",
     "watchdog_stop_error": "❌ Fehler beim Beenden des Schutzdienstes: {error}",
 
+    "delay_card_title": "Neuöffnungsverzögerung Einstellungen",
+    "delay_card_subtitle": "Verzögerung beim erneuten Öffnen blockierter Anwendungen konfigurieren",
+    "enable_delay_checkbox": "⏳ Neuöffnungsverzögerung aktivieren",
+    "delay_duration_label": "⏱️ Verzögerungsdauer:",
+    "delay_seconds_label": "Sekunden nach dem erneuten Öffnen",
+    "delay_description": "Wenn aktiviert, haben blockierte Anwendungen eine Gnadenfrist nach dem erneuten Öffnen, bevor die Blockierung wieder aufgenommen wird. Dies verhindert Schleifen beim erneuten Öffnen von Browsern, die automatisch die letzte Seite wiederherstellen.",
 
     "tray_menu_show": "Activity Blocker anzeigen",
     "tray_menu_settings": "Einstellungen",

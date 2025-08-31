@@ -14,6 +14,7 @@ from notifications import NotificationManager # Import notification system
 from translator import Translator # Import Translator
 from secure_settings import SecureSettingsManager # Import secure settings manager
 from keyword_filter import get_keyword_filter # Import keyword filter
+from delay import delay_manager # Import delay manager
 
 BLOCKED_STATE_FILE = "blocked_state.json"
 USAGE_DATA_FILE = "usage_data.json"
@@ -75,6 +76,10 @@ class AppLogic:
         self.notification_times = all_settings.get("notification_times", [5])
         self.sound_enabled = all_settings.get("sound_enabled", True)
 
+        # Delay Settings
+        self.delay_enabled = all_settings.get("delay_enabled", False)
+        self.delay_duration = all_settings.get("delay_duration", 30)
+
         # "Include Previous Usage" Setting
         self.include_previous_usage = all_settings.get("include_previous_usage", True)
 
@@ -103,6 +108,10 @@ class AppLogic:
         # Immediately synchronize tracker with initial loaded usage data
         self.tracker.sync_usage_data(self.current_app_usage)
 
+        # Initialize delay manager with loaded settings
+        delay_manager.set_enabled(self.delay_enabled)
+        delay_manager.set_delay_duration(self.delay_duration)
+
         self._last_ui_activity_message_sent = "" # Initialize last message sent to UI
 
         # Persistent activity log storage
@@ -114,6 +123,9 @@ class AppLogic:
 
         # Authentication flag to prevent monitoring before user authentication
         self._user_authenticated = False
+
+        # Track previously blocked apps to detect reopening
+        self._previously_blocked_apps = set()
 
     def _get_blocked_program_names(self):
         """
@@ -179,6 +191,7 @@ class AppLogic:
             "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0,
             "password_enabled": False, "hashed_password": None,
             "notifications_enabled": True, "notification_times": [5], "sound_enabled": True,
+            "delay_enabled": False, "delay_duration": 30,
             "language": "en",
             "include_previous_usage": True
         }
@@ -235,6 +248,10 @@ class AppLogic:
         self.notification_times = new_settings.get("notification_times", self.notification_times)
         self.sound_enabled = new_settings.get("sound_enabled", self.sound_enabled)
 
+        # Update delay settings
+        self.delay_enabled = new_settings.get("delay_enabled", self.delay_enabled)
+        self.delay_duration = new_settings.get("delay_duration", self.delay_duration)
+
         # Update language if it has changed
         new_language = new_settings.get("language")
         if new_language and new_language != self.language:
@@ -252,6 +269,8 @@ class AppLogic:
         all_settings["notifications_enabled"] = self.notifications_enabled
         all_settings["notification_times"] = self.notification_times
         all_settings["sound_enabled"] = self.sound_enabled
+        all_settings["delay_enabled"] = self.delay_enabled
+        all_settings["delay_duration"] = self.delay_duration
         all_settings["language"] = self.language
         all_settings["include_previous_usage"] = self.include_previous_usage
 
@@ -285,6 +304,8 @@ class AppLogic:
         self.refresh_password_settings()
         # Refresh notification settings after saving
         self.refresh_notification_settings()
+        # Refresh delay settings after saving
+        self.refresh_delay_settings()
 
     def refresh_afk_settings(self):
         """Reloads AFK settings and updates the tracker if it's running."""
@@ -326,6 +347,18 @@ class AppLogic:
             self.notification_manager.update_settings(self.notifications_enabled, self.notification_times, self.sound_enabled)
 
         print(f"[AppLogic] Notification settings refreshed: Enabled={self.notifications_enabled}, Times={self.notification_times}, Sound={self.sound_enabled}")
+
+    def refresh_delay_settings(self):
+        """Refresh delay settings and update the delay manager."""
+        all_settings = self.get_all_settings()
+        self.delay_enabled = all_settings.get("delay_enabled", False)
+        self.delay_duration = all_settings.get("delay_duration", 30)
+
+        # Update delay manager
+        delay_manager.set_enabled(self.delay_enabled)
+        delay_manager.set_delay_duration(self.delay_duration)
+
+        print(f"[AppLogic] Delay settings refreshed: Enabled={self.delay_enabled}, Duration={self.delay_duration}s")
 
     def authenticate_user(self):
         """
@@ -648,6 +681,18 @@ class AppLogic:
         apps_to_close = set()
         newly_blocked_apps = {} # Using a dict to store app name and its formatted limit
 
+        # --- Check for reopened blocked applications and start delay periods ---
+        currently_blocked_apps = set(self.blocked_for_today.keys())
+        reopened_apps = currently_blocked_apps.intersection(running_processes) - self._previously_blocked_apps
+
+        for app_name in reopened_apps:
+            if delay_manager.is_enabled():
+                delay_manager.start_delay_for_app(app_name)
+                print(f"[AppLogic] {app_name} reopened - starting {delay_manager.get_delay_duration()}s delay")
+
+        # Update the previously blocked apps set
+        self._previously_blocked_apps = currently_blocked_apps.intersection(running_processes)
+
         # --- 1. Check for scheduled blocks ---
         current_dt = datetime.datetime.now()
         current_date_str = current_dt.strftime('%Y-%m-%d')
@@ -710,8 +755,12 @@ class AppLogic:
                 limit_formatted = format_time_display(limit_seconds)
                 newly_blocked_apps[app] = limit_formatted
 
-        # --- 3. Close all apps identified for blocking ---
+        # --- 3. Close all apps identified for blocking (respecting delay periods) ---
         for app_name in apps_to_close:
+            # Check if app is in delay period - if so, don't close it
+            if delay_manager.is_app_in_delay(app_name):
+                print(f"[AppLogic] Not closing {app_name} - still in delay period")
+                continue
             self._close_application(app_name)
             
         # --- 4. Now, show notifications for the apps that were just closed ---

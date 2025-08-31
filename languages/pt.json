@@ -165,6 +165,13 @@
     "watchdog_stop_failed": "⚠️ Não foi possível parar completamente o serviço de proteção. Alguns processos em segundo plano podem continuar em execução.",
     "watchdog_stop_error": "❌ Erro ao parar o serviço de proteção: {error}",
 
+    "delay_card_title": "Configurações de Atraso de Reabertura",
+    "delay_card_subtitle": "Configurar atraso ao reabrir aplicações bloqueadas",
+    "enable_delay_checkbox": "⏳ Ativar atraso de reabertura",
+    "delay_duration_label": "⏱️ Duração do atraso:",
+    "delay_seconds_label": "segundos após reabertura",
+    "delay_description": "Quando ativado, aplicações bloqueadas terão um período de graça após a reabertura antes de o bloqueio ser retomado. Isso impede loops ao reabrir navegadores que automaticamente restauram a última página.",
+
     "tray_menu_show": "Mostrar Activity Blocker",
     "tray_menu_settings": "Definições",
     "tray_menu_exit": "Sair",

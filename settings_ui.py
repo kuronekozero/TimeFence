@@ -9,6 +9,9 @@ from watchdog import WatchdogManager
 # Import shared icon utility from separate module
 from icon_utils import set_window_icon_and_dark_mode
 
+# Import delay manager
+from delay import delay_manager
+
 class PasswordInputDialog(ctk.CTkToplevel):
     def __init__(self, parent, title="Enter Password", prompt="", translator=None, **kwargs):
         super().__init__(parent, **kwargs)
@@ -227,6 +230,7 @@ class SettingsUI(ctk.CTkFrame):
         self._create_autostart_settings_card()
         self._create_background_run_settings_card()
         self._create_watchdog_settings_card()
+        self._create_delay_settings_card()
         self._create_action_buttons()
         
         # Bind scroll events to control floating save button visibility
@@ -1020,11 +1024,86 @@ class SettingsUI(ctk.CTkFrame):
             # If there's an error checking autostart state, just log it
             print(f"Error checking autostart state: {e}")
 
+    def _create_delay_settings_card(self):
+        """Creates the delay settings card with modern styling."""
+        # Main card container
+        delay_card = ctk.CTkFrame(self.scrollable_frame, fg_color=BG_CARD, corner_radius=16,
+                                  border_width=1, border_color=BORDER_LIGHT)
+        delay_card.grid(row=8, column=0, padx=32, pady=(16, 16), sticky="ew")
+        delay_card.grid_columnconfigure(0, weight=1)
+
+        # Card header
+        header_frame = ctk.CTkFrame(delay_card, fg_color="transparent")
+        header_frame.grid(row=0, column=0, sticky="ew", padx=24, pady=(24, 16))
+        header_frame.grid_columnconfigure(1, weight=1)
+
+        header_icon = ctk.CTkLabel(header_frame, text="⏳", font=self.font_heading)
+        header_icon.grid(row=0, column=0, sticky="w")
+
+        header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("delay_card_title"),
+                                    font=self.font_heading, text_color=TEXT_PRIMARY)
+        header_title.grid(row=0, column=1, sticky="w", padx=(8, 0))
+
+        header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("delay_card_subtitle"),
+                                       font=self.font_body_medium, text_color=TEXT_MUTED)
+        header_subtitle.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
+
+        # Settings content
+        content_frame = ctk.CTkFrame(delay_card, fg_color=BG_PANEL, corner_radius=12)
+        content_frame.grid(row=1, column=0, padx=24, pady=(0, 24), sticky="ew")
+        content_frame.grid_columnconfigure((0, 1), weight=1)
+
+        # Delay enable checkbox
+        self.delay_enabled_var = ctk.BooleanVar(value=False)
+        self.delay_checkbox = ctk.CTkCheckBox(content_frame, text=self.translator.translate("enable_delay_checkbox"),
+                                              variable=self.delay_enabled_var, command=self._toggle_delay_entries,
+                                              font=self.font_body, text_color=TEXT_SECONDARY,
+                                              checkbox_height=20, checkbox_width=20, border_width=2,
+                                              fg_color=PRIMARY_PURPLE, hover_color=PRIMARY_PURPLE_HOVER,
+                                              corner_radius=6)
+        self.delay_checkbox.grid(row=0, column=0, columnspan=2, padx=20, pady=(20, 16), sticky="w")
+
+        # Delay duration settings
+        self.delay_label = ctk.CTkLabel(content_frame, text=self.translator.translate("delay_duration_label"),
+                                        font=self.font_body, text_color=TEXT_SECONDARY)
+        self.delay_label.grid(row=1, column=0, padx=(20, 12), pady=(0, 20), sticky="w")
+
+        duration_container = ctk.CTkFrame(content_frame, fg_color=BG_MAIN, corner_radius=8)
+        duration_container.grid(row=1, column=1, padx=(0, 20), pady=(0, 20), sticky="w")
+        duration_container.grid_columnconfigure(0, weight=1)
+
+        self.delay_duration_entry = ctk.CTkEntry(duration_container, width=80, height=36,
+                                                 font=self.font_body, fg_color="transparent", border_width=0,
+                                                 text_color=TEXT_PRIMARY, placeholder_text_color=TEXT_MUTED,
+                                                 corner_radius=6, justify="center")
+        self.delay_duration_entry.grid(row=0, column=0, padx=12, pady=6, sticky="ew")
+
+        self.delay_seconds_label = ctk.CTkLabel(content_frame, text=self.translator.translate("delay_seconds_label"),
+                                                font=self.font_body, text_color=TEXT_SECONDARY)
+        self.delay_seconds_label.grid(row=1, column=2, padx=(0, 20), pady=(0, 20), sticky="w")
+
+        # Description
+        delay_desc_label = ctk.CTkLabel(content_frame, text=self.translator.translate("delay_description"),
+                                        font=self.font_body_medium, text_color=TEXT_MUTED,
+                                        wraplength=520, justify="left", anchor="w")
+        delay_desc_label.grid(row=2, column=0, columnspan=3, padx=20, pady=(0, 20), sticky="ew")
+
+    def _toggle_delay_entries(self):
+        """Toggle delay duration entry based on checkbox state with modern styling."""
+        if self.delay_enabled_var.get():
+            self.delay_duration_entry.configure(state="normal", text_color=TEXT_PRIMARY)
+            self.delay_label.configure(text_color=TEXT_SECONDARY)
+            self.delay_seconds_label.configure(text_color=TEXT_SECONDARY)
+        else:
+            self.delay_duration_entry.configure(state="disabled", text_color=TEXT_MUTED)
+            self.delay_label.configure(text_color=TEXT_MUTED)
+            self.delay_seconds_label.configure(text_color=TEXT_MUTED)
+
     def _create_action_buttons(self):
         """Creates the status feedback section (save button removed since we have floating button)."""
         # Status container (no save button since we have floating button)
         status_frame = ctk.CTkFrame(self.scrollable_frame, fg_color="transparent")
-        status_frame.grid(row=8, column=0, padx=32, pady=(16, 32), sticky="ew") # Changed row to 8
+        status_frame.grid(row=9, column=0, padx=32, pady=(16, 32), sticky="ew") # Changed row to 9
         status_frame.grid_columnconfigure(0, weight=1)
 
         # Status label (for feedback) - centered since no save button
@@ -1041,6 +1120,7 @@ class SettingsUI(ctk.CTkFrame):
         self._toggle_autostart_description()  # Set initial state for autostart description
         self._toggle_background_run_description()  # Set initial state for background run description
         self._initialize_watchdog_state()  # Check current watchdog state and sync UI
+        self._toggle_delay_entries()  # Set initial state for delay entries
         # No specific toggle needed for settings_password_checkbox as it doesn't enable/disable other widgets
 
         self._has_unsaved_changes = False  # Initialize the dirty flag
@@ -1237,10 +1317,20 @@ class SettingsUI(ctk.CTkFrame):
             timeout_str = self.afk_timeout_entry.get()
             hour_str = self.daily_reset_hour_entry.get()
             minute_str = self.daily_reset_minute_entry.get()
+            delay_duration_str = self.delay_duration_entry.get()
 
-            if not (timeout_str.isdigit() and hour_str.isdigit() and minute_str.isdigit()):
+            if not (timeout_str.isdigit() and hour_str.isdigit() and minute_str.isdigit() and
+                    (delay_duration_str.isdigit() or not self.delay_enabled_var.get())):
                 messagebox.showerror(self.translator.translate("error_invalid_input_title"), self.translator.translate("error_numbers_only"))
                 return
+
+            # Validate delay duration if enabled
+            if self.delay_enabled_var.get():
+                delay_duration = int(delay_duration_str)
+                if delay_duration < 1:
+                    messagebox.showerror(self.translator.translate("error_invalid_input_title"),
+                                       "Delay duration must be at least 1 second.")
+                    return
 
             # Validate notification times
             notification_times = []
@@ -1329,6 +1419,8 @@ class SettingsUI(ctk.CTkFrame):
                 "autostart_enabled": self.autostart_enabled_var.get(),
                 "background_run_enabled": self.background_run_enabled_var.get(),
                 "watchdog_enabled": self.watchdog_enabled_var.get(),
+                "delay_enabled": self.delay_enabled_var.get(),
+                "delay_duration": int(delay_duration_str) if self.delay_enabled_var.get() else 30,
                 "language": language_code
             }
 
@@ -1449,6 +1541,12 @@ class SettingsUI(ctk.CTkFrame):
             # Load watchdog settings
             self.watchdog_enabled_var.set(settings.get("watchdog_enabled", False))
 
+            # Load delay settings
+            self.delay_enabled_var.set(settings.get("delay_enabled", False))
+            delay_duration = settings.get("delay_duration", 30)
+            self.delay_duration_entry.delete(0, "end")
+            self.delay_duration_entry.insert(0, str(delay_duration))
+
         except Exception as e:
             print(f"Error loading settings: {e}. Using default settings.")
             self._set_default_settings()
@@ -1492,6 +1590,11 @@ class SettingsUI(ctk.CTkFrame):
         # Default watchdog settings (disabled by default)
         self.watchdog_enabled_var.set(False)
 
+        # Default delay settings (disabled by default)
+        self.delay_enabled_var.set(False)
+        self.delay_duration_entry.delete(0, "end")
+        self.delay_duration_entry.insert(0, "30")
+
         self._has_unsaved_changes = False # Ensure flag is false after setting defaults
 
     def _on_setting_changed(self, *args):
@@ -1515,6 +1618,8 @@ class SettingsUI(ctk.CTkFrame):
         self.autostart_enabled_var.trace_add("write", self._on_setting_changed)
         self.background_run_enabled_var.trace_add("write", self._on_setting_changed)
         self.watchdog_enabled_var.trace_add("write", self._on_setting_changed)
+        self.delay_enabled_var.trace_add("write", self._on_setting_changed)
+        self.delay_duration_entry.bind("<KeyRelease>", self._on_setting_changed)
 
     def has_unsaved_changes(self):
         return self._has_unsaved_changes
