@@ -91,6 +91,12 @@
     "keyword_dialog_duplicate_keyword_title": "Palabra clave duplicada",
     "keyword_dialog_duplicate_keyword_message": "La palabra clave '{keyword}' ya está en la lista.",
 
+    "background_detection_section_title": "🔄 Detección en segundo plano",
+    "background_detection_enable_checkbox": "Contar tiempo cuando la aplicación se ejecuta en segundo plano",
+    "background_detection_help_text": "Cuando está habilitado, el temporizador funcionará incluso cuando la aplicación se ejecute en segundo plano mientras usas otros programas.",
+    "background_detection_preview_enabled": "El temporizador cuenta cuando la aplicación se ejecuta en segundo plano",
+    "background_detection_preview_disabled": "El temporizador solo cuenta cuando la aplicación está en foco activo",
+    "background_detection_combined_preview": "El temporizador funciona cuando las palabras clave coinciden Y la aplicación está en segundo plano",
 
     "settings_title": "⚙️ Ajustes de la Aplicación",
     "settings_subtitle": "Configura tus preferencias y parámetros de seguridad",

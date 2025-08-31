@@ -40,6 +40,10 @@ class ActivityTracker:
         self.is_afk = False
         self.lock = threading.Lock()
         self.current_window_title = None # New attribute to store the current window title
+        
+        # Background tracking
+        self.background_apps = {}  # Track running background apps and their start times
+        self.last_background_update = time.time()
 
         # AFK Settings
         self.afk_enabled = afk_enabled
@@ -86,13 +90,90 @@ class ActivityTracker:
             from keyword_filter import get_keyword_filter
             keyword_filter = get_keyword_filter()
             
-            # Check if this app should be tracked based on keywords
+            # Check if this app should be tracked based on keywords (foreground app)
             return keyword_filter.should_track_app(self.current_app_name, self.current_window_title)
             
         except Exception as e:
             # If there's any error with keyword filtering, default to tracking
             print(f"Warning: Error in keyword filtering: {e}")
             return True
+    
+    def _get_running_processes(self):
+        """
+        Get all currently running processes.
+        
+        Returns:
+            set: Set of process names
+        """
+        try:
+            return {p.name() for p in psutil.process_iter(['name'])}
+        except Exception as e:
+            print(f"Warning: Error getting running processes: {e}")
+            return set()
+    
+    def _update_background_tracking(self):
+        """
+        Update background tracking for all running applications.
+        """
+        if self.is_afk:
+            return  # Don't track background apps when AFK
+        
+        try:
+            # Import here to avoid circular dependency
+            from background_watcher import get_background_watcher
+            from keyword_filter import get_keyword_filter
+            
+            background_watcher = get_background_watcher()
+            keyword_filter = get_keyword_filter()
+            
+            current_time = time.time()
+            duration_since_last_update = current_time - self.last_background_update
+            
+            # Get currently running processes
+            running_processes = self._get_running_processes()
+            
+            # Update tracking for background apps
+            for app_name in running_processes:
+                # Skip the current foreground app (it's tracked separately)
+                if app_name == self.current_app_name:
+                    continue
+                
+                # Check if this app should be tracked in background
+                should_track_background = background_watcher.should_track_background(app_name)
+                
+                if should_track_background:
+                    # Check if keyword filtering allows tracking
+                    keyword_config = keyword_filter.get_app_keywords(app_name)
+
+                    should_track = True  # Default to tracking for background
+
+                    if keyword_config.get('enabled', False) and keyword_config.get('keywords', []):
+                        # Keywords are configured for this app - we need to check if they match
+                        # Get the current window title for this background app
+                        current_window_title = self._get_window_title_for_app(app_name)
+
+                        if current_window_title:
+                            # Check if keywords match the window title
+                            should_track = keyword_filter.should_track_app(app_name, current_window_title)
+                        else:
+                            # No window title found - don't track
+                            should_track = False
+
+                    if should_track:
+                        with self.lock:
+                            # Add the duration since last update to this app's time
+                            self.app_times[app_name]["total_seconds"] += duration_since_last_update
+                            self.app_times[app_name]["last_used"] = current_time
+            
+            # Remove apps that are no longer running from background tracking
+            self.background_apps = {app: start_time for app, start_time in self.background_apps.items() 
+                                  if app in running_processes}
+            
+            self.last_background_update = current_time
+            
+        except Exception as e:
+            print(f"Warning: Error in background tracking: {e}")
+            self.last_background_update = time.time()
 
     def update_afk_settings(self, settings):
         """Updates AFK settings dynamically."""
@@ -119,6 +200,9 @@ class ActivityTracker:
             if self.current_app_name and self.current_app_name in self.app_times and \
                self.app_times[self.current_app_name]["total_seconds"] == 0.0:
                 self.current_start_time = time.time()
+            
+            # Reset background tracking timestamp to sync with new data
+            self.last_background_update = time.time()
 
     def _get_active_window_info(self):
         try:
@@ -133,7 +217,79 @@ class ActivityTracker:
             pass
         return None, None # Return None for both if no active window or error
 
+    def _get_window_title_for_app(self, app_name):
+        """
+        Get the current window title for a specific running application.
+        Similar to the method in logic.py, but adapted for watcher.py.
+
+        Args:
+            app_name: Name of the application
+
+        Returns:
+            str: Window title if found, None otherwise
+        """
+        try:
+            def enum_windows_callback(hwnd, result):
+                try:
+                    _, pid = win32process.GetWindowThreadProcessId(hwnd)
+                    process = psutil.Process(pid)
+                    if process.name() == app_name:
+                        window_title = win32gui.GetWindowText(hwnd)
+                        if window_title and win32gui.IsWindowVisible(hwnd):  # Only visible windows
+                            result.append((window_title, hwnd))
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    pass
+
+            window_info = []
+            win32gui.EnumWindows(enum_windows_callback, window_info)
+
+            if not window_info:
+                return None
+
+            # If only one window, return its title
+            if len(window_info) == 1:
+                return window_info[0][0]
+
+            # Multiple windows - find the most relevant one
+            # Priority 1: Foreground window (active window)
+            try:
+                foreground_hwnd = win32gui.GetForegroundWindow()
+                for title, hwnd in window_info:
+                    if hwnd == foreground_hwnd:
+                        return title
+            except:
+                pass
+
+            # Priority 2: Window with the longest title (likely main content window)
+            # This helps avoid system dialogs and find actual browser tabs
+            window_info.sort(key=lambda x: len(x[0]), reverse=True)
+
+            # Filter out generic/system titles that are likely not content windows
+            generic_titles = [
+                "Microsoft Edge", "Edge", "New Tab", "New tab",
+                "Restore pages", "Restore tabs", "Continue where you left off",
+                "Choose what to open", "Startup", "Settings", "Extensions",
+                "About", "Help", "Properties", "Options"
+            ]
+
+            for title, hwnd in window_info:
+                # Skip very short titles and generic system titles
+                if len(title.strip()) > 5:  # Minimum reasonable title length
+                    title_lower = title.lower()
+                    if not any(generic.lower() in title_lower for generic in generic_titles):
+                        return title
+
+            # If all titles are generic or short, return the longest one anyway
+            return window_info[0][0] if window_info else None
+
+        except Exception as e:
+            print(f"Warning: Error getting window title for {app_name}: {e}")
+            return None
+
     def get_usage_data(self):
+        # Update background tracking before returning data
+        self._update_background_tracking()
+        
         with self.lock:
             usage_summary = {app: data.copy() for app, data in self.app_times.items()}
 
@@ -198,6 +354,9 @@ class ActivityTracker:
                     if activity_message and activity_message != self.last_activity_report:
                         self.last_activity_report = activity_message
                         self._last_detailed_activity = activity_message
+                
+                # Update background tracking
+                self._update_background_tracking()
             
             time.sleep(PULSE_TIME_SECONDS)
 

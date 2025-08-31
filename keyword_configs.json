@@ -1,18 +1,52 @@
 {
+    "notepad.exe": {
+        "keywords": [
+            "document",
+            "text"
+        ],
+        "case_sensitive": false,
+        "block_mode": "full_app",
+        "background_detection": true,
+        "enabled": true
+    },
     "firefox.exe": {
         "keywords": [
             "reddit"
         ],
         "case_sensitive": false,
-        "block_mode": "keyword_only",
+        "block_mode": "full_app",
         "enabled": true
     },
-    "msedge.exe": {
+    "chrome.exe": {
         "keywords": [
             "reddit"
         ],
         "case_sensitive": false,
-        "block_mode": "keyword_only",
+        "block_mode": "full_app",
+        "enabled": true
+    },
+    "test_app2.exe": {
+        "keywords": [
+            "test"
+        ],
+        "case_sensitive": false,
+        "block_mode": "full_app",
+        "enabled": true
+    },
+    "editor.exe": {
+        "keywords": [
+            "document"
+        ],
+        "case_sensitive": false,
+        "block_mode": "full_app",
+        "enabled": true
+    },
+    "media.exe": {
+        "keywords": [
+            "video"
+        ],
+        "case_sensitive": false,
+        "block_mode": "full_app",
         "enabled": true
     }
 }

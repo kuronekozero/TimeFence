@@ -1,0 +1,20 @@
+{
+    "notepad.exe": {
+        "enabled": true
+    },
+    "firefox.exe": {
+        "enabled": true
+    },
+    "test_app.exe": {
+        "enabled": true
+    },
+    "browser.exe": {
+        "enabled": true
+    },
+    "media.exe": {
+        "enabled": true
+    },
+    "msedge.exe": {
+        "enabled": true
+    }
+}

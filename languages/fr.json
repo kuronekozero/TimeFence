@@ -86,8 +86,14 @@
     "keyword_dialog_duplicate_keyword_title": "Mot-clé en double",
     "keyword_dialog_duplicate_keyword_message": "Le mot-clé '{keyword}' est déjà dans la liste.",
 
+    "background_detection_section_title": "🔄 Détection en arrière-plan",
+    "background_detection_enable_checkbox": "Compter le temps lorsque l'application fonctionne en arrière-plan",
+    "background_detection_help_text": "Lorsqu'activé, le minuteur fonctionnera même lorsque l'application s'exécute en arrière-plan pendant que vous utilisez d'autres programmes.",
+    "background_detection_preview_enabled": "Le minuteur compte lorsque l'application fonctionne en arrière-plan",
+    "background_detection_preview_disabled": "Le minuteur ne compte que lorsque l'application est activement en focus",
+    "background_detection_combined_preview": "Le minuteur fonctionne lorsque les mots-clés correspondent ET l'application est en arrière-plan",
 
-    "settings_title": "⚙️ Paramètres de l’Application",
+    "settings_title": "⚙️ Paramètres de l'Application",
     "settings_subtitle": "Configurez vos préférences et vos options de sécurité",
     "password_dialog_title": "Entrez le mot de passe",
     "password_dialog_confirm_title": "Confirmez le mot de passe",

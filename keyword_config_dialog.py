@@ -11,6 +11,7 @@ import tkinter as tk
 from tkinter import messagebox
 from typing import List, Optional, Dict, Any
 from keyword_filter import get_keyword_filter
+from background_watcher import get_background_watcher
 from icon_utils import set_window_icon, set_window_icon_and_dark_mode  # Import icon utilities
 
 # --- Style Constants (matching main UI) ---
@@ -67,10 +68,12 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         self.app_name = app_name
         self.translator = translator
         self.keyword_filter = get_keyword_filter()
+        self.background_watcher = get_background_watcher()
         self.result = None  # Will store the configuration result
         
-        # Load current configuration
+        # Load current configurations
         self.current_config = self.keyword_filter.get_app_keywords(app_name)
+        self.current_bg_config = self.background_watcher.get_app_background_detection(app_name)
         
         # Configure window
         self.title(self.translator.translate("keyword_dialog_title", app_name=app_name))
@@ -102,6 +105,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         self.case_sensitive_var = tk.BooleanVar(value=self.current_config.get("case_sensitive", False))
         self.block_mode_var = tk.StringVar(value=self.current_config.get("block_mode", "full_app"))
         self.enabled_var = tk.BooleanVar(value=self.current_config.get("enabled", False))
+        self.background_detection_var = tk.BooleanVar(value=self.current_bg_config.get("enabled", False))
         
         # Build the UI
         self._create_ui()
@@ -109,6 +113,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         # Update UI state
         self._update_keyword_display()
         self._update_enabled_state()
+        self._update_background_state()
         
         # Try setting icon again after UI is fully built
         self.after(500, lambda: self._try_set_icon())
@@ -240,11 +245,14 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         # Keywords configuration  
         self._create_keywords_section(self.scrollable_content, 1)
         
+        # Background detection section
+        self._create_background_detection_section(self.scrollable_content, 2)
+        
         # Options section
-        self._create_options_section(self.scrollable_content, 2)
+        self._create_options_section(self.scrollable_content, 3)
         
         # Preview section
-        self._create_preview_section(self.scrollable_content, 3)
+        self._create_preview_section(self.scrollable_content, 4)
     
     def _create_enable_section(self, parent, row):
         """Create the enable/disable section."""
@@ -325,6 +333,39 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         )
         self.keywords_display_frame.grid(row=2, column=0, sticky="ew", padx=16, pady=(8, 16))
         self.keywords_display_frame.grid_columnconfigure(0, weight=1)
+    
+    def _create_background_detection_section(self, parent, row):
+        """Create the background detection configuration section."""
+        bg_frame = ctk.CTkFrame(parent, fg_color=BG_PANEL, corner_radius=12)
+        bg_frame.grid(row=row, column=0, sticky="ew", padx=24, pady=8)
+        bg_frame.grid_columnconfigure(0, weight=1)
+        
+        # Section title
+        bg_title = ctk.CTkLabel(bg_frame, text=self.translator.translate("background_detection_section_title"),
+                               font=self.font_heading, text_color=TEXT_PRIMARY)
+        bg_title.grid(row=0, column=0, sticky="w", padx=16, pady=(16, 8))
+        
+        # Background detection checkbox (independent of keyword filtering)
+        self.background_checkbox = ctk.CTkCheckBox(
+            bg_frame,
+            text=self.translator.translate("background_detection_enable_checkbox"),
+            variable=self.background_detection_var,
+            command=self._update_preview,
+            font=self.font_body,
+            text_color=TEXT_SECONDARY,
+            checkbox_height=20,
+            checkbox_width=20,
+            border_width=2,
+            fg_color=PRIMARY_PURPLE,
+            hover_color=PRIMARY_PURPLE_HOVER,
+            corner_radius=4
+        )
+        self.background_checkbox.grid(row=1, column=0, sticky="w", padx=16, pady=4)
+        
+        # Help text
+        help_label = ctk.CTkLabel(bg_frame, text=self.translator.translate("background_detection_help_text"),
+                                 font=self.font_small, text_color=TEXT_MUTED, wraplength=500, justify="left")
+        help_label.grid(row=2, column=0, sticky="w", padx=16, pady=(4, 16))
     
     def _create_options_section(self, parent, row):
         """Create the options configuration section."""
@@ -520,7 +561,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         """Update UI state based on enabled checkbox."""
         enabled = self.enabled_var.get()
         
-        # Enable/disable all configuration widgets
+        # Enable/disable keyword configuration widgets only
         widgets_to_toggle = [
             self.keyword_entry,
             self.case_checkbox,
@@ -541,46 +582,87 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         
         self._update_preview()
     
+    def _update_background_state(self):
+        """Update background detection UI state (always enabled, independent of keywords)."""
+        # Background detection is always available, no need to disable based on keyword settings
+        pass
+    
     def _update_preview(self):
         """Update the configuration preview."""
-        if not self.enabled_var.get():
-            preview_text = self.translator.translate("keyword_preview_disabled")
-        elif not self.keywords_list:
-            preview_text = self.translator.translate("keyword_preview_no_keywords")
-        else:
+        keywords_enabled = self.enabled_var.get()
+        has_keywords = bool(self.keywords_list)
+        has_background = self.background_detection_var.get()
+        
+        preview_parts = []
+        
+        # Keyword filtering preview
+        if keywords_enabled and has_keywords:
             keyword_count = len(self.keywords_list)
             case_text = self.translator.translate("keyword_preview_case_sensitive") if self.case_sensitive_var.get() else self.translator.translate("keyword_preview_case_insensitive")
             block_mode = self.block_mode_var.get()
             block_text = self.translator.translate("keyword_preview_blocks_entire_app") if block_mode == "full_app" else self.translator.translate("keyword_preview_blocks_keywords_only")
             
-            preview_text = self.translator.translate("keyword_preview_active", 
-                                                   keyword_count=keyword_count, 
-                                                   case_text=case_text, 
-                                                   block_text=block_text)
+            keyword_preview = self.translator.translate("keyword_preview_active", 
+                                                      keyword_count=keyword_count, 
+                                                      case_text=case_text, 
+                                                      block_text=block_text)
+            preview_parts.append(f"🔍 {keyword_preview}")
+        elif keywords_enabled:
+            preview_parts.append(f"🔍 {self.translator.translate('keyword_preview_no_keywords')}")
+        
+        # Background detection preview
+        if has_background:
+            preview_parts.append(f"🔄 {self.translator.translate('background_detection_preview_enabled')}")
+        
+        # Combined or default state
+        if not preview_parts:
+            preview_text = "⏱️ Timer runs only when application is actively focused"
+        elif len(preview_parts) == 1:
+            preview_text = preview_parts[0]
+        else:
+            preview_text = "\n".join(preview_parts)
+            if keywords_enabled and has_keywords and has_background:
+                preview_text += f"\n\n✨ {self.translator.translate('background_detection_combined_preview')}"
         
         self.preview_label.configure(text=preview_text)
     
     def _on_save(self):
         """Handle save button click."""
-        # Save the configuration
-        success = self.keyword_filter.set_app_keywords(
+        # Save keyword configuration
+        keyword_success = self.keyword_filter.set_app_keywords(
             self.app_name,
             self.keywords_list,
             self.case_sensitive_var.get(),
             self.block_mode_var.get()
         )
         
-        if not success:
+        # Save background detection configuration separately
+        bg_success = self.background_watcher.set_app_background_detection(
+            self.app_name,
+            self.background_detection_var.get()
+        )
+        
+        if not keyword_success or not bg_success:
             messagebox.showerror(self.translator.translate("error"), self.translator.translate("keyword_config_error"))
             return
         
-        # Set enabled state
+        # Handle keyword filtering state
         if self.enabled_var.get() and self.keywords_list:
-            # Only enable if there are keywords
+            # Enable keyword filtering only if there are keywords
+            pass  # Already saved above
+        else:
+            # Disable keyword filtering if no keywords or disabled
+            self.keyword_filter.remove_app_keywords(self.app_name)
+        
+        # Handle background detection state (independent)
+        if not self.background_detection_var.get():
+            # Remove background detection if disabled
+            self.background_watcher.remove_app_background_detection(self.app_name)
+        
+        # Set result based on whether any configuration was saved
+        if (self.enabled_var.get() and self.keywords_list) or self.background_detection_var.get():
             self.result = "saved"
         else:
-            # Disable keyword filtering
-            self.keyword_filter.remove_app_keywords(self.app_name)
             self.result = "disabled"
         
         self.destroy()
@@ -593,6 +675,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
             self.keywords_list = []
             self.case_sensitive_var.set(False)
             self.block_mode_var.set("full_app")
+            self.background_detection_var.set(False)
             self.enabled_var.set(False)
             
             self._update_keyword_display()

@@ -82,6 +82,13 @@
     "keyword_dialog_duplicate_keyword_title": "Duplicate Keyword",
     "keyword_dialog_duplicate_keyword_message": "The keyword '{keyword}' is already in the list.",
 
+    "background_detection_section_title": "🔄 Background Detection",
+    "background_detection_enable_checkbox": "Count timer when application is running in background",
+    "background_detection_help_text": "When enabled, the timer will run even when the application is running in the background while you use other programs.",
+    "background_detection_preview_enabled": "Timer counts when application runs in background",
+    "background_detection_preview_disabled": "Timer only counts when application is actively focused",
+    "background_detection_combined_preview": "Timer runs when keywords match AND application is in background",
+
     "language_change_title": "Language Change",
     "language_change_message": "Please restart the application for the language change to take full effect.",
 

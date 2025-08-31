@@ -86,6 +86,12 @@
     "keyword_dialog_duplicate_keyword_title": "Doppeltes Schlüsselwort",
     "keyword_dialog_duplicate_keyword_message": "Das Schlüsselwort '{keyword}' befindet sich bereits in der Liste.",
 
+    "background_detection_section_title": "🔄 Hintergrunderkennung",
+    "background_detection_enable_checkbox": "Zeit zählen wenn die Anwendung im Hintergrund läuft",
+    "background_detection_help_text": "Wenn aktiviert, läuft der Timer auch wenn die Anwendung im Hintergrund ausgeführt wird, während Sie andere Programme verwenden.",
+    "background_detection_preview_enabled": "Timer zählt wenn die Anwendung im Hintergrund läuft",
+    "background_detection_preview_disabled": "Timer zählt nur wenn die Anwendung aktiv im Fokus ist",
+    "background_detection_combined_preview": "Timer läuft wenn Schlüsselwörter übereinstimmen UND die Anwendung im Hintergrund ist",
 
     "settings_title": "⚙️ Anwendungseinstellungen",
     "settings_subtitle": "Passen Sie Ihre Präferenzen und Sicherheitsoptionen an",
