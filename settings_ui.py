@@ -524,11 +524,11 @@ class SettingsUI(ctk.CTkFrame):
         header_icon = ctk.CTkLabel(header_frame, text="🔐", font=self.font_heading)
         header_icon.grid(row=0, column=0, sticky="w")
         
-        header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("security_card_title"),
+        header_title = ctk.CTkLabel(header_frame, text=self.translator.translate("global_password_card_title"),
                                    font=self.font_heading, text_color=TEXT_PRIMARY)
         header_title.grid(row=0, column=1, sticky="w", padx=(8, 0))
-        
-        header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("security_card_subtitle"),
+
+        header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("global_password_card_subtitle"),
                                       font=self.font_body_medium, text_color=TEXT_MUTED)
         header_subtitle.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
 
@@ -582,25 +582,11 @@ class SettingsUI(ctk.CTkFrame):
                                                   corner_radius=6, show="*", height=36)
         self.confirm_password_entry.grid(row=0, column=0, padx=12, pady=8, sticky="ew")
 
-        # Settings access protection
-        self.settings_password_enabled_var = ctk.BooleanVar(value=False)
-        self.settings_password_checkbox = ctk.CTkCheckBox(content_frame, text=self.translator.translate("require_password_for_settings_checkbox"),
-                                                         variable=self.settings_password_enabled_var,
-                                                         font=self.font_body, text_color=TEXT_SECONDARY,
-                                                         checkbox_height=20, checkbox_width=20, border_width=2,
-                                                         fg_color=DANGER_RED, hover_color=DANGER_RED_HOVER,
-                                                         corner_radius=6)
-        self.settings_password_checkbox.grid(row=2, column=0, columnspan=2, padx=20, pady=(0, 16), sticky="w")
-
-        # Scheduler access protection
-        self.scheduler_password_enabled_var = ctk.BooleanVar(value=False)
-        self.scheduler_password_checkbox = ctk.CTkCheckBox(content_frame, text=self.translator.translate("require_password_for_scheduler_checkbox"),
-                                                          variable=self.scheduler_password_enabled_var,
-                                                          font=self.font_body, text_color=TEXT_SECONDARY,
-                                                          checkbox_height=20, checkbox_width=20, border_width=2,
-                                                          fg_color=DANGER_RED, hover_color=DANGER_RED_HOVER,
-                                                          corner_radius=6)
-        self.scheduler_password_checkbox.grid(row=3, column=0, columnspan=2, padx=20, pady=(0, 20), sticky="w")
+        # Global password protection description
+        global_desc_label = ctk.CTkLabel(content_frame, text=self.translator.translate("global_password_description"),
+                                         font=self.font_body_medium, text_color=TEXT_MUTED,
+                                         wraplength=520, justify="left", anchor="w")
+        global_desc_label.grid(row=2, column=0, columnspan=2, padx=20, pady=(0, 20), sticky="ew")
 
     def _create_language_settings_card(self):
         """Creates the language selection settings card."""
@@ -1116,19 +1102,11 @@ class SettingsUI(ctk.CTkFrame):
             self.confirm_password_entry.configure(state="normal", text_color=TEXT_PRIMARY)
             self.new_password_label.configure(text_color=TEXT_SECONDARY)
             self.confirm_password_label.configure(text_color=TEXT_SECONDARY)
-            self.settings_password_checkbox.configure(state="normal", text_color=TEXT_SECONDARY)
-            self.scheduler_password_checkbox.configure(state="normal", text_color=TEXT_SECONDARY)
         else:
             self.new_password_entry.configure(state="disabled", text_color=TEXT_MUTED)
             self.confirm_password_entry.configure(state="disabled", text_color=TEXT_MUTED)
             self.new_password_label.configure(text_color=TEXT_MUTED)
             self.confirm_password_label.configure(text_color=TEXT_MUTED)
-            
-            # If password protection for timer removal is disabled, disable and uncheck both settings and scheduler password protection
-            self.settings_password_checkbox.configure(state="disabled", text_color=TEXT_MUTED)
-            self.settings_password_enabled_var.set(False)
-            self.scheduler_password_checkbox.configure(state="disabled", text_color=TEXT_MUTED)
-            self.scheduler_password_enabled_var.set(False)
 
     def _save_settings(self):
         """
@@ -1226,8 +1204,7 @@ class SettingsUI(ctk.CTkFrame):
                 "daily_reset_minute": minute,
                 "password_enabled": password_enabled,
                 "hashed_password": hashed_password_to_save,
-                "settings_password_enabled": self.settings_password_enabled_var.get(),
-                "scheduler_password_enabled": self.scheduler_password_enabled_var.get(),
+
                 "autostart_enabled": self.autostart_enabled_var.get(),
                 "background_run_enabled": self.background_run_enabled_var.get(),
                 "watchdog_enabled": self.watchdog_enabled_var.get(),
@@ -1308,8 +1285,6 @@ class SettingsUI(ctk.CTkFrame):
             self.password_enabled_var.set(settings.get("password_enabled", False))
             self.new_password_entry.delete(0, "end") # Always clear on load, never display hashed password
             self.confirm_password_entry.delete(0, "end") # Always clear on load
-            self.settings_password_enabled_var.set(settings.get("settings_password_enabled", False)) # Load new setting
-            self.scheduler_password_enabled_var.set(settings.get("scheduler_password_enabled", False)) # Load scheduler password setting
 
             # Load language and set the display variable for the dropdown
             loaded_lang_code = settings.get("language", "en")
@@ -1353,8 +1328,6 @@ class SettingsUI(ctk.CTkFrame):
         self.password_enabled_var.set(False)
         self.new_password_entry.delete(0, "end")
         self.confirm_password_entry.delete(0, "end")
-        self.settings_password_enabled_var.set(False) # Set default for new setting
-        self.scheduler_password_enabled_var.set(False) # Set default for scheduler password setting
         
         # Set default for language display
         default_lang_key = self.lang_key_map.get("en", "language_option_english")
@@ -1388,8 +1361,6 @@ class SettingsUI(ctk.CTkFrame):
         self.password_enabled_var.trace_add("write", self._on_setting_changed)
         self.new_password_entry.bind("<KeyRelease>", self._on_setting_changed)
         self.confirm_password_entry.bind("<KeyRelease>", self._on_setting_changed)
-        self.settings_password_enabled_var.trace_add("write", self._on_setting_changed)
-        self.scheduler_password_enabled_var.trace_add("write", self._on_setting_changed)
         self.language_display_var.trace_add("write", self._on_setting_changed) # Bind display variable
         self.autostart_enabled_var.trace_add("write", self._on_setting_changed)
         self.background_run_enabled_var.trace_add("write", self._on_setting_changed)

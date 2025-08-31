@@ -62,17 +62,27 @@ class App(ctk.CTk):
 
     def __init__(self):
         super().__init__(fg_color=BG_MAIN)
-        
+
+        # Hide the main window initially to prevent UI interaction before authentication
+        self.withdraw()
+
+        # Flag to prevent automatic minimization right after window is shown
+        self._just_shown = False
+
+        # Track startup time to prevent minimize-to-tray for first 30 seconds
+        import time
+        self._startup_time = time.time()
+
         # --- Initialize App Logic & Translator ---
         self.logic = AppLogic(self)
         self.translator = self.logic.translator
-        
+
         # Set window title with version
         window_title = self.translator.translate("window_title")
         self.title(f"{window_title} v{get_version()}")
         self.geometry("1100x800")  # Larger for modern design
         self.minsize(900, 650)     # Minimum size for usability
-        
+
         # Set custom icon
         self._set_custom_icon()
 
@@ -114,9 +124,82 @@ class App(ctk.CTk):
         
         # --- Start Tracker ---
         self.logic.start_tracker()
+
+        # --- Global Password Authentication ---
+        # Do authentication immediately, not after a delay
+        self._check_global_password_authentication()
+
+    def _check_global_password_authentication(self):
+        """Check global password authentication on application startup."""
+        if not self.logic.authenticate_user():
+            # Authentication failed or was cancelled
+            messagebox.showerror(
+                self.translator.translate("authentication_failed_title"),
+                self.translator.translate("authentication_failed_message")
+            )
+            self._cleanup_and_exit()
+            return
+
+        # Authentication successful - show the main window and allow monitoring to begin
+        self.logic.set_user_authenticated()
+
+        # Set flag to prevent immediate minimization
+        self._just_shown = True
+
+        # Show the main window with comprehensive safeguards
+        self.deiconify()  # Show the main window
+        self.state('normal')  # Ensure window is in normal state, not minimized
+        self.lift()       # Bring to front
+        self.focus_force() # Give focus
+
+        # Set up window close protocol now that all methods are available
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
-        
-        # Password protection is handled per-action, not at startup
+
+        # Comprehensive safeguards to ensure window stays visible
+        def check_window_visibility():
+            current_state = self.state()
+
+            if current_state == 'withdrawn' or current_state == 'iconic':
+                self.deiconify()
+                self.state('normal')
+                self.lift()
+                self.focus_force()
+
+        # Check visibility multiple times in the first few seconds
+        for i in range(1, 11):  # Check 10 times in the first second
+            self.after(i * 100, check_window_visibility)
+
+        # Allow minimization again after 2 seconds (reduced from 3)
+        self.after(2000, lambda: setattr(self, '_just_shown', False))
+
+    def _cleanup_and_exit(self):
+        """Clean up resources and exit when authentication fails."""
+        try:
+            # Stop the tracker to prevent background processes
+            if hasattr(self, 'logic') and self.logic:
+                self.logic.stop_tracker()
+
+            # Clean up tray resources
+            if hasattr(self, 'tray_manager') and self.tray_manager:
+                self.tray_manager.cleanup()
+
+            # Cancel any pending after callbacks to prevent bgerror messages
+            try:
+                # Cancel all pending after callbacks
+                for after_id in self.tk.eval('after info').split():
+                    try:
+                        self.after_cancel(after_id)
+                    except:
+                        pass
+            except:
+                pass
+
+        except Exception as e:
+            print(f"Error during cleanup: {e}")
+        finally:
+            # Force exit without calling destroy() which might cause issues
+            import sys
+            sys.exit(0)
 
     def _set_custom_icon(self):
         """Set custom icon and dark title bar for the application window."""
@@ -312,22 +395,9 @@ class App(ctk.CTk):
         self.current_view.grid(row=0, column=0, sticky="nsew")
 
     def show_settings_view(self):
-        # Check if settings access requires password protection
-        if self.logic.settings_password_enabled and self.logic.hashed_password:
-            dialog = PasswordInputDialog(self, title=self.translator.translate("settings_title"), 
-                                         prompt=self.translator.translate("settings_password_prompt"), 
-                                         translator=self.translator)
-            entered_password = dialog.get_input()
-
-            # Verify the password for settings access
-            if not self.logic._verify_password(entered_password, self.logic.hashed_password):
-                messagebox.showerror(self.translator.translate("error_auth_failed_title"), 
-                                     self.translator.translate("error_incorrect_password_access"))
-                return
-
         if not self._clear_main_content():
             return # User chose to return to settings
-        
+
         # Create the settings view
         if not hasattr(self, '_settings_content_frame') or not self._settings_content_frame.winfo_exists():
             self._settings_content_frame = SettingsUI(self.main_content_frame, app_logic=self.logic)
@@ -339,19 +409,6 @@ class App(ctk.CTk):
         self.show_settings_view()
 
     def show_scheduler_view(self):
-        # Check if scheduler access requires password protection
-        if self.logic.scheduler_password_enabled and self.logic.hashed_password:
-            dialog = PasswordInputDialog(self, title=self.translator.translate("scheduler_title"), 
-                                         prompt=self.translator.translate("scheduler_password_prompt"), 
-                                         translator=self.translator)
-            entered_password = dialog.get_input()
-
-            # Verify the password for scheduler access
-            if not self.logic._verify_password(entered_password, self.logic.hashed_password):
-                messagebox.showerror(self.translator.translate("error_auth_failed_title"), 
-                                     self.translator.translate("error_incorrect_password_access"))
-                return
-
         if not self._clear_main_content():
             return # User chose to return to settings
         # Create the scheduler view if it doesn't exist, or re-use it
@@ -596,6 +653,10 @@ class App(ctk.CTk):
 
     def on_closing(self):
         """Handles application closing, checking for unsaved settings and minimize to tray setting."""
+        # If window was just shown, don't allow minimization for a short period
+        if hasattr(self, '_just_shown') and self._just_shown:
+            return
+
         # Check for unsaved settings first
         if hasattr(self, '_settings_content_frame') and self._settings_content_frame.winfo_exists():
             if self._settings_content_frame.has_unsaved_changes():
@@ -607,10 +668,18 @@ class App(ctk.CTk):
                     return
                 # If "discard", proceed to close without saving
 
-        # Check if minimize to tray is enabled
+                # Check if minimize to tray is enabled
         all_settings = self.logic.get_all_settings()
         background_run_enabled = all_settings.get("background_run_enabled", False)
-        
+
+        # For the first 2 seconds after startup, disable minimize-to-tray to prevent
+        # the window from disappearing immediately after being shown
+        import time
+        if hasattr(self, '_startup_time'):
+            time_since_startup = time.time() - self._startup_time
+            if time_since_startup < 2:  # 2 seconds grace period (much shorter)
+                background_run_enabled = False
+
         if background_run_enabled and self.tray_manager and self.tray_manager.is_tray_available():
             # Minimize to tray instead of closing
             try:
@@ -620,10 +689,10 @@ class App(ctk.CTk):
                 print(f"Error minimizing to tray: {e}")
                 # If tray fails, fall back to normal closing
                 messagebox.showwarning(
-                    "Tray Error", 
+                    "Tray Error",
                     "Could not minimize to system tray. The application will close normally."
                 )
-        
+
         # Normal application closing
         self._quit_application()
 
@@ -633,10 +702,10 @@ class App(ctk.CTk):
             # Clean up tray resources if they exist
             if hasattr(self, 'tray_manager') and self.tray_manager:
                 self.tray_manager.cleanup()
-            
+
             # Stop the tracker
             self.logic.stop_tracker()
-            
+
             # Destroy the window
             self.destroy()
         except Exception as e:

@@ -139,26 +139,52 @@ class MinimizeToTrayManager:
         """
         if not self.is_in_tray:
             return
-        
+
         try:
-            # Stop the tray icon
-            if self.tray_icon:
-                self.tray_icon.stop()
-                self.tray_icon = None
-            
+            # Don't stop the tray icon yet - wait for authentication result
             # Schedule the window restoration in the main thread
             self.main_app.after(0, self._restore_window_main_thread)
-            
+
         except Exception as e:
             print(f"Error restoring window: {e}")
 
     def _restore_window_main_thread(self):
         """Restore the window in the main thread (called via after())."""
         try:
-            self.main_app.deiconify()  # Show the window
-            self.main_app.lift()       # Bring to front
-            self.main_app.focus_force()  # Give focus
-            self.is_in_tray = False
+            # Check global password authentication before restoring
+            if hasattr(self.main_app, 'logic') and self.main_app.logic:
+                if not self.main_app.logic.authenticate_user():
+                    # Authentication failed - show error message and keep the tray icon active
+                    try:
+                        from tkinter import messagebox
+                        messagebox.showerror(
+                            self.main_app.logic.translator.translate("authentication_failed_title"),
+                            self.main_app.logic.translator.translate("authentication_failed_message")
+                        )
+                    except Exception as e:
+                        print(f"Error showing authentication error message: {e}")
+                    return
+
+                # Authentication successful - stop tray icon and show window
+                if self.tray_icon:
+                    self.tray_icon.stop()
+                    self.tray_icon = None
+
+                self.main_app.logic.set_user_authenticated()
+                self.main_app.deiconify()  # Show the window
+                self.main_app.lift()       # Bring to front
+                self.main_app.focus_force()  # Give focus
+                self.is_in_tray = False
+            else:
+                # Fallback if logic is not available - stop tray and show window
+                if self.tray_icon:
+                    self.tray_icon.stop()
+                    self.tray_icon = None
+
+                self.main_app.deiconify()  # Show the window
+                self.main_app.lift()       # Bring to front
+                self.main_app.focus_force()  # Give focus
+                self.is_in_tray = False
         except Exception as e:
             print(f"Error in main thread restoration: {e}")
 
@@ -176,6 +202,31 @@ class MinimizeToTrayManager:
     def _open_settings_main_thread(self):
         """Open settings in the main thread."""
         try:
+            # Additional authentication check for settings access from tray
+            if hasattr(self.main_app, 'logic') and self.main_app.logic:
+                if not self.main_app.logic.authenticate_user():
+                    # Authentication failed - show error message and keep tray icon active
+                    try:
+                        from tkinter import messagebox
+                        messagebox.showerror(
+                            self.main_app.logic.translator.translate("authentication_failed_title"),
+                            self.main_app.logic.translator.translate("authentication_failed_message")
+                        )
+                    except Exception as e:
+                        print(f"Error showing authentication error message: {e}")
+                    return
+
+                # Authentication successful - stop tray icon and show window
+                if self.tray_icon:
+                    self.tray_icon.stop()
+                    self.tray_icon = None
+
+                self.main_app.logic.set_user_authenticated()
+                self.main_app.deiconify()  # Show the window
+                self.main_app.lift()       # Bring to front
+                self.main_app.focus_force()  # Give focus
+                self.is_in_tray = False
+
             # Check if the main app has a method to open settings
             if hasattr(self.main_app, '_show_settings'):
                 self.main_app._show_settings()

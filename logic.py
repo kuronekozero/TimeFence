@@ -66,8 +66,6 @@ class AppLogic:
         # Password Protection Settings
         self.password_enabled = all_settings.get("password_enabled", False)
         self.hashed_password = all_settings.get("hashed_password", None)
-        self.settings_password_enabled = all_settings.get("settings_password_enabled", False)
-        self.scheduler_password_enabled = all_settings.get("scheduler_password_enabled", False)
         
         # Notification Settings
         self.notifications_enabled = all_settings.get("notifications_enabled", True)
@@ -103,13 +101,16 @@ class AppLogic:
         self.tracker.sync_usage_data(self.current_app_usage)
 
         self._last_ui_activity_message_sent = "" # Initialize last message sent to UI
-        
+
         # Persistent activity log storage
         self.activity_log_entries = [] # Store all activity entries persistently
         self.activity_count = 0 # Keep track of total activities
-        
+
         # Initialize notification manager (will be set up after UI is available)
         self.notification_manager = None
+
+        # Authentication flag to prevent monitoring before user authentication
+        self._user_authenticated = False
 
     def initialize_notification_manager(self):
         """Initialize the notification manager after UI is available."""
@@ -138,8 +139,6 @@ class AppLogic:
             "afk_enabled": True, "afk_timeout": 60,
             "daily_reset_enabled": True, "daily_reset_hour": 0, "daily_reset_minute": 0,
             "password_enabled": False, "hashed_password": None,
-            "settings_password_enabled": False,
-            "scheduler_password_enabled": False,
             "notifications_enabled": True, "notification_times": [5], "sound_enabled": True,
             "language": "en",
             "include_previous_usage": True
@@ -190,8 +189,7 @@ class AppLogic:
         old_password_enabled = self.password_enabled
         self.password_enabled = new_settings.get("password_enabled", self.password_enabled)
         self.hashed_password = new_settings.get("hashed_password", self.hashed_password)
-        self.settings_password_enabled = new_settings.get("settings_password_enabled", self.settings_password_enabled)
-        self.scheduler_password_enabled = new_settings.get("scheduler_password_enabled", self.scheduler_password_enabled)
+
         
         # Update notification settings
         self.notifications_enabled = new_settings.get("notifications_enabled", self.notifications_enabled)
@@ -211,8 +209,7 @@ class AppLogic:
         # Ensure all settings are correctly set in all_settings for saving
         all_settings["password_enabled"] = self.password_enabled
         all_settings["hashed_password"] = self.hashed_password
-        all_settings["settings_password_enabled"] = self.settings_password_enabled
-        all_settings["scheduler_password_enabled"] = self.scheduler_password_enabled
+
         all_settings["notifications_enabled"] = self.notifications_enabled
         all_settings["notification_times"] = self.notification_times
         all_settings["sound_enabled"] = self.sound_enabled
@@ -247,7 +244,6 @@ class AppLogic:
         self.refresh_daily_reset_settings()
         # Refresh password settings after saving
         self.refresh_password_settings()
-        self.refresh_settings_access_password_settings()
         # Refresh notification settings after saving
         self.refresh_notification_settings()
 
@@ -277,13 +273,7 @@ class AppLogic:
         self.hashed_password = all_settings.get("hashed_password", None)
         print(f"[AppLogic] Password settings refreshed: Enabled={self.password_enabled}")
 
-    def refresh_settings_access_password_settings(self):
-        """Reloads settings access password protection settings."""
-        all_settings = self.get_all_settings()
-        self.settings_password_enabled = all_settings.get("settings_password_enabled", False)
-        self.scheduler_password_enabled = all_settings.get("scheduler_password_enabled", False)
-        print(f"[AppLogic] Settings access password protection refreshed: Enabled={self.settings_password_enabled}")
-        print(f"[AppLogic] Scheduler access password protection refreshed: Enabled={self.scheduler_password_enabled}")
+
 
     def refresh_notification_settings(self):
         """Reloads notification settings and updates the notification manager."""
@@ -291,12 +281,36 @@ class AppLogic:
         self.notifications_enabled = all_settings.get("notifications_enabled", True)
         self.notification_times = all_settings.get("notification_times", [5])
         self.sound_enabled = all_settings.get("sound_enabled", True)
-        
+
         # Update the notification manager if it exists
         if self.notification_manager:
             self.notification_manager.update_settings(self.notifications_enabled, self.notification_times, self.sound_enabled)
-        
+
         print(f"[AppLogic] Notification settings refreshed: Enabled={self.notifications_enabled}, Times={self.notification_times}, Sound={self.sound_enabled}")
+
+    def authenticate_user(self):
+        """
+        Authenticates the user with global password protection.
+        Returns True if authentication succeeds or if no password is set.
+        Returns False if authentication fails.
+        """
+        if not self.password_enabled or not self.hashed_password:
+            return True  # No password protection enabled
+
+        # Create password dialog
+        dialog = PasswordInputDialog(self.ui, title=self.translator.translate("global_password_title"),
+                                    prompt=self.translator.translate("global_password_prompt"),
+                                    translator=self.translator)
+        password = dialog.get_input()
+
+        if password is None:
+            return False  # User cancelled
+
+        return self._verify_password(password, self.hashed_password)
+
+    def set_user_authenticated(self):
+        """Mark the user as authenticated to allow monitoring to begin."""
+        self._user_authenticated = True
 
     # Simplified authentication - no longer needed for startup, only for specific actions
     
@@ -358,18 +372,6 @@ class AppLogic:
 
     def remove_limit(self, app_name):
         """Removes the time limit for a given application."""
-        if self.password_enabled:
-            # Use CTkInputDialog for password input
-            dialog = PasswordInputDialog(self.ui, title=self.translator.translate("password_required_title"), 
-                                        prompt=self.translator.translate("password_remove_limit_prompt"), 
-                                        translator=self.translator)
-            password = dialog.get_input()
-
-            if not self._verify_password(password, self.hashed_password):
-                messagebox.showerror(self.translator.translate("error_auth_failed_title"), 
-                                   self.translator.translate("error_incorrect_password_remove"))
-                return
-
         # Proceed with removal without a confirmation dialog
         if app_name in self.blocked_apps:
             del self.blocked_apps[app_name]
@@ -377,11 +379,11 @@ class AppLogic:
             if app_name in self.blocked_for_today:
                 del self.blocked_for_today[app_name]
                 self.save_blocked_state()
-            
+
             # Reset notification status when limit is removed
             if self.notification_manager:
                 self.notification_manager.reset_notification_status(app_name)
-            
+
             self.ui.update_tracked_apps_display()
 
     def perform_daily_reset(self):
@@ -448,6 +450,12 @@ class AppLogic:
         """
         The main application loop. Fetches data, updates UI, and checks for blocking.
         """
+        # Don't proceed with monitoring until user is authenticated
+        if not self._user_authenticated:
+            # Schedule next check - reduce frequency to avoid excessive CPU usage
+            self.ui.after(500, self.monitor_and_update_loop)  # Check again in 500ms
+            return
+
         self.current_app_usage = self.tracker.get_usage_data()
 
         # Get latest activity and store it persistently
