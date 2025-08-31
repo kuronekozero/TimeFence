@@ -1,17 +1,17 @@
 {
-    "last_usage_save_timestamp": "2025-08-31T18:09:36.575146",
+    "last_usage_save_timestamp": "2025-08-31T20:39:46.492625",
     "usage": {
         "python.exe": {
-            "total_seconds": 497.1634132862091,
-            "last_used": 1756652975.0657015
+            "total_seconds": 916.6835508346558,
+            "last_used": 1756661985.2117615
         },
         "pycharm64.exe": {
             "total_seconds": 54.260425329208374,
             "last_used": 1756652404.3780947
         },
         "Cursor.exe": {
-            "total_seconds": 415.94864106178284,
-            "last_used": 1756651649.6452653
+            "total_seconds": 995.0316781997681,
+            "last_used": 1756661499.9794538
         },
         "seelen-ui.exe": {
             "total_seconds": 57.21162390708923,
@@ -22,20 +22,32 @@
             "last_used": 1756649698.0414991
         },
         "YouTube Music.exe": {
-            "total_seconds": 26.00571584701538,
-            "last_used": 1756652490.4515219
+            "total_seconds": 91.56202340126038,
+            "last_used": 1756661962.1631172
         },
         "explorer.exe": {
             "total_seconds": 46.00803470611572,
             "last_used": 1756651604.236093
         },
         "firefox.exe": {
-            "total_seconds": 466.09684777259827,
-            "last_used": 1756650328.1717224
+            "total_seconds": 528.1090221405029,
+            "last_used": 1756659644.3673067
         },
         "Telegram.exe": {
             "total_seconds": 108.02174520492554,
             "last_used": 1756650326.1705139
+        },
+        "SearchHost.exe": {
+            "total_seconds": 16.006125688552856,
+            "last_used": 1756659626.363476
+        },
+        "Vesktop.exe": {
+            "total_seconds": 35.58343958854675,
+            "last_used": 1756661976.166248
+        },
+        "Obsidian.exe": {
+            "total_seconds": 4.804199695587158,
+            "last_used": 1756661718.115839
         }
     }
 }

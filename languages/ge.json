@@ -316,6 +316,7 @@
     "about_framework_label": "Framework",
     "about_framework_value": "Python + CustomTkinter",
     "error_select_app": "Bitte wählen Sie zuerst eine Anwendung aus.",
+    "error_cannot_block_self": "Zeitlimits können nicht für Activity Blocker selbst ({app_name}) festgelegt werden. Dies würde verhindern, dass die Anwendung läuft.",
     "app_blocked_title": "Anwendung Gesperrt",
     "app_blocked_message": "{app_name} wurde gesperrt, weil das Zeitlimit von {limit} überschritten wurde.",
     "error_time_limit_format": "Bitte geben Sie gültige Zeitwerte ein. Stunden, Minuten und Sekunden müssen Zahlen sein, wobei Minuten und Sekunden unter 60 liegen müssen."

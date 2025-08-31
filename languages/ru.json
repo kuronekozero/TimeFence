@@ -15,8 +15,8 @@
     "dashboard_subtitle": "Установите временные лимиты и отслеживайте использование приложений",
     "control_panel_title": "Установить Лимиты для Приложений",
     "app_section_label": "📱 ПРИЛОЖЕНИЕ",
-    "dropdown_placeholder": "Выберите приложение...",
     "dropdown_default": "Последние приложения",
+    "dropdown_placeholder": "Выберите приложение...",
     "dropdown_empty": "Нет отслеживаемых приложений",
     "browse_button": "🔍 Обзор .exe файлов",
     "time_limit_label": "⏱️ ЛИМИТ ВРЕМЕНИ",
@@ -315,6 +315,7 @@
     "about_framework_label": "Фреймворк",
     "about_framework_value": "Python + CustomTkinter",
     "error_select_app": "Пожалуйста, сначала выберите приложение.",
+    "error_cannot_block_self": "Невозможно установить ограничения времени на сам Activity Blocker ({app_name}). Это предотвратит работу приложения.",
     "app_blocked_title": "Приложение Заблокировано",
     "app_blocked_message": "{app_name} было заблокировано за превышение лимита времени {limit}.",
     "error_time_limit_format": "Пожалуйста, введите правильные значения времени. Часы, минуты и секунды должны быть числами, с минутами и секундами менее 60."

@@ -188,6 +188,7 @@
     "error_invalid_time_format": "Please enter a valid time (Hour: 0-23, Minute: 0-59).",
     "error_time_limit_format": "Please enter valid time values. Hours, minutes, and seconds must be numbers, with minutes and seconds under 60.",
     "error_select_app": "Please select an application first.",
+    "error_cannot_block_self": "Cannot set time limits on Activity Blocker itself ({app_name}). This would prevent the application from running.",
     "app_blocked_title": "Application Blocked",
     "app_blocked_message": "{app_name} has been blocked for exceeding its time limit of {limit}.",
     "error_password_title": "Password Error",

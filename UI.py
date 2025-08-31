@@ -740,6 +740,15 @@ class App(ctk.CTk):
         )
         if filepath:
             app_name = os.path.basename(filepath)
+
+            # Check if this is the activity blocker itself
+            if self.logic._is_blocked_program(app_name):
+                messagebox.showerror(
+                    self.translator.translate("error"),
+                    self.translator.translate("error_cannot_block_self", app_name=app_name)
+                )
+                return
+
             self._update_selection_ui(app_name)
 
     def select_app_from_dropdown(self, app_name: str):
@@ -795,22 +804,27 @@ class App(ctk.CTk):
            not self.tracked_app_dropdown.winfo_exists():
             return
 
+        # Build the new list of values for the dropdown
         if all_tracked_apps:
-            # Build the new list of values for the dropdown
-            self.tracked_app_list = [self.dropdown_placeholder] + all_tracked_apps
+            new_tracked_app_list = [self.dropdown_placeholder] + all_tracked_apps
+        else:
+            # Handle case with no tracked apps
+            empty_text = self.translator.translate("dropdown_empty")
+            new_tracked_app_list = [empty_text]
+
+        # Only update if the list has actually changed
+        if not hasattr(self, 'tracked_app_list') or self.tracked_app_list != new_tracked_app_list:
+            self.tracked_app_list = new_tracked_app_list
             self.tracked_app_dropdown.configure(values=self.tracked_app_list)
 
             # Decide what to display in the dropdown
             if self.selected_app_name and self.selected_app_name in self.tracked_app_list:
                 self.tracked_app_dropdown.set(self.selected_app_name)
             else:
-                self.tracked_app_dropdown.set(self.dropdown_placeholder)
-        else:
-            # Handle case with no tracked apps
-            empty_text = self.translator.translate("dropdown_empty")
-            self.tracked_app_list = [empty_text]
-            self.tracked_app_dropdown.configure(values=self.tracked_app_list)
-            self.tracked_app_dropdown.set(empty_text)
+                if all_tracked_apps:
+                    self.tracked_app_dropdown.set(self.dropdown_placeholder)
+                else:
+                    self.tracked_app_dropdown.set(empty_text)
 
     def update_tracked_apps_display(self):
         # Only update if the dashboard view is currently active

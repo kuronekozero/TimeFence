@@ -156,3 +156,87 @@ System Information:
 - Platform: nt
 
 ============================================================
+
+[2025-08-31 20:20:49] CRASH - Activity Blocker v1.0.0
+CRASH REPORT
+Exception Type: AttributeError
+Exception Message: 'AppLogic' object has no attribute 'translator'
+
+Full Traceback:
+Traceback (most recent call last):
+  File "C:\Users\user\Desktop\aw-blocker\UI.py", line 1085, in <module>
+    app = App()
+  File "C:\Users\user\Desktop\aw-blocker\UI.py", line 78, in __init__
+    self.translator = self.logic.translator
+                      ^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'AppLogic' object has no attribute 'translator'
+
+
+System Information:
+- Python Version: 3.13.7 (tags/v3.13.7:bcee1c3, Aug 14 2025, 14:15:11) [MSC v.1944 64 bit (AMD64)]
+- Platform: nt
+
+============================================================
+
+[2025-08-31 20:22:09] CRASH - Activity Blocker v1.0.0
+CRASH REPORT
+Exception Type: AttributeError
+Exception Message: 'AppLogic' object has no attribute 'translator'
+
+Full Traceback:
+Traceback (most recent call last):
+  File "C:\Users\user\Desktop\aw-blocker\UI.py", line 1085, in <module>
+    app = App()
+  File "C:\Users\user\Desktop\aw-blocker\UI.py", line 78, in __init__
+    self.translator = self.logic.translator
+                      ^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'AppLogic' object has no attribute 'translator'
+
+
+System Information:
+- Python Version: 3.13.7 (tags/v3.13.7:bcee1c3, Aug 14 2025, 14:15:11) [MSC v.1944 64 bit (AMD64)]
+- Platform: nt
+
+============================================================
+
+[2025-08-31 20:23:00] CRASH - Activity Blocker v1.0.0
+CRASH REPORT
+Exception Type: AttributeError
+Exception Message: 'AppLogic' object has no attribute 'translator'
+
+Full Traceback:
+Traceback (most recent call last):
+  File "C:\Users\user\Desktop\aw-blocker\UI.py", line 1085, in <module>
+    app = App()
+  File "C:\Users\user\Desktop\aw-blocker\UI.py", line 78, in __init__
+    self.translator = self.logic.translator
+                      ^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'AppLogic' object has no attribute 'translator'
+
+
+System Information:
+- Python Version: 3.13.7 (tags/v3.13.7:bcee1c3, Aug 14 2025, 14:15:11) [MSC v.1944 64 bit (AMD64)]
+- Platform: nt
+
+============================================================
+
+[2025-08-31 20:26:01] CRASH - Activity Blocker v1.0.0
+CRASH REPORT
+Exception Type: AttributeError
+Exception Message: 'AppLogic' object has no attribute 'translator'
+
+Full Traceback:
+Traceback (most recent call last):
+  File "C:\Users\user\Desktop\aw-blocker\UI.py", line 1085, in <module>
+    app = App()
+  File "C:\Users\user\Desktop\aw-blocker\UI.py", line 78, in __init__
+    self.translator = self.logic.translator
+                      ^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'AppLogic' object has no attribute 'translator'
+
+
+System Information:
+- Python Version: 3.13.7 (tags/v3.13.7:bcee1c3, Aug 14 2025, 14:15:11) [MSC v.1944 64 bit (AMD64)]
+- Platform: nt
+
+============================================================

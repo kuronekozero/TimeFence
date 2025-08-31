@@ -48,17 +48,39 @@ class PasswordInputDialog(ctk.CTkToplevel):
                                  text_color=TEXT_SECONDARY, wraplength=350)
         self.label.grid(row=1, column=0, padx=24, pady=(0, 20), sticky="ew")
 
-        # Modern password entry
+        # Modern password entry with toggle button
         entry_container = ctk.CTkFrame(self, fg_color=BG_CARD, corner_radius=12)
         entry_container.grid(row=2, column=0, padx=24, pady=(0, 24), sticky="ew")
         entry_container.grid_columnconfigure(0, weight=1)
 
-        self.entry = ctk.CTkEntry(entry_container, show="*", placeholder_text=self.translator.translate("password_dialog_placeholder"),
-                                 font=self.font_body, fg_color=BG_PANEL, border_width=0,
+        # Password entry frame with toggle button
+        password_frame = ctk.CTkFrame(entry_container, fg_color="transparent")
+        password_frame.grid(row=0, column=0, padx=16, pady=16, sticky="ew")
+        password_frame.grid_columnconfigure(0, weight=1)
+
+        self.entry = ctk.CTkEntry(password_frame, show="*", placeholder_text=self.translator.translate("password_dialog_placeholder"),
+                                 font=self.font_body, fg_color="transparent", border_width=0,
                                  text_color=TEXT_PRIMARY, placeholder_text_color=TEXT_MUTED,
                                  corner_radius=8, height=40)
-        self.entry.grid(row=0, column=0, padx=16, pady=16, sticky="ew")
+        self.entry.grid(row=0, column=0, padx=(0, 8), pady=0, sticky="ew")
         self.entry.bind("<Return>", lambda event=None: self.ok_action())
+
+        # Password visibility toggle button
+        self.password_visible = False
+        self.toggle_button = ctk.CTkButton(
+            password_frame,
+            text="○",
+            command=self._toggle_password_visibility,
+            font=("Segoe UI", 18, "bold"),  # Bold font for better visibility
+            fg_color="transparent",
+            hover_color=BG_PANEL,
+            border_width=0,
+            width=40,
+            height=40,
+            corner_radius=8,
+            anchor="center"
+        )
+        self.toggle_button.grid(row=0, column=1, padx=(0, 0), pady=0)
 
         # Modern button layout
         button_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -90,6 +112,17 @@ class PasswordInputDialog(ctk.CTkToplevel):
     def cancel_action(self):
         self.password = None
         self.destroy()
+
+    def _toggle_password_visibility(self):
+        """Toggle password visibility."""
+        if self.password_visible:
+            self.entry.configure(show="*")
+            self.toggle_button.configure(text="○")
+            self.password_visible = False
+        else:
+            self.entry.configure(show="")
+            self.toggle_button.configure(text="●")
+            self.password_visible = True
 
     def get_input(self):
         self.master.wait_window(self) # wait for the window to close
@@ -561,11 +594,31 @@ class SettingsUI(ctk.CTkFrame):
         password_container.grid(row=1, column=0, padx=(0, 12), pady=(0, 12), sticky="ew")
         password_container.grid_columnconfigure(0, weight=1)
 
-        self.new_password_entry = ctk.CTkEntry(password_container, placeholder_text=self.translator.translate("new_password_placeholder"),
+        # New password entry with toggle button
+        new_password_frame = ctk.CTkFrame(password_container, fg_color="transparent")
+        new_password_frame.grid(row=0, column=0, padx=12, pady=8, sticky="ew")
+        new_password_frame.grid_columnconfigure(0, weight=1)
+
+        self.new_password_entry = ctk.CTkEntry(new_password_frame, placeholder_text=self.translator.translate("new_password_placeholder"),
                                               font=self.font_body, fg_color="transparent", border_width=0,
                                               text_color=TEXT_PRIMARY, placeholder_text_color=TEXT_MUTED,
                                               corner_radius=6, show="*", height=36)
-        self.new_password_entry.grid(row=0, column=0, padx=12, pady=8, sticky="ew")
+        self.new_password_entry.grid(row=0, column=0, padx=(0, 8), pady=0, sticky="ew")
+
+        self.new_password_toggle = ctk.CTkButton(
+            new_password_frame,
+            text="○",
+            command=self._toggle_new_password_visibility,
+            font=("Segoe UI", 16, "bold"),  # Bold font for better visibility
+            fg_color="transparent",
+            hover_color=BG_PANEL,
+            border_width=0,
+            width=40,
+            height=36,
+            corner_radius=6,
+            anchor="center"
+        )
+        self.new_password_toggle.grid(row=0, column=1, padx=(0, 0), pady=0)
 
         # Confirm password
         self.confirm_password_label = ctk.CTkLabel(passwords_frame, text=self.translator.translate("confirm_password_label"),
@@ -576,11 +629,31 @@ class SettingsUI(ctk.CTkFrame):
         confirm_container.grid(row=1, column=1, padx=(12, 0), pady=(0, 12), sticky="ew")
         confirm_container.grid_columnconfigure(0, weight=1)
 
-        self.confirm_password_entry = ctk.CTkEntry(confirm_container, placeholder_text=self.translator.translate("confirm_password_placeholder"),
+        # Confirm password entry with toggle button
+        confirm_password_frame = ctk.CTkFrame(confirm_container, fg_color="transparent")
+        confirm_password_frame.grid(row=0, column=0, padx=12, pady=8, sticky="ew")
+        confirm_password_frame.grid_columnconfigure(0, weight=1)
+
+        self.confirm_password_entry = ctk.CTkEntry(confirm_password_frame, placeholder_text=self.translator.translate("confirm_password_placeholder"),
                                                   font=self.font_body, fg_color="transparent", border_width=0,
                                                   text_color=TEXT_PRIMARY, placeholder_text_color=TEXT_MUTED,
                                                   corner_radius=6, show="*", height=36)
-        self.confirm_password_entry.grid(row=0, column=0, padx=12, pady=8, sticky="ew")
+        self.confirm_password_entry.grid(row=0, column=0, padx=(0, 8), pady=0, sticky="ew")
+
+        self.confirm_password_toggle = ctk.CTkButton(
+            confirm_password_frame,
+            text="○",
+            command=self._toggle_confirm_password_visibility,
+            font=("Segoe UI", 16, "bold"),  # Bold font for better visibility
+            fg_color="transparent",
+            hover_color=BG_PANEL,
+            border_width=0,
+            width=40,
+            height=36,
+            corner_radius=6,
+            anchor="center"
+        )
+        self.confirm_password_toggle.grid(row=0, column=1, padx=(0, 0), pady=0)
 
         # Global password protection description
         global_desc_label = ctk.CTkLabel(content_frame, text=self.translator.translate("global_password_description"),
@@ -1102,11 +1175,57 @@ class SettingsUI(ctk.CTkFrame):
             self.confirm_password_entry.configure(state="normal", text_color=TEXT_PRIMARY)
             self.new_password_label.configure(text_color=TEXT_SECONDARY)
             self.confirm_password_label.configure(text_color=TEXT_SECONDARY)
+            # Enable toggle buttons
+            self.new_password_toggle.configure(state="normal")
+            self.confirm_password_toggle.configure(state="normal")
         else:
             self.new_password_entry.configure(state="disabled", text_color=TEXT_MUTED)
             self.confirm_password_entry.configure(state="disabled", text_color=TEXT_MUTED)
             self.new_password_label.configure(text_color=TEXT_MUTED)
             self.confirm_password_label.configure(text_color=TEXT_MUTED)
+            # Disable toggle buttons
+            self.new_password_toggle.configure(state="disabled")
+            self.confirm_password_toggle.configure(state="disabled")
+
+    def _toggle_new_password_visibility(self):
+        """Toggle new password field visibility."""
+        current_text = self.new_password_entry.get()
+        current_show = self.new_password_entry.cget("show")
+
+        # If field shows password indicator, clear it first
+        if current_text == "••••••••":
+            self.new_password_entry.delete(0, "end")
+            self.new_password_entry.configure(show="*")
+            self.new_password_toggle.configure(text="○")
+            return
+
+        # Normal toggle behavior
+        if current_show == "*":
+            self.new_password_entry.configure(show="")
+            self.new_password_toggle.configure(text="●")
+        else:
+            self.new_password_entry.configure(show="*")
+            self.new_password_toggle.configure(text="○")
+
+    def _toggle_confirm_password_visibility(self):
+        """Toggle confirm password field visibility."""
+        current_text = self.confirm_password_entry.get()
+        current_show = self.confirm_password_entry.cget("show")
+
+        # If field shows password indicator, clear it first
+        if current_text == "••••••••":
+            self.confirm_password_entry.delete(0, "end")
+            self.confirm_password_entry.configure(show="*")
+            self.confirm_password_toggle.configure(text="○")
+            return
+
+        # Normal toggle behavior
+        if current_show == "*":
+            self.confirm_password_entry.configure(show="")
+            self.confirm_password_toggle.configure(text="●")
+        else:
+            self.confirm_password_entry.configure(show="*")
+            self.confirm_password_toggle.configure(text="○")
 
     def _save_settings(self):
         """
@@ -1152,6 +1271,7 @@ class SettingsUI(ctk.CTkFrame):
             new_password = self.new_password_entry.get()
             confirm_password = self.confirm_password_entry.get()
             hashed_password_to_save = self.app_logic.hashed_password # Start with existing hashed password
+            password_changed = False # Track if password was changed
 
             if password_enabled:
                 # Case 1: Password protection is enabled
@@ -1169,6 +1289,7 @@ class SettingsUI(ctk.CTkFrame):
                     return
                 elif new_password and confirm_password: # Only hash if new password is provided
                     hashed_password_to_save = self.app_logic._hash_password(new_password) # Hash the new password
+                    password_changed = True
 
             elif not password_enabled and self.app_logic.password_enabled: # User is trying to disable password protection
                 dialog = PasswordInputDialog(self, title=self.translator.translate("password_dialog_confirm_title"), 
@@ -1237,7 +1358,24 @@ class SettingsUI(ctk.CTkFrame):
             # Show modern success feedback
             self.status_label.configure(text=self.translator.translate("settings_saved_success"), text_color=SUCCESS_GREEN)
             self.after(3000, lambda: self.status_label.configure(text=""))  # Clear after 3 seconds
-            
+
+            # If password was changed, populate the fields with the entered password (for user feedback)
+            # Note: This is temporary and will be cleared when settings are next loaded
+            if password_changed and new_password:
+                self.new_password_entry.delete(0, "end")
+                self.new_password_entry.insert(0, new_password)
+                self.confirm_password_entry.delete(0, "end")
+                self.confirm_password_entry.insert(0, new_password)
+
+                # Clear the password fields after 10 seconds for security
+                def clear_password_fields():
+                    if self.new_password_entry.winfo_exists():
+                        self.new_password_entry.delete(0, "end")
+                    if self.confirm_password_entry.winfo_exists():
+                        self.confirm_password_entry.delete(0, "end")
+
+                self.after(10000, clear_password_fields)  # Clear after 10 seconds
+
             self._has_unsaved_changes = False  # Reset dirty flag after saving
 
         except Exception as e:
@@ -1283,8 +1421,19 @@ class SettingsUI(ctk.CTkFrame):
 
             # Load Password Protection settings
             self.password_enabled_var.set(settings.get("password_enabled", False))
-            self.new_password_entry.delete(0, "end") # Always clear on load, never display hashed password
-            self.confirm_password_entry.delete(0, "end") # Always clear on load
+
+            # Show password indication if password is set (for user feedback)
+            if self.app_logic.hashed_password and self.password_enabled_var.get():
+                # Show asterisks to indicate password is set, but don't reveal the actual password
+                password_indicator = "••••••••"  # 8 dots to indicate password is set
+                self.new_password_entry.delete(0, "end")
+                self.new_password_entry.insert(0, password_indicator)
+                self.confirm_password_entry.delete(0, "end")
+                self.confirm_password_entry.insert(0, password_indicator)
+            else:
+                # Clear fields if no password is set
+                self.new_password_entry.delete(0, "end")
+                self.confirm_password_entry.delete(0, "end")
 
             # Load language and set the display variable for the dropdown
             loaded_lang_code = settings.get("language", "en")
@@ -1326,6 +1475,7 @@ class SettingsUI(ctk.CTkFrame):
 
         # Default Password Protection settings
         self.password_enabled_var.set(False)
+        # Clear fields for default settings (no password set)
         self.new_password_entry.delete(0, "end")
         self.confirm_password_entry.delete(0, "end")
         

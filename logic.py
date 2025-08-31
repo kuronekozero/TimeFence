@@ -42,7 +42,7 @@ class AppLogic:
 
         # Initialize secure settings manager
         self.secure_settings = SecureSettingsManager()
-        
+
         # Cache for loaded settings
         self._cached_settings = None
 
@@ -51,7 +51,10 @@ class AppLogic:
         all_settings = self.get_all_settings()
         self.language = all_settings.get("language", "en")
         self.translator = Translator(self.language)
-        
+
+        # Define program names that should never be blocked
+        self._blocked_program_names = self._get_blocked_program_names()
+
         # --- Load Application State & Settings ---
         self.blocked_apps = self.load_blocked_apps()
         self.schedules = self.load_schedules()
@@ -111,6 +114,42 @@ class AppLogic:
 
         # Authentication flag to prevent monitoring before user authentication
         self._user_authenticated = False
+
+    def _get_blocked_program_names(self):
+        """
+        Get the list of program names that should never be blocked.
+        This includes the activity blocker itself and Python interpreters running it.
+        """
+        import sys
+        blocked_names = []
+
+        # Add the main executable name (from PyInstaller spec file)
+        blocked_names.append("ActivityBlocker.exe")
+
+        # Add Python interpreter names that might be running this script
+        blocked_names.extend(["python.exe", "pythonw.exe", "python3.exe", "python3w.exe"])
+
+        # Add the script name itself (in case it's being tracked as a process)
+        script_name = os.path.basename(sys.argv[0]) if len(sys.argv) > 0 else "UI.py"
+        if script_name.endswith('.py'):
+            blocked_names.append(script_name)
+
+        # Add common variations
+        blocked_names.extend([
+            "Activity Blocker.exe",
+            "activity_blocker.exe",
+            "activity-blocker.exe",
+            "UI.exe",  # If someone builds just the UI
+            "main.exe"  # Common alternative name
+        ])
+
+        return set(blocked_names)  # Use set for faster lookups
+
+    def _is_blocked_program(self, app_name):
+        """
+        Check if the given app name is in the list of programs that should never be blocked.
+        """
+        return app_name in self._blocked_program_names
 
     def initialize_notification_manager(self):
         """Initialize the notification manager after UI is available."""
@@ -325,8 +364,14 @@ class AppLogic:
     def set_limit(self, app_name, time_values, keep_usage):  # ✨ Updated parameter
         """Validates and sets a time limit for a given application."""
         if not app_name:
-            messagebox.showerror(self.translator.translate("error"), 
+            messagebox.showerror(self.translator.translate("error"),
                                self.translator.translate("error_select_app"))
+            return
+
+        # Prevent setting limits on the activity blocker itself
+        if self._is_blocked_program(app_name):
+            messagebox.showerror(self.translator.translate("error"),
+                               self.translator.translate("error_cannot_block_self", app_name=app_name))
             return
         
         # Validate and convert time values
@@ -363,11 +408,16 @@ class AppLogic:
         # Store limit in seconds instead of minutes
         self.blocked_apps[app_name] = {"limit": total_seconds, "usage_offset": usage_offset}
         self.save_blocked_apps()
-        
+
+        # If the app is currently blocked for today, unblock it since we updated the limit
+        if self.blocked_for_today.get(app_name) == datetime.date.today().isoformat():
+            del self.blocked_for_today[app_name]
+            self.save_blocked_state()
+
         # Reset notification status for this app since limit was changed
         if self.notification_manager:
             self.notification_manager.reset_notification_status(app_name)
-        
+
         self.ui.update_tracked_apps_display()  # Tell the UI to refresh
 
     def remove_limit(self, app_name):
@@ -509,8 +559,11 @@ class AppLogic:
             key=lambda item: item[1].get("last_used", 0.0), # Use 0.0 as default if 'last_used' is missing
             reverse=True
         )
-        # Extract app names and limit to top 10
-        all_tracked_apps = [app_name for app_name, _ in sorted_apps[:10]]
+        # Extract app names and limit to top 10, excluding blocked programs
+        all_tracked_apps = [
+            app_name for app_name, _ in sorted_apps[:20]  # Get more than 10 to account for filtering
+            if app_name not in self._blocked_program_names
+        ][:10]  # Limit to top 10 after filtering
 
         self.ui.update_dropdown(all_tracked_apps)
 
