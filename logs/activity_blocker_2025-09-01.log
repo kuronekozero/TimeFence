@@ -1,0 +1,35 @@
+
+[2025-09-01 15:12:38] CRASH - Activity Blocker v1.0.0
+CRASH REPORT
+Exception Type: KeyError
+Exception Message: 'progress_bar'
+
+Full Traceback:
+Traceback (most recent call last):
+  File "C:\Users\user\Desktop\aw-blocker\UI.py", line 1457, in <module>
+    app = App()
+  File "C:\Users\user\Desktop\aw-blocker\UI.py", line 116, in __init__
+    self._create_main_layout()
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\user\Desktop\aw-blocker\UI.py", line 319, in _create_main_layout
+    self.show_dashboard_view()  # Show dashboard by default
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\user\Desktop\aw-blocker\UI.py", line 381, in show_dashboard_view
+    self.update_tracked_apps_display() # Force an update of the dashboard display
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\user\Desktop\aw-blocker\UI.py", line 954, in update_tracked_apps_display
+    self._update_timer_card(app_name, timer_id, timer_data, current_row,
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                           current_usage_towards_limit_sec, limit_seconds, is_blocked)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\Desktop\aw-blocker\UI.py", line 1158, in _update_timer_card
+    widgets['progress_bar'].set(min(progress, 1.0))
+    ~~~~~~~^^^^^^^^^^^^^^^^
+KeyError: 'progress_bar'
+
+
+System Information:
+- Python Version: 3.13.7 (tags/v3.13.7:bcee1c3, Aug 14 2025, 14:15:11) [MSC v.1944 64 bit (AMD64)]
+- Platform: nt
+
+============================================================

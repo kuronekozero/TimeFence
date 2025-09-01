@@ -1,20 +1,21 @@
 {
-    "notepad.exe": {
-        "enabled": true
+    "apps": {
+        "0531e22b-0611-4fa6-b2ed-f89d2f0bd6af": {
+            "enabled": true
+        }
     },
-    "firefox.exe": {
-        "enabled": true
-    },
-    "test_app.exe": {
-        "enabled": true
-    },
-    "browser.exe": {
-        "enabled": true
-    },
-    "media.exe": {
-        "enabled": true
-    },
-    "msedge.exe": {
-        "enabled": true
+    "timers": {
+        "81f9eeb6-9f69-4cef-ab68-506ebc367393": {
+            "app": "firefox.exe",
+            "enabled": true
+        },
+        "9247ea0b-b286-4497-bbe8-a62bc7c6efb2": {
+            "app": "firefox.exe",
+            "enabled": true
+        },
+        "d2f636fd-d6e7-4367-ae70-8e06e8a50f9e": {
+            "app": "firefox.exe",
+            "enabled": true
+        }
     }
 }

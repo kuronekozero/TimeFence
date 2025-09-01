@@ -14,6 +14,7 @@ from notifications import NotificationManager # Import notification system
 from translator import Translator # Import Translator
 from secure_settings import SecureSettingsManager # Import secure settings manager
 from keyword_filter import get_keyword_filter # Import keyword filter
+from background_watcher import get_background_watcher # Import background watcher
 from delay import delay_manager # Import delay manager
 
 BLOCKED_STATE_FILE = "blocked_state.json"
@@ -57,7 +58,7 @@ class AppLogic:
         self._blocked_program_names = self._get_blocked_program_names()
 
         # --- Load Application State & Settings ---
-        self.blocked_apps = self.load_blocked_apps()
+        self.timers = self.load_timers()
         self.schedules = self.load_schedules()
         self.blocked_for_today = self.load_blocked_state()
 
@@ -92,10 +93,22 @@ class AppLogic:
         # Keep track of apps currently blocked by schedules
         self.scheduled_blocked_apps = set()
 
-        # Ensure all blocked apps are also in current_app_usage from the start
-        for app_name in self.blocked_apps.keys():
+        # Ensure all timer apps are also in current_app_usage from the start
+        for timer_data in self.timers.values():
+            app_name = timer_data["app"]
             if app_name not in self.current_app_usage:
                 self.current_app_usage[app_name] = {"total_seconds": 0.0, "last_used": 0.0}
+
+        # Initialize per-timer usage tracking (independent timer behavior)
+        self.timer_usage = {}
+        now_ts = time.time()
+        for timer_id, timer_data in self.timers.items():
+            # Default per-timer usage starts at 0; we'll add baseline later if needed
+            self.timer_usage[timer_id] = {
+                "total_seconds": 0.0,
+                "last_update": now_ts
+            }
+        print(f"[DEBUG][INIT] Initialized timer_usage for {len(self.timer_usage)} timers")
 
         afk_settings = self.get_all_settings()
         self.tracker = ActivityTracker(initial_data=self.current_app_usage,
@@ -193,7 +206,7 @@ class AppLogic:
             "notifications_enabled": True, "notification_times": [5], "sound_enabled": True,
             "delay_enabled": False, "delay_duration": 30,
             "language": "en",
-            "include_previous_usage": True
+            "include_previous_usage": False
         }
         
         # If neither encrypted nor legacy file exists, return defaults
@@ -406,14 +419,14 @@ class AppLogic:
             messagebox.showerror(self.translator.translate("error"),
                                self.translator.translate("error_cannot_block_self", app_name=app_name))
             return
-        
+
         # Validate and convert time values
         try:
             hours_str, minutes_str, seconds_str = time_values
             hours = int(hours_str) if hours_str.isdigit() else 0
             minutes = int(minutes_str) if minutes_str.isdigit() else 0
             seconds = int(seconds_str) if seconds_str.isdigit() else 0
-            
+
             # Validate ranges
             if hours < 0 or minutes < 0 or seconds < 0:
                 raise ValueError("Negative values not allowed")
@@ -421,31 +434,45 @@ class AppLogic:
                 raise ValueError("Minutes and seconds must be less than 60")
             if hours == 0 and minutes == 0 and seconds == 0:
                 raise ValueError("At least one time component must be greater than 0")
-                
+
             # Convert to total seconds
             total_seconds = hours * 3600 + minutes * 60 + seconds
-            
+
         except (ValueError, TypeError) as e:
-            messagebox.showerror(self.translator.translate("error"), 
+            messagebox.showerror(self.translator.translate("error"),
                                self.translator.translate("error_time_limit_format"))
             return
 
         current_total_usage = self.current_app_usage.get(app_name, {}).get("total_seconds", 0.0)
 
+        # With per-timer usage, we encode baseline directly into timer_usage
         if keep_usage:
-            usage_offset = 0.0 # All historical usage counts towards the new limit
+            initial_timer_usage = float(current_total_usage)
+            usage_offset = 0.0
         else:
-            # Only new usage from this point forward counts towards the limit
-            usage_offset = current_total_usage
+            initial_timer_usage = 0.0
+            usage_offset = 0.0
 
-        # Store limit in seconds instead of minutes
-        self.blocked_apps[app_name] = {"limit": total_seconds, "usage_offset": usage_offset}
-        self.save_blocked_apps()
+        # Create a new timer with unique ID
+        import uuid
+        timer_id = str(uuid.uuid4())
+        timer_data = {
+            "id": timer_id,
+            "app": app_name,
+            "limit": total_seconds,
+            "usage_offset": usage_offset,
+            "name": f"{app_name} tracker"
+        }
 
-        # If the app is currently blocked for today, unblock it since we updated the limit
-        if self.blocked_for_today.get(app_name) == datetime.date.today().isoformat():
-            del self.blocked_for_today[app_name]
-            self.save_blocked_state()
+        self.timers[timer_id] = timer_data
+        self.save_timers()
+
+        # Initialize timer-specific usage tracking
+        self.timer_usage[timer_id] = {
+            "total_seconds": initial_timer_usage,
+            "last_update": time.time()
+        }
+        print(f"[DEBUG][SET_LIMIT] Created timer {timer_id} app={app_name} limit={total_seconds}s keep_usage={keep_usage} initial_usage={initial_timer_usage}")
 
         # Reset notification status for this app since limit was changed
         if self.notification_manager:
@@ -453,17 +480,64 @@ class AppLogic:
 
         self.ui.update_tracked_apps_display()  # Tell the UI to refresh
 
-    def remove_limit(self, app_name):
-        """Removes the time limit for a given application."""
-        # Proceed with removal without a confirmation dialog
-        if app_name in self.blocked_apps:
-            del self.blocked_apps[app_name]
-            self.save_blocked_apps()
-            if app_name in self.blocked_for_today:
+    def update_timer_display_name(self, timer_id: str):
+        """Regenerate a concise timer name based on its per-timer configuration."""
+        try:
+            if timer_id not in self.timers:
+                return
+            timer = self.timers[timer_id]
+            app = timer.get("app", "app")
+
+            from keyword_filter import get_keyword_filter
+            from background_watcher import get_background_watcher
+
+            kw = get_keyword_filter().get_timer_keywords(timer_id)
+            bg = get_background_watcher().get_timer_background_detection(timer_id)
+
+            parts = []
+            # Background flag
+            if bg.get("enabled", False):
+                parts.append("BG")
+
+            # Keywords summary
+            if kw.get("enabled", False) and kw.get("keywords"):
+                keywords = kw.get("keywords", [])
+                first = keywords[0][:12]
+                extra = len(keywords) - 1
+                if extra > 0:
+                    parts.append(f"kw:{first}+{extra}")
+                else:
+                    parts.append(f"kw:{first}")
+
+            if parts:
+                name = f"{app} tracker [" + ", ".join(parts) + "]"
+            else:
+                name = f"{app} tracker"
+
+            old = timer.get("name")
+            timer["name"] = name
+            self.save_timers()
+            print(f"[DEBUG][NAME] Timer {timer_id} name updated: '{old}' -> '{name}'")
+        except Exception as e:
+            print(f"[DEBUG][NAME] Failed to update timer name for {timer_id}: {e}")
+
+    def remove_timer(self, timer_id):
+        """Removes a timer by its ID."""
+        if timer_id in self.timers:
+            timer_data = self.timers[timer_id]
+            app_name = timer_data["app"]
+
+            # Remove the timer
+            del self.timers[timer_id]
+            self.save_timers()
+
+            # If this app has no more timers, remove from blocked_for_today
+            remaining_timers_for_app = [t for t in self.timers.values() if t["app"] == app_name]
+            if not remaining_timers_for_app and app_name in self.blocked_for_today:
                 del self.blocked_for_today[app_name]
                 self.save_blocked_state()
 
-            # Reset notification status when limit is removed
+            # Reset notification status when timer is removed
             if self.notification_manager:
                 self.notification_manager.reset_notification_status(app_name)
 
@@ -481,21 +555,22 @@ class AppLogic:
         for app_name in apps_to_reset:
             # Reset total seconds to 0
             self.current_app_usage[app_name]["total_seconds"] = 0.0
-            # Also reset the usage_offset for all blocked apps to the new zero point
-            if app_name in self.blocked_apps:
-                self.blocked_apps[app_name]["usage_offset"] = 0.0
+            # Also reset the usage_offset for all timers for this app to the new zero point
+            for timer_data in self.timers.values():
+                if timer_data["app"] == app_name:
+                    timer_data["usage_offset"] = 0.0
 
-        # After resetting, save the blocked apps state (with new offsets)
-        self.save_blocked_apps()
+        # After resetting, save the timers state (with new offsets)
+        self.save_timers()
 
         # Also clear the "blocked for today" state
         self.blocked_for_today.clear()
         self.save_blocked_state()
-        
+
         # Reset all notification statuses since it's a new day
         if self.notification_manager:
             self.notification_manager.reset_all_notification_status()
-        
+
         print("[AppLogic] Daily reset complete.")
 
     def get_schedules(self):
@@ -607,6 +682,12 @@ class AppLogic:
             self.last_save_time = time.time()
             # print("Periodically saved usage data.") # Removed debug print
 
+        # Update per-timer usage each loop
+        try:
+            self._update_timer_usage()
+        except Exception as e:
+            print(f"[DEBUG][UPDATE] Error updating timer usage: {e}")
+
         self.ui.after(2000, self.monitor_and_update_loop) # Changed from 3000 to 2000 milliseconds
 
     def _apply_schedules(self):
@@ -705,11 +786,14 @@ class AppLogic:
                         if app_name in running_processes:
                             apps_to_close.add(app_name)
 
-        # --- 2. Check for time limit blocks ---
-        # (This part is similar to your old method but integrated here)
+        # --- 2. Check for time limit blocks (timer-specific configs) ---
         keyword_filter = get_keyword_filter()
-        
-        for app, limit_info in self.blocked_apps.items():
+        bg_watcher = get_background_watcher()
+
+        for timer_id, timer_data in self.timers.items():
+            app = timer_data["app"]
+            limit_info = timer_data
+
             # If app is already blocked for today, check blocking mode
             if self.blocked_for_today.get(app) == datetime.date.today().isoformat():
                 if app in running_processes:
@@ -728,10 +812,42 @@ class AppLogic:
                             apps_to_close.add(app)
                 continue
 
-            # Check if usage exceeds limit (now using seconds throughout)
-            total_app_usage_seconds = self.current_app_usage.get(app, {}).get("total_seconds", 0)
-            usage_offset = limit_info.get("usage_offset", 0.0)
-            current_usage_towards_limit = total_app_usage_seconds - usage_offset
+            # Determine whether this timer should currently accrue time
+            in_background_ok = bg_watcher.should_track_timer_background(timer_id)
+            is_running = app in running_processes
+            current_window_title = self._get_current_window_title_for_app(app) if is_running else None
+            keywords_ok = keyword_filter.should_track_timer(timer_id, current_window_title)
+            in_foreground = True
+            if is_running and not in_background_ok:
+                try:
+                    import win32gui
+                    import win32process
+                    foreground_hwnd = win32gui.GetForegroundWindow()
+                    _, foreground_pid = win32process.GetWindowThreadProcessId(foreground_hwnd)
+                    foreground_process = psutil.Process(foreground_pid)
+                    in_foreground = (foreground_process.name() == app)
+                except Exception:
+                    in_foreground = True
+
+            should_accrue = is_running and keywords_ok and (in_foreground or in_background_ok)
+            if should_accrue:
+                # Accrue time since last loop (approximate by loop interval)
+                now_ts = time.time()
+                last_update = self.timer_usage.get(timer_id, {}).get("last_update", now_ts)
+                elapsed = max(0.0, now_ts - last_update)
+                self.timer_usage.setdefault(timer_id, {"total_seconds": 0.0, "last_update": now_ts})
+                self.timer_usage[timer_id]["total_seconds"] += elapsed
+                self.timer_usage[timer_id]["last_update"] = now_ts
+                print(f"[DEBUG][ACCRUE] timer={timer_id} app={app} +{elapsed:.2f}s total={self.timer_usage[timer_id]['total_seconds']:.2f}s fg={in_foreground} bg_ok={in_background_ok} kw_ok={keywords_ok}")
+            else:
+                # Even if not accruing, update last_update to now
+                self.timer_usage.setdefault(timer_id, {"total_seconds": 0.0, "last_update": time.time()})
+                self.timer_usage[timer_id]["last_update"] = time.time()
+
+            # Check if usage exceeds limit using per-timer usage
+            timer_usage_seconds = self.timer_usage.get(timer_id, {}).get("total_seconds", 0.0)
+            usage_offset = float(limit_info.get("usage_offset", 0.0))
+            current_usage_towards_limit = timer_usage_seconds - usage_offset
             limit_seconds = limit_info["limit"]
             seconds_until_block = limit_seconds - current_usage_towards_limit
             minutes_until_block = seconds_until_block / 60  # Convert to minutes for notification display
@@ -746,14 +862,15 @@ class AppLogic:
                 # Block the app for the rest of the day
                 self.blocked_for_today[app] = datetime.date.today().isoformat()
                 self.save_blocked_state()
-                
+
                 # If the app is running, add it to the list to be closed
                 if app in running_processes:
                     apps_to_close.add(app)
-                
+
                 # Prepare the notification message, but don't show it yet
                 limit_formatted = format_time_display(limit_seconds)
                 newly_blocked_apps[app] = limit_formatted
+                print(f"[DEBUG][BLOCK] Timer {timer_id} reached limit for app={app} usage={timer_usage_seconds:.1f}s limit={limit_seconds}s")
 
         # --- 3. Close all apps identified for blocking (respecting delay periods) ---
         for app_name in apps_to_close:
@@ -771,6 +888,10 @@ class AppLogic:
                               self.translator.translate("app_blocked_title", default="Application Blocked"),
                               self.translator.translate("app_blocked_message", app_name=app, limit=limit)
                           ))
+
+    def _update_timer_usage(self):
+        """Compatibility stub: accrual handled in _check_and_block_apps. Kept for debug and future use."""
+        print("[DEBUG][UPDATE] _update_timer_usage called (no-op, accrual handled in _check_and_block_apps)")
     
     def _get_current_window_title_for_app(self, app_name):
         """
@@ -1003,31 +1124,69 @@ class AppLogic:
             except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
                 pass
 
-    def save_blocked_apps(self):
-        """Saves blocked apps to the encrypted settings file."""
+    def save_timers(self):
+        """Saves timers to the encrypted settings file."""
         # Load existing settings to preserve other settings
         all_settings = self.get_all_settings()
 
-        # Update only the blocked_apps section
-        all_settings["blocked_apps"] = self.blocked_apps
+        # Update only the timers section
+        all_settings["timers"] = self.timers
 
         # Always save with default encryption for normal app operation
         if self.secure_settings.save_settings(all_settings, None):
             # Clear cache since settings were updated
             self._cached_settings = None
 
+    def load_timers(self):
+        """Loads timers from the encrypted settings file, migrating from old blocked_apps format if needed."""
+        all_settings = self.get_all_settings()
+        loaded_timers = all_settings.get("timers", {})
+
+        # If no timers but old blocked_apps exist, migrate them
+        if not loaded_timers:
+            old_blocked_apps = all_settings.get("blocked_apps", {})
+            if old_blocked_apps:
+                print("Migrating old blocked_apps format to new timers format...")
+                import uuid
+                migrated_timers = {}
+
+                for app_name, limit_info in old_blocked_apps.items():
+                    if isinstance(limit_info, dict) and "limit" in limit_info and "usage_offset" in limit_info:
+                        timer_data = limit_info.copy()
+                    else: # Old format: just the limit (int)
+                        timer_data = {"limit": limit_info, "usage_offset": 0.0}
+
+                    timer_data.update({
+                        "id": str(uuid.uuid4()),
+                        "app": app_name,
+                        "name": f"{app_name} Timer"
+                    })
+                    migrated_timers[timer_data["id"]] = timer_data
+
+                # Save migrated timers
+                all_settings["timers"] = migrated_timers
+                all_settings.pop("blocked_apps", None)  # Remove old format
+                if self.secure_settings.save_settings(all_settings, None):
+                    print("Migration completed successfully")
+                    self._cached_settings = None
+
+                return migrated_timers
+
+        return loaded_timers
+
     def load_blocked_apps(self):
-        """Loads blocked apps from the encrypted settings file."""
+        """Loads blocked apps from the encrypted settings file for backward compatibility."""
+        # This method is kept for any legacy code that might still reference it
         all_settings = self.get_all_settings()
         loaded_data = all_settings.get("blocked_apps", {})
         processed_blocked_apps = {}
-        
+
         for app_name, limit_info in loaded_data.items():
             if isinstance(limit_info, dict) and "limit" in limit_info and "usage_offset" in limit_info:
                 processed_blocked_apps[app_name] = limit_info
             else: # Old format: just the limit (int)
                 processed_blocked_apps[app_name] = {"limit": limit_info, "usage_offset": 0.0}
-        
+
         return processed_blocked_apps
 
     def save_blocked_state(self):
@@ -1100,9 +1259,10 @@ class AppLogic:
                     # Reset the loaded data directly
                     for app_name in processed_usage:
                         processed_usage[app_name]['total_seconds'] = 0.0
-                        # Also reset usage_offset on load
-                        if app_name in self.blocked_apps:
-                           self.blocked_apps[app_name]["usage_offset"] = 0.0
+                        # Also reset usage_offset for all timers for this app
+                        for timer_data in self.timers.values():
+                            if timer_data["app"] == app_name:
+                                timer_data["usage_offset"] = 0.0
                     # Clear the blocked state file since a reset has occurred
                     self.blocked_for_today.clear()
                     self.save_blocked_state()
@@ -1114,8 +1274,9 @@ class AppLogic:
             return {}
 
     def get_all_tracked_apps(self):
-        """Returns a list of all application names that have been tracked or have limits set."""
-        all_apps = set(self.current_app_usage.keys()) | set(self.blocked_apps.keys())
+        """Returns a list of all application names that have been tracked or have timers set."""
+        timer_apps = set(timer_data["app"] for timer_data in self.timers.values())
+        all_apps = set(self.current_app_usage.keys()) | timer_apps
         return sorted(list(all_apps))
     
     def _add_activity_to_persistent_log(self, activity_message):

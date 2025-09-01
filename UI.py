@@ -778,16 +778,19 @@ class App(ctk.CTk):
         self.minutes_entry.delete(0, tk.END)
         self.seconds_entry.delete(0, tk.END)
         
-        if self.selected_app_name in self.logic.blocked_apps:
-            # Retrieve the limit from the dictionary structure (now in seconds)
-            limit_info = self.logic.blocked_apps.get(self.selected_app_name, {"limit": 0})
+        # Find the first timer for this app (if any exist)
+        app_timers = [timer_data for timer_data in self.logic.timers.values() if timer_data["app"] == self.selected_app_name]
+
+        if app_timers:
+            # Use the first timer found
+            limit_info = app_timers[0]
             total_seconds = limit_info["limit"]
-            
+
             # Convert total seconds back to hours, minutes, seconds
             hours = total_seconds // 3600
             minutes = (total_seconds % 3600) // 60
             seconds = total_seconds % 60
-            
+
             # Populate the fields
             if hours > 0:
                 self.hours_entry.insert(0, str(hours))
@@ -832,70 +835,74 @@ class App(ctk.CTk):
            self.current_view is not self._dashboard_content_frame or \
            not self._dashboard_content_frame.winfo_exists():
             return
-        
+
         # Further checks for specific widgets within the dashboard view
         if not hasattr(self, 'tracked_apps_frame') or not self.tracked_apps_frame.winfo_exists():
             return
         if not hasattr(self, 'empty_label') or not self.empty_label.winfo_exists():
             return
 
-        apps_with_limits = set(self.logic.blocked_apps.keys())
-        displayed_apps = set(self.tracked_app_widgets.keys())
+        timers_with_limits = set(self.logic.timers.keys())
+        displayed_timers = set(self.tracked_app_widgets.keys())
 
-        # Remove apps that no longer have limits
-        apps_to_remove = displayed_apps - apps_with_limits
-        for app_name in apps_to_remove:
-            self.tracked_app_widgets[app_name]['card'].destroy()
-            del self.tracked_app_widgets[app_name]
+        # Remove timers that no longer exist
+        timers_to_remove = displayed_timers - timers_with_limits
+        for timer_id in timers_to_remove:
+            self.tracked_app_widgets[timer_id]['card'].destroy()
+            del self.tracked_app_widgets[timer_id]
 
-        # Create or update app cards
-        for i, app_name in enumerate(sorted(list(apps_with_limits))):
-            # Retrieve limit and usage_offset from the new structure (now in seconds)
-            limit_info = self.logic.blocked_apps.get(app_name, {"limit": 0, "usage_offset": 0.0})
-            limit_seconds = limit_info["limit"]
-            usage_offset = limit_info["usage_offset"]
+        # Create or update timer cards
+        for i, timer_id in enumerate(sorted(list(timers_with_limits))):
+            timer_data = self.logic.timers[timer_id]
+            app_name = timer_data["app"]
+            limit_seconds = timer_data["limit"]
+            usage_offset = timer_data["usage_offset"]
 
-            app_usage_data = self.logic.current_app_usage.get(app_name, {"total_seconds": 0.0, "last_used": 0.0})
-            total_usage_sec = app_usage_data.get("total_seconds", 0.0)
-            current_usage_towards_limit_sec = max(0, total_usage_sec - usage_offset)
+            # Use timer-specific usage
+            timer_usage_sec = self.logic.timer_usage.get(timer_id, {}).get("total_seconds", 0.0)
+            current_usage_towards_limit_sec = max(0, timer_usage_sec - usage_offset)
 
             is_blocked = self.logic.blocked_for_today.get(app_name) == datetime.date.today().isoformat()
 
-            # Create new app card if it doesn't exist
-            if app_name not in self.tracked_app_widgets:
-                self._create_app_card(app_name, i)
+            # Create new timer card if it doesn't exist
+            if timer_id not in self.tracked_app_widgets:
+                self._create_timer_card(timer_id, i)
 
             # Update existing card
-            self._update_app_card(app_name, i, current_usage_towards_limit_sec, limit_seconds, is_blocked)
+            self._update_timer_card(timer_id, i, current_usage_towards_limit_sec, limit_seconds, is_blocked)
 
         # Show/hide empty state
-        if not apps_with_limits:
+        if not timers_with_limits:
             self.empty_state_frame.grid(row=0, column=0, sticky="ew", padx=16, pady=24)
-            for app_name in self.tracked_app_widgets:
-                self.tracked_app_widgets[app_name]['card'].grid_remove()
+            for timer_id in self.tracked_app_widgets:
+                self.tracked_app_widgets[timer_id]['card'].grid_remove()
         else:
             self.empty_state_frame.grid_remove()
 
-    def _create_app_card(self, app_name, index):
-        """Creates a modern, beautiful card for displaying app information."""
+    def _create_timer_card(self, timer_id, index):
+        """Creates a modern, beautiful card for displaying timer information."""
+        timer_data = self.logic.timers[timer_id]
+        app_name = timer_data["app"]
+        timer_name = timer_data.get("name", f"{app_name} Timer")
+
         # Main card container
         card = ctk.CTkFrame(self.tracked_apps_frame, fg_color=BG_MAIN, corner_radius=16,
                            border_width=1, border_color=BORDER_LIGHT)
-        
+
         # Card layout
         card.grid_columnconfigure(0, weight=1)
         card.grid_columnconfigure(1, weight=0)
 
-        # --- Left section: App info and progress ---
+        # --- Left section: Timer info and progress ---
         info_frame = ctk.CTkFrame(card, fg_color="transparent")
         info_frame.grid(row=0, column=0, sticky="ew", padx=20, pady=16)
         info_frame.grid_columnconfigure(0, weight=1)
 
-        # App name with icon
+        # Timer name with app icon
         app_icon = "🎮" if any(game in app_name.lower() for game in ['game', 'steam', 'discord', 'epic']) else "💻"
-        app_label = ctk.CTkLabel(info_frame, text=f"{app_icon} {app_name}",
-                                font=self.font_subheading, text_color=TEXT_PRIMARY, anchor="w")
-        app_label.grid(row=0, column=0, sticky="ew", pady=(0, 8))
+        timer_label = ctk.CTkLabel(info_frame, text=f"{app_icon} {timer_name}",
+                                  font=self.font_subheading, text_color=TEXT_PRIMARY, anchor="w")
+        timer_label.grid(row=0, column=0, sticky="ew", pady=(0, 8))
 
         # Progress bar container for styling
         progress_container = ctk.CTkFrame(info_frame, fg_color=BG_PANEL, corner_radius=8, height=12)
@@ -924,7 +931,7 @@ class App(ctk.CTk):
         # Configure button for keyword filtering
         configure_button = ctk.CTkButton(
             action_frame, text=self.translator.translate("configure_button"),
-            command=lambda a=app_name: self._open_keyword_config(a),
+            command=lambda t=timer_id: self._open_keyword_config_for_timer(t),
             font=self.font_button,
             fg_color=PRIMARY_PURPLE,
             hover_color=PRIMARY_PURPLE_HOVER,
@@ -937,7 +944,7 @@ class App(ctk.CTk):
         # Remove button
         remove_button = ctk.CTkButton(
             action_frame, text=self.translator.translate("remove_button"),
-            command=lambda a=app_name: self.logic.remove_limit(a),
+            command=lambda t=timer_id: self.logic.remove_timer(t),
             font=self.font_button,
             fg_color=DANGER_RED,
             hover_color=DANGER_RED_HOVER,
@@ -948,9 +955,9 @@ class App(ctk.CTk):
         remove_button.grid(row=1, column=0, sticky="ew")
 
         # Store widgets
-        self.tracked_app_widgets[app_name] = {
+        self.tracked_app_widgets[timer_id] = {
             'card': card,
-            'app_label': app_label,
+            'app_label': timer_label,
             'progress_bar': progress_bar,
             'usage_label': usage_label,
             'remaining_label': remaining_label,
@@ -958,18 +965,21 @@ class App(ctk.CTk):
             'remove_button': remove_button
         }
 
-    def _update_app_card(self, app_name, index, usage_seconds, limit_seconds, is_blocked):
-        """Updates an existing app card with current data."""
-        widgets = self.tracked_app_widgets[app_name]
+    def _update_timer_card(self, timer_id, index, usage_seconds, limit_seconds, is_blocked):
+        """Updates an existing timer card with current data."""
+        widgets = self.tracked_app_widgets[timer_id]
+        timer_data = self.logic.timers[timer_id]
+        app_name = timer_data["app"]
+
         card = widgets['card']
-        
+
         # Position the card
         card.grid(row=index, column=0, sticky="ew", padx=16, pady=8)
-        
+
         # Update progress
         progress = (usage_seconds / limit_seconds) if limit_seconds > 0 else 0
         widgets['progress_bar'].set(min(progress, 1.0))
-        
+
         # Update progress bar color based on usage
         if progress >= 1.0:
             widgets['progress_bar'].configure(progress_color=DANGER_RED)
@@ -977,35 +987,47 @@ class App(ctk.CTk):
             widgets['progress_bar'].configure(progress_color=WARNING_ORANGE)
         else:
             widgets['progress_bar'].configure(progress_color=SUCCESS_GREEN)
-        
+
         # Format time for display
         usage_formatted = format_time_display(usage_seconds)
         limit_formatted = format_time_display(limit_seconds)
-        
+
         # Update usage text
         widgets['usage_label'].configure(text=self.translator.translate("usage_label", usage=usage_formatted, limit=limit_formatted))
-        
+
         # Update remaining time
         remaining_seconds = max(0, limit_seconds - usage_seconds)
         remaining_formatted = format_time_display(remaining_seconds)
         widgets['remaining_label'].configure(text=self.translator.translate("remaining_label", remaining=remaining_formatted))
-        
-        # Update configure button appearance based on keyword filtering status
+
+        # Update configure button appearance based on keyword filtering status for this timer
         keyword_filter = get_keyword_filter()
-        if keyword_filter.is_app_configured(app_name):
+        if keyword_filter.is_timer_configured(timer_id):
             widgets['configure_button'].configure(text=self.translator.translate("configure_button_active"))
         else:
             widgets['configure_button'].configure(text=self.translator.translate("configure_button"))
 
-    def _open_keyword_config(self, app_name: str):
-        """Open the keyword configuration dialog for the specified app."""
+        # Update timer title live if it changed (e.g., after config updates)
         try:
-            result = show_keyword_config_dialog(self, app_name, self.translator)
-            
+            latest_name = self.logic.timers.get(timer_id, {}).get("name")
+            if latest_name:
+                app_icon = "🎮" if any(game in latest_name.lower() for game in ['game', 'steam', 'discord', 'epic']) else "💻"
+                widgets['app_label'].configure(text=f"{app_icon} {latest_name}")
+        except Exception:
+            pass
+
+    def _open_keyword_config_for_timer(self, timer_id: str):
+        """Open the keyword configuration dialog for the specified timer."""
+        try:
+            timer_data = self.logic.timers[timer_id]
+            app_name = timer_data["app"]
+            print(f"[DEBUG][UI] Opening keyword dialog for timer_id={timer_id} app={app_name}")
+            result = show_keyword_config_dialog(self, app_name, self.translator, timer_id=timer_id)
+
             # Update the UI after configuration changes
             if result in ["saved", "disabled"]:
                 self.update_tracked_apps_display()
-                
+
                 # Show a confirmation message
                 if result == "saved":
                     message = self.translator.translate("keyword_config_saved", app_name=app_name)
@@ -1013,11 +1035,21 @@ class App(ctk.CTk):
                 elif result == "disabled":
                     message = self.translator.translate("keyword_config_disabled", app_name=app_name)
                     messagebox.showinfo(self.translator.translate("configuration_disabled"), message)
-                    
+
         except Exception as e:
             print(f"Error opening keyword configuration: {e}")
-            messagebox.showerror(self.translator.translate("error"), 
+            messagebox.showerror(self.translator.translate("error"),
                                self.translator.translate("keyword_config_error"))
+
+    def _open_keyword_config(self, app_name: str):
+        """Legacy method for app-level configuration (no timer)."""
+        try:
+            print(f"[DEBUG][UI] Opening app-level keyword dialog for app={app_name}")
+            result = show_keyword_config_dialog(self, app_name, self.translator, timer_id=None)
+            if result in ["saved", "disabled"]:
+                self.update_tracked_apps_display()
+        except Exception as e:
+            print(f"Error opening app-level keyword configuration: {e}")
 
 
 def show_crash_dialog(error_message, exception=None):

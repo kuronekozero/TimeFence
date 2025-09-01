@@ -22,25 +22,38 @@ class BackgroundWatcher:
     
     def __init__(self):
         """Initialize the background watcher with default settings."""
-        self.app_background_configs = {}  # Dictionary to store background configurations per app
+        # Per-app background configs (legacy/compat)
+        self.app_background_configs = {}
+        # Per-timer background configs: timer_id -> { app, enabled }
+        self.timer_background_configs = {}
         self.load_configurations()
     
     def load_configurations(self):
-        """Load background detection configurations from file."""
+        """Load background detection configurations from file (supports app and timer scopes)."""
         try:
             with open("background_configs.json", "r", encoding="utf-8") as f:
-                self.app_background_configs = json.load(f)
+                data = json.load(f)
+                if isinstance(data, dict) and ("apps" in data or "timers" in data):
+                    self.app_background_configs = data.get("apps", {}) or {}
+                    self.timer_background_configs = data.get("timers", {}) or {}
+                else:
+                    self.app_background_configs = data or {}
+                    self.timer_background_configs = {}
         except (FileNotFoundError, json.JSONDecodeError):
             # If file doesn't exist or is corrupted, start with empty configurations
             self.app_background_configs = {}
+            self.timer_background_configs = {}
     
     def save_configurations(self):
-        """Save background detection configurations to file."""
+        """Save background detection configurations to file (both app and timer scopes)."""
         try:
             with open("background_configs.json", "w", encoding="utf-8") as f:
-                json.dump(self.app_background_configs, f, indent=4, ensure_ascii=False)
+                json.dump({
+                    "apps": self.app_background_configs,
+                    "timers": self.timer_background_configs
+                }, f, indent=4, ensure_ascii=False)
         except Exception as e:
-            print(f"Error saving background detection configurations: {e}")
+            print(f"[DEBUG][BG] Error saving background detection configurations: {e}")
     
     def set_app_background_detection(self, app_name: str, enabled: bool) -> bool:
         """
@@ -65,6 +78,20 @@ class BackgroundWatcher:
             if app_name in self.app_background_configs:
                 del self.app_background_configs[app_name]
         
+        print(f"[DEBUG][BG] set_app_background_detection app={app_name} enabled={enabled}")
+        self.save_configurations()
+        return True
+
+    def set_timer_background_detection(self, timer_id: str, app_name: str, enabled: bool) -> bool:
+        """Set background detection for a specific timer (independent of app-level)."""
+        if not timer_id or not app_name:
+            return False
+        if enabled:
+            self.timer_background_configs[timer_id] = {"app": app_name, "enabled": True}
+        else:
+            if timer_id in self.timer_background_configs:
+                del self.timer_background_configs[timer_id]
+        print(f"[DEBUG][BG] set_timer_background_detection timer_id={timer_id} app={app_name} enabled={enabled}")
         self.save_configurations()
         return True
     
@@ -81,6 +108,10 @@ class BackgroundWatcher:
         return self.app_background_configs.get(app_name, {
             "enabled": False
         })
+
+    def get_timer_background_detection(self, timer_id: str) -> Dict[str, Any]:
+        """Get background detection config for a specific timer."""
+        return self.timer_background_configs.get(timer_id, {"enabled": False, "app": None})
     
     def remove_app_background_detection(self, app_name: str) -> bool:
         """
@@ -95,6 +126,15 @@ class BackgroundWatcher:
         if app_name in self.app_background_configs:
             del self.app_background_configs[app_name]
             self.save_configurations()
+            return True
+        return False
+
+    def remove_timer_background_detection(self, timer_id: str) -> bool:
+        """Remove background detection config for a specific timer."""
+        if timer_id in self.timer_background_configs:
+            del self.timer_background_configs[timer_id]
+            self.save_configurations()
+            print(f"[DEBUG][BG] remove_timer_background_detection timer_id={timer_id}")
             return True
         return False
     
@@ -113,6 +153,13 @@ class BackgroundWatcher:
         
         config = self.app_background_configs[app_name]
         return config.get("enabled", False)
+
+    def should_track_timer_background(self, timer_id: str) -> bool:
+        """Check background tracking for a specific timer."""
+        cfg = self.timer_background_configs.get(timer_id)
+        if not cfg:
+            return False
+        return cfg.get("enabled", False)
     
     def get_running_processes(self) -> Set[str]:
         """
@@ -187,3 +234,4 @@ background_watcher = BackgroundWatcher()
 def get_background_watcher() -> BackgroundWatcher:
     """Get the global background watcher instance."""
     return background_watcher
+

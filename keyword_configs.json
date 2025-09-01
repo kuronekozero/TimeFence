@@ -1,52 +1,83 @@
 {
-    "notepad.exe": {
-        "keywords": [
-            "document",
-            "text"
-        ],
-        "case_sensitive": false,
-        "block_mode": "full_app",
-        "background_detection": true,
-        "enabled": true
+    "apps": {
+        "ff4a4e19-2776-41df-b4d6-74f8e35c9f3e": {
+            "keywords": [
+                "reddit"
+            ],
+            "case_sensitive": false,
+            "block_mode": "keyword_only",
+            "enabled": true
+        },
+        "19f1dca2-fd70-4483-b2c0-8b70d44a729b": {
+            "keywords": [
+                "reddit"
+            ],
+            "case_sensitive": false,
+            "block_mode": "keyword_only",
+            "enabled": true
+        },
+        "11bb1190-fb7d-4469-9883-0d1164e1e57c": {
+            "keywords": [
+                "reddit"
+            ],
+            "case_sensitive": false,
+            "block_mode": "keyword_only",
+            "enabled": true
+        },
+        "21f05156-111b-4a43-800d-04f470f3e125": {
+            "keywords": [
+                "reddit"
+            ],
+            "case_sensitive": false,
+            "block_mode": "keyword_only",
+            "enabled": true
+        },
+        "47f261bb-82e5-4e83-94f6-51be49fcd293": {
+            "keywords": [
+                "youtube",
+                "video"
+            ],
+            "case_sensitive": true,
+            "block_mode": "keyword_only",
+            "enabled": true
+        },
+        "3e4801bb-7b2f-40d2-ac69-3d9b0bbbd9a6": {
+            "keywords": [
+                "reddit"
+            ],
+            "case_sensitive": false,
+            "block_mode": "full_app",
+            "enabled": true
+        }
     },
-    "firefox.exe": {
-        "keywords": [
-            "reddit"
-        ],
-        "case_sensitive": false,
-        "block_mode": "full_app",
-        "enabled": true
-    },
-    "chrome.exe": {
-        "keywords": [
-            "reddit"
-        ],
-        "case_sensitive": false,
-        "block_mode": "full_app",
-        "enabled": true
-    },
-    "test_app2.exe": {
-        "keywords": [
-            "test"
-        ],
-        "case_sensitive": false,
-        "block_mode": "full_app",
-        "enabled": true
-    },
-    "editor.exe": {
-        "keywords": [
-            "document"
-        ],
-        "case_sensitive": false,
-        "block_mode": "full_app",
-        "enabled": true
-    },
-    "media.exe": {
-        "keywords": [
-            "video"
-        ],
-        "case_sensitive": false,
-        "block_mode": "full_app",
-        "enabled": true
+    "timers": {
+        "81f9eeb6-9f69-4cef-ab68-506ebc367393": {
+            "app": "firefox.exe",
+            "keywords": [
+                "reddit"
+            ],
+            "case_sensitive": false,
+            "block_mode": "full_app",
+            "enabled": true
+        },
+        "abdc84f8-3d08-44db-b22a-99a876e60cff": {
+            "app": "firefox.exe",
+            "keywords": [
+                "reddit"
+            ],
+            "case_sensitive": false,
+            "block_mode": "full_app",
+            "enabled": true
+        },
+        "d2f636fd-d6e7-4367-ae70-8e06e8a50f9e": {
+            "app": "firefox.exe",
+            "keywords": [
+                "yotuube",
+                "youtube"
+            ],
+            "case_sensitive": false,
+            "block_mode": "keyword_only",
+            "enabled": true
+        }
     }
 }

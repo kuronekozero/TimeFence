@@ -1,20 +1,20 @@
 {
-    "last_usage_save_timestamp": "2025-09-01T01:09:07.986859",
+    "last_usage_save_timestamp": "2025-09-02T00:25:56.063985",
     "usage": {
         "python.exe": {
-            "total_seconds": 471.9268720149994,
-            "last_used": 1756678147.810846
+            "total_seconds": 142.88444876670837,
+            "last_used": 1756761591.2550588
         },
         "pycharm64.exe": {
-            "total_seconds": 44.22670793533325,
-            "last_used": 1756677182.41109
+            "total_seconds": 0.0,
+            "last_used": 1756760324.2084293
         },
         "Cursor.exe": {
-            "total_seconds": 1213.3761007785797,
-            "last_used": 1756677834.2644794
+            "total_seconds": 118.5732319355011,
+            "last_used": 1756761114.068153
         },
         "seelen-ui.exe": {
-            "total_seconds": 25.467716217041016,
+            "total_seconds": 0.0,
             "last_used": 1756678100.0815668
         },
         "Docker Desktop.exe": {
@@ -23,27 +23,27 @@
         },
         "YouTube Music.exe": {
             "total_seconds": 0.0,
-            "last_used": 1756661962.1631172
+            "last_used": 1756760259.4135802
         },
         "explorer.exe": {
             "total_seconds": 0.0,
-            "last_used": 1756663885.714617
+            "last_used": 1756752288.0379066
         },
         "firefox.exe": {
-            "total_seconds": 915.6658296585083,
-            "last_used": 1756677834.2563314
+            "total_seconds": 1269.0770964622498,
+            "last_used": 1756761955.4719677
         },
         "Telegram.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756664337.7969859
+            "total_seconds": 4.021198749542236,
+            "last_used": 1756760561.3016663
         },
         "SearchHost.exe": {
-            "total_seconds": 2.009918451309204,
+            "total_seconds": 0.0,
             "last_used": 1756677221.8226407
         },
         "Vesktop.exe": {
-            "total_seconds": 20.106561422348022,
-            "last_used": 1756676382.395749
+            "total_seconds": 12.064433097839355,
+            "last_used": 1756760991.4744928
         },
         "Obsidian.exe": {
             "total_seconds": 0.0,
@@ -54,8 +54,36 @@
             "last_used": 1756664800.7618575
         },
         "msedge.exe": {
-            "total_seconds": 181.70552849769592,
-            "last_used": 1756678097.974747
+            "total_seconds": 0.0,
+            "last_used": 1756757603.4224014
+        },
+        "msedge.exe||Timer||74a3f602": {
+            "total_seconds": 0.0,
+            "last_used": 0.0
+        },
+        "msedge.exe||4aca50d8": {
+            "total_seconds": 0.0,
+            "last_used": 0.0
+        },
+        "msedge.exe||eea696a6": {
+            "total_seconds": 0.0,
+            "last_used": 0.0
+        },
+        "chrome.exe": {
+            "total_seconds": 0.0,
+            "last_used": 0.0
+        },
+        "test_app.exe": {
+            "total_seconds": 0.0,
+            "last_used": 0.0
+        },
+        "test.exe": {
+            "total_seconds": 0.0,
+            "last_used": 0.0
+        },
+        "powershell.exe": {
+            "total_seconds": 0.0,
+            "last_used": 0.0
         }
     }
 }

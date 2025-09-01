@@ -54,7 +54,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
     - Choose blocking mode (full app vs keyword-only)
     """
     
-    def __init__(self, parent, app_name: str, translator=None):
+    def __init__(self, parent, app_name: str, translator=None, timer_id: str = None):
         """
         Initialize the keyword configuration dialog.
         
@@ -66,14 +66,21 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         super().__init__(parent)
         
         self.app_name = app_name
+        self.timer_id = timer_id  # If provided, configure per-timer; else per-app
         self.translator = translator
         self.keyword_filter = get_keyword_filter()
         self.background_watcher = get_background_watcher()
         self.result = None  # Will store the configuration result
         
-        # Load current configurations
-        self.current_config = self.keyword_filter.get_app_keywords(app_name)
-        self.current_bg_config = self.background_watcher.get_app_background_detection(app_name)
+        # Load current configurations (timer-level overrides app-level)
+        if self.timer_id:
+            self.current_config = self.keyword_filter.get_timer_keywords(self.timer_id)
+            self.current_bg_config = self.background_watcher.get_timer_background_detection(self.timer_id)
+            print(f"[DEBUG][DIALOG] Loaded TIMER configs timer_id={self.timer_id} app={self.app_name}: kw={self.current_config} bg={self.current_bg_config}")
+        else:
+            self.current_config = self.keyword_filter.get_app_keywords(app_name)
+            self.current_bg_config = self.background_watcher.get_app_background_detection(app_name)
+            print(f"[DEBUG][DIALOG] Loaded APP configs app={self.app_name}: kw={self.current_config} bg={self.current_bg_config}")
         
         # Configure window
         self.title(self.translator.translate("keyword_dialog_title", app_name=app_name))
@@ -629,18 +636,34 @@ class KeywordConfigDialog(ctk.CTkToplevel):
     def _on_save(self):
         """Handle save button click."""
         # Save keyword configuration
-        keyword_success = self.keyword_filter.set_app_keywords(
-            self.app_name,
-            self.keywords_list,
-            self.case_sensitive_var.get(),
-            self.block_mode_var.get()
-        )
+        if self.timer_id:
+            keyword_success = self.keyword_filter.set_timer_keywords(
+                self.timer_id,
+                self.app_name,
+                self.keywords_list,
+                self.case_sensitive_var.get(),
+                self.block_mode_var.get()
+            )
+        else:
+            keyword_success = self.keyword_filter.set_app_keywords(
+                self.app_name,
+                self.keywords_list,
+                self.case_sensitive_var.get(),
+                self.block_mode_var.get()
+            )
         
         # Save background detection configuration separately
-        bg_success = self.background_watcher.set_app_background_detection(
-            self.app_name,
-            self.background_detection_var.get()
-        )
+        if self.timer_id:
+            bg_success = self.background_watcher.set_timer_background_detection(
+                self.timer_id,
+                self.app_name,
+                self.background_detection_var.get()
+            )
+        else:
+            bg_success = self.background_watcher.set_app_background_detection(
+                self.app_name,
+                self.background_detection_var.get()
+            )
         
         if not keyword_success or not bg_success:
             messagebox.showerror(self.translator.translate("error"), self.translator.translate("keyword_config_error"))
@@ -652,12 +675,18 @@ class KeywordConfigDialog(ctk.CTkToplevel):
             pass  # Already saved above
         else:
             # Disable keyword filtering if no keywords or disabled
-            self.keyword_filter.remove_app_keywords(self.app_name)
+            if self.timer_id:
+                self.keyword_filter.remove_timer_keywords(self.timer_id)
+            else:
+                self.keyword_filter.remove_app_keywords(self.app_name)
         
         # Handle background detection state (independent)
         if not self.background_detection_var.get():
             # Remove background detection if disabled
-            self.background_watcher.remove_app_background_detection(self.app_name)
+            if self.timer_id:
+                self.background_watcher.remove_timer_background_detection(self.timer_id)
+            else:
+                self.background_watcher.remove_app_background_detection(self.app_name)
         
         # Set result based on whether any configuration was saved
         if (self.enabled_var.get() and self.keywords_list) or self.background_detection_var.get():
@@ -665,6 +694,15 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         else:
             self.result = "disabled"
         
+        try:
+            # Update timer display name (per-timer only)
+            if self.timer_id:
+                from logic import AppLogic  # avoid circular at module import
+                if hasattr(self.master, 'logic') and isinstance(self.master.logic, AppLogic):
+                    self.master.logic.update_timer_display_name(self.timer_id)
+        except Exception as e:
+            print(f"[DEBUG][NAME] Could not refresh timer name from dialog: {e}")
+
         self.destroy()
     
     def _on_reset(self):
@@ -692,7 +730,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         return self.result
 
 
-def show_keyword_config_dialog(parent, app_name: str, translator=None) -> Optional[str]:
+def show_keyword_config_dialog(parent, app_name: str, translator=None, timer_id: str = None) -> Optional[str]:
     """
     Show the keyword configuration dialog and return the result.
     
@@ -704,6 +742,6 @@ def show_keyword_config_dialog(parent, app_name: str, translator=None) -> Option
     Returns:
         str: "saved", "disabled", or "cancelled"
     """
-    dialog = KeywordConfigDialog(parent, app_name, translator)
+    dialog = KeywordConfigDialog(parent, app_name, translator, timer_id=timer_id)
     parent.wait_window(dialog)  # Wait for dialog to close
     return dialog.get_result()

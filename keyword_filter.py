@@ -21,25 +21,39 @@ class KeywordFilter:
     
     def __init__(self):
         """Initialize the keyword filter with default settings."""
-        self.app_keyword_configs = {}  # Dictionary to store keyword configurations per app
+        # Per-app configurations (legacy/compat)
+        self.app_keyword_configs = {}
+        # Per-timer configurations: timer_id -> { app, keywords, case_sensitive, block_mode, enabled }
+        self.timer_keyword_configs = {}
         self.load_configurations()
     
     def load_configurations(self):
-        """Load keyword configurations from file."""
+        """Load keyword configurations from file (supports app and timer scopes)."""
         try:
             with open("keyword_configs.json", "r", encoding="utf-8") as f:
-                self.app_keyword_configs = json.load(f)
+                data = json.load(f)
+                # Support legacy format (app dict directly)
+                if isinstance(data, dict) and ("apps" in data or "timers" in data):
+                    self.app_keyword_configs = data.get("apps", {}) or {}
+                    self.timer_keyword_configs = data.get("timers", {}) or {}
+                else:
+                    self.app_keyword_configs = data or {}
+                    self.timer_keyword_configs = {}
         except (FileNotFoundError, json.JSONDecodeError):
             # If file doesn't exist or is corrupted, start with empty configurations
             self.app_keyword_configs = {}
+            self.timer_keyword_configs = {}
     
     def save_configurations(self):
-        """Save keyword configurations to file."""
+        """Save keyword configurations to file (both app and timer scopes)."""
         try:
             with open("keyword_configs.json", "w", encoding="utf-8") as f:
-                json.dump(self.app_keyword_configs, f, indent=4, ensure_ascii=False)
+                json.dump({
+                    "apps": self.app_keyword_configs,
+                    "timers": self.timer_keyword_configs
+                }, f, indent=4, ensure_ascii=False)
         except Exception as e:
-            print(f"Error saving keyword configurations: {e}")
+            print(f"[DEBUG][KEYWORDS] Error saving keyword configurations: {e}")
     
     def set_app_keywords(self, app_name: str, keywords: List[str], case_sensitive: bool = False, 
                         block_mode: str = "full_app") -> bool:
@@ -74,6 +88,28 @@ class KeywordFilter:
                 "enabled": True
             }
         
+        print(f"[DEBUG][KEYWORDS] set_app_keywords app={app_name} keywords={cleaned_keywords} case_sensitive={case_sensitive} block_mode={block_mode}")
+        self.save_configurations()
+        return True
+
+    def set_timer_keywords(self, timer_id: str, app_name: str, keywords: List[str], case_sensitive: bool = False,
+                           block_mode: str = "full_app") -> bool:
+        """Set keyword configuration for a specific timer (independent of app-level)."""
+        if not timer_id or not app_name or not isinstance(keywords, list):
+            return False
+        cleaned_keywords = list(set(keyword.strip() for keyword in keywords if keyword.strip()))
+        if not cleaned_keywords:
+            if timer_id in self.timer_keyword_configs:
+                del self.timer_keyword_configs[timer_id]
+        else:
+            self.timer_keyword_configs[timer_id] = {
+                "app": app_name,
+                "keywords": cleaned_keywords,
+                "case_sensitive": case_sensitive,
+                "block_mode": block_mode,
+                "enabled": True
+            }
+        print(f"[DEBUG][KEYWORDS] set_timer_keywords timer_id={timer_id} app={app_name} keywords={cleaned_keywords} case_sensitive={case_sensitive} block_mode={block_mode}")
         self.save_configurations()
         return True
     
@@ -93,6 +129,19 @@ class KeywordFilter:
             "block_mode": "full_app",
             "enabled": False
         })
+
+    def get_timer_keywords(self, timer_id: str) -> Dict[str, Any]:
+        """Get keyword configuration for a specific timer."""
+        cfg = self.timer_keyword_configs.get(timer_id)
+        if cfg:
+            return cfg
+        return {
+            "app": None,
+            "keywords": [],
+            "case_sensitive": False,
+            "block_mode": "full_app",
+            "enabled": False
+        }
     
     def remove_app_keywords(self, app_name: str) -> bool:
         """
@@ -107,6 +156,15 @@ class KeywordFilter:
         if app_name in self.app_keyword_configs:
             del self.app_keyword_configs[app_name]
             self.save_configurations()
+            return True
+        return False
+
+    def remove_timer_keywords(self, timer_id: str) -> bool:
+        """Remove keyword configuration for a specific timer."""
+        if timer_id in self.timer_keyword_configs:
+            del self.timer_keyword_configs[timer_id]
+            self.save_configurations()
+            print(f"[DEBUG][KEYWORDS] remove_timer_keywords timer_id={timer_id}")
             return True
         return False
     
@@ -148,6 +206,25 @@ class KeywordFilter:
                 return True
         
         # No keywords matched
+        return False
+
+    def should_track_timer(self, timer_id: str, window_title: str) -> bool:
+        """Determine if a specific timer should track based on its keyword config."""
+        cfg = self.timer_keyword_configs.get(timer_id)
+        if not cfg:
+            # No timer config, fall back to app-level behavior
+            return True
+        if not cfg.get("enabled", False):
+            return True
+        keywords = cfg.get("keywords", [])
+        if not keywords:
+            return True
+        if not window_title:
+            return False
+        case_sensitive = cfg.get("case_sensitive", False)
+        for keyword in keywords:
+            if self._keyword_matches_title(keyword, window_title, case_sensitive):
+                return True
         return False
     
     def _keyword_matches_title(self, keyword: str, title: str, case_sensitive: bool) -> bool:
@@ -200,6 +277,13 @@ class KeywordFilter:
         
         config = self.app_keyword_configs[app_name]
         return config.get("block_mode", "full_app") == "full_app"
+
+    def should_block_timer_completely(self, timer_id: str) -> bool:
+        """Determine block mode for a specific timer."""
+        cfg = self.timer_keyword_configs.get(timer_id)
+        if not cfg:
+            return True
+        return cfg.get("block_mode", "full_app") == "full_app"
     
     def get_all_configured_apps(self) -> List[str]:
         """
@@ -221,6 +305,10 @@ class KeywordFilter:
             bool: True if app has keyword configuration
         """
         return app_name in self.app_keyword_configs and self.app_keyword_configs[app_name].get("enabled", False)
+
+    def is_timer_configured(self, timer_id: str) -> bool:
+        """Check if a specific timer has keyword configuration enabled."""
+        return timer_id in self.timer_keyword_configs and self.timer_keyword_configs[timer_id].get("enabled", False)
     
     def get_app_summary(self, app_name: str) -> str:
         """
