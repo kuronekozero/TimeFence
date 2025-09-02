@@ -1,17 +1,17 @@
 {
-    "last_usage_save_timestamp": "2025-09-02T16:18:48.906040",
+    "last_usage_save_timestamp": "2025-09-02T16:56:16.333092",
     "usage": {
         "python.exe": {
-            "total_seconds": 575.3378643989563,
-            "last_used": 1756819128.484091
+            "total_seconds": 680.0887122154236,
+            "last_used": 1756821365.9773762
         },
         "pycharm64.exe": {
             "total_seconds": 2.008267402648926,
             "last_used": 1756817355.0880885
         },
         "Cursor.exe": {
-            "total_seconds": 665.1941254138947,
-            "last_used": 1756819023.7449899
+            "total_seconds": 880.8132750988007,
+            "last_used": 1756819608.1848614
         },
         "seelen-ui.exe": {
             "total_seconds": 4.025806903839111,
@@ -38,8 +38,8 @@
             "last_used": 1756760561.3016663
         },
         "SearchHost.exe": {
-            "total_seconds": 10.048742055892944,
-            "last_used": 1756819108.6547453
+            "total_seconds": 14.064761877059937,
+            "last_used": 1756819372.475973
         },
         "Vesktop.exe": {
             "total_seconds": 12.064433097839355,
@@ -54,8 +54,8 @@
             "last_used": 1756664800.7618575
         },
         "msedge.exe": {
-            "total_seconds": 252.76298761367798,
-            "last_used": 1756819120.7388213
+            "total_seconds": 381.65193462371826,
+            "last_used": 1756821376.1216493
         },
         "msedge.exe||Timer||74a3f602": {
             "total_seconds": 0.0,
@@ -84,6 +84,10 @@
         "powershell.exe": {
             "total_seconds": 0.0,
             "last_used": 0.0
+        },
+        "StartMenuExperienceHost.exe": {
+            "total_seconds": 2.0088274478912354,
+            "last_used": 1756819332.199247
         }
     }
 }

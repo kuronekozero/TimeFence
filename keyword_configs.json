@@ -123,6 +123,42 @@
             "case_sensitive": false,
             "block_mode": "keyword_only",
             "enabled": true
+        },
+        "5ace7976-74ec-4bd7-b277-bfe714f91545": {
+            "app": "msedge.exe",
+            "keywords": [
+                "youtube"
+            ],
+            "case_sensitive": false,
+            "block_mode": "keyword_only",
+            "enabled": true
+        },
+        "8b72b04a-98bd-4cba-b10a-759704d515d0": {
+            "app": "msedge.exe",
+            "keywords": [
+                "reddit"
+            ],
+            "case_sensitive": false,
+            "block_mode": "keyword_only",
+            "enabled": true
+        },
+        "3bb47eef-752d-4b45-b5fd-1cc0c76498fe": {
+            "app": "msedge.exe",
+            "keywords": [
+                "reddit"
+            ],
+            "case_sensitive": false,
+            "block_mode": "keyword_only",
+            "enabled": true
+        },
+        "3e5c766d-712c-4207-897a-64c59ec6e04a": {
+            "app": "msedge.exe",
+            "keywords": [
+                "youtube"
+            ],
+            "case_sensitive": false,
+            "block_mode": "keyword_only",
+            "enabled": true
         }
     }
 }

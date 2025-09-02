@@ -862,7 +862,7 @@ class App(ctk.CTk):
             timer_usage_sec = self.logic.timer_usage.get(timer_id, {}).get("total_seconds", 0.0)
             current_usage_towards_limit_sec = max(0, timer_usage_sec - usage_offset)
 
-            is_blocked = self.logic.blocked_for_today.get(app_name) == datetime.date.today().isoformat()
+            is_blocked = self.logic.blocked_for_today.get(timer_id) == datetime.date.today().isoformat()
 
             # Create new timer card if it doesn't exist
             if timer_id not in self.tracked_app_widgets:

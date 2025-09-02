@@ -763,15 +763,17 @@ class AppLogic:
         newly_blocked_apps = {} # Using a dict to store app name and its formatted limit
 
         # --- Check for reopened blocked applications and start delay periods ---
-        currently_blocked_apps = set(self.blocked_for_today.keys())
-        reopened_apps = currently_blocked_apps.intersection(running_processes) - self._previously_blocked_apps
+        # Backward-compatible delay logic only for app-level blocked entries
+        blocked_keys = set(self.blocked_for_today.keys())
+        app_level_blocked = {k for k in blocked_keys if k.lower().endswith('.exe')}
+        reopened_apps = app_level_blocked.intersection(running_processes) - self._previously_blocked_apps
 
         for app_name in reopened_apps:
             if delay_manager.is_enabled():
                 delay_manager.start_delay_for_app(app_name)
 
-        # Update the previously blocked apps set
-        self._previously_blocked_apps = currently_blocked_apps.intersection(running_processes)
+        # Update the previously blocked apps set (apps only)
+        self._previously_blocked_apps = app_level_blocked.intersection(running_processes)
 
         # --- 1. Check for scheduled blocks ---
         current_dt = datetime.datetime.now()
@@ -793,8 +795,8 @@ class AppLogic:
             app = timer_data["app"]
             limit_info = timer_data
 
-            # If app is already blocked for today, check blocking mode (timer-specific)
-            if self.blocked_for_today.get(app) == datetime.date.today().isoformat():
+            # If this specific timer is already blocked for today, check blocking mode (timer-specific)
+            if self.blocked_for_today.get(timer_id) == datetime.date.today().isoformat():
                 if app in running_processes:
                     if keyword_filter.should_block_timer_completely(timer_id):
                         # Full app blocking mode once time is up
@@ -847,7 +849,7 @@ class AppLogic:
             seconds_until_block = limit_seconds - current_usage_towards_limit
             minutes_until_block = seconds_until_block / 60  # Convert to minutes for notification display
 
-            # Check for notification before blocking
+            # Check for notification before blocking (optional, leave unchanged)
             if self.notification_manager and seconds_until_block > 0:
                 should_show, notification_time = self.notification_manager.should_show_notification(app, minutes_until_block)
                 if should_show:
@@ -855,7 +857,8 @@ class AppLogic:
 
             if current_usage_towards_limit >= limit_seconds:
                 # Block the app for the rest of the day
-                self.blocked_for_today[app] = datetime.date.today().isoformat()
+                # Mark this TIMER as blocked (not the entire app), so sibling timers can continue
+                self.blocked_for_today[timer_id] = datetime.date.today().isoformat()
                 self.save_blocked_state()
 
                 # If the app is running, add it to the list to be closed

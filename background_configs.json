@@ -28,6 +28,10 @@
         "ca52fae4-560e-4dc6-bd45-da3b39189c48": {
             "app": "msedge.exe",
             "enabled": true
+        },
+        "5ace7976-74ec-4bd7-b277-bfe714f91545": {
+            "app": "msedge.exe",
+            "enabled": true
         }
     }
 }
