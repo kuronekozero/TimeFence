@@ -1,33 +1,33 @@
 {
-    "last_usage_save_timestamp": "2025-09-02T00:25:56.063985",
+    "last_usage_save_timestamp": "2025-09-02T16:18:48.906040",
     "usage": {
         "python.exe": {
-            "total_seconds": 142.88444876670837,
-            "last_used": 1756761591.2550588
+            "total_seconds": 575.3378643989563,
+            "last_used": 1756819128.484091
         },
         "pycharm64.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756760324.2084293
+            "total_seconds": 2.008267402648926,
+            "last_used": 1756817355.0880885
         },
         "Cursor.exe": {
-            "total_seconds": 118.5732319355011,
-            "last_used": 1756761114.068153
+            "total_seconds": 665.1941254138947,
+            "last_used": 1756819023.7449899
         },
         "seelen-ui.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756678100.0815668
+            "total_seconds": 4.025806903839111,
+            "last_used": 1756819088.3623524
         },
         "Docker Desktop.exe": {
             "total_seconds": 0.0,
             "last_used": 1756649698.0414991
         },
         "YouTube Music.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756760259.4135802
+            "total_seconds": 18.07124972343445,
+            "last_used": 1756818251.7926025
         },
         "explorer.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756752288.0379066
+            "total_seconds": 26.114715099334717,
+            "last_used": 1756819046.1251185
         },
         "firefox.exe": {
             "total_seconds": 1269.0770964622498,
@@ -38,8 +38,8 @@
             "last_used": 1756760561.3016663
         },
         "SearchHost.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756677221.8226407
+            "total_seconds": 10.048742055892944,
+            "last_used": 1756819108.6547453
         },
         "Vesktop.exe": {
             "total_seconds": 12.064433097839355,
@@ -54,8 +54,8 @@
             "last_used": 1756664800.7618575
         },
         "msedge.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756757603.4224014
+            "total_seconds": 252.76298761367798,
+            "last_used": 1756819120.7388213
         },
         "msedge.exe||Timer||74a3f602": {
             "total_seconds": 0.0,

@@ -16,6 +16,18 @@
         "d2f636fd-d6e7-4367-ae70-8e06e8a50f9e": {
             "app": "firefox.exe",
             "enabled": true
+        },
+        "98fa471e-470c-4751-9a2b-a325d8861fc6": {
+            "app": "msedge.exe",
+            "enabled": true
+        },
+        "f373f4c2-3330-4bf1-ba0e-592762da5edd": {
+            "app": "msedge.exe",
+            "enabled": true
+        },
+        "ca52fae4-560e-4dc6-bd45-da3b39189c48": {
+            "app": "msedge.exe",
+            "enabled": true
         }
     }
 }

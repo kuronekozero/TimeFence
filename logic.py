@@ -769,7 +769,6 @@ class AppLogic:
         for app_name in reopened_apps:
             if delay_manager.is_enabled():
                 delay_manager.start_delay_for_app(app_name)
-                print(f"[AppLogic] {app_name} reopened - starting {delay_manager.get_delay_duration()}s delay")
 
         # Update the previously blocked apps set
         self._previously_blocked_apps = currently_blocked_apps.intersection(running_processes)
@@ -794,22 +793,19 @@ class AppLogic:
             app = timer_data["app"]
             limit_info = timer_data
 
-            # If app is already blocked for today, check blocking mode
+            # If app is already blocked for today, check blocking mode (timer-specific)
             if self.blocked_for_today.get(app) == datetime.date.today().isoformat():
                 if app in running_processes:
-                    # Check if we should block the entire app or only when keywords match
-                    if keyword_filter.should_block_app_completely(app):
-                        # Full app blocking mode
+                    if keyword_filter.should_block_timer_completely(timer_id):
+                        # Full app blocking mode once time is up
                         apps_to_close.add(app)
                     else:
-                        # Keyword-only blocking mode - only block if keywords match current window
+                        # Keyword-only blocking mode — block only when keywords match
                         current_window_title = self._get_current_window_title_for_app(app)
-                        if current_window_title and not keyword_filter.should_track_app(app, current_window_title):
-                            # Keywords don't match, so we can use the app
-                            pass
-                        else:
-                            # Keywords match, so block the app
-                            apps_to_close.add(app)
+                        if current_window_title:
+                            matched = keyword_filter.should_track_timer(timer_id, current_window_title)
+                            if matched:
+                                apps_to_close.add(app)
                 continue
 
             # Determine whether this timer should currently accrue time
@@ -838,7 +834,6 @@ class AppLogic:
                 self.timer_usage.setdefault(timer_id, {"total_seconds": 0.0, "last_update": now_ts})
                 self.timer_usage[timer_id]["total_seconds"] += elapsed
                 self.timer_usage[timer_id]["last_update"] = now_ts
-                print(f"[DEBUG][ACCRUE] timer={timer_id} app={app} +{elapsed:.2f}s total={self.timer_usage[timer_id]['total_seconds']:.2f}s fg={in_foreground} bg_ok={in_background_ok} kw_ok={keywords_ok}")
             else:
                 # Even if not accruing, update last_update to now
                 self.timer_usage.setdefault(timer_id, {"total_seconds": 0.0, "last_update": time.time()})
@@ -870,13 +865,11 @@ class AppLogic:
                 # Prepare the notification message, but don't show it yet
                 limit_formatted = format_time_display(limit_seconds)
                 newly_blocked_apps[app] = limit_formatted
-                print(f"[DEBUG][BLOCK] Timer {timer_id} reached limit for app={app} usage={timer_usage_seconds:.1f}s limit={limit_seconds}s")
 
         # --- 3. Close all apps identified for blocking (respecting delay periods) ---
         for app_name in apps_to_close:
             # Check if app is in delay period - if so, don't close it
             if delay_manager.is_app_in_delay(app_name):
-                print(f"[AppLogic] Not closing {app_name} - still in delay period")
                 continue
             self._close_application(app_name)
             
@@ -891,7 +884,7 @@ class AppLogic:
 
     def _update_timer_usage(self):
         """Compatibility stub: accrual handled in _check_and_block_apps. Kept for debug and future use."""
-        print("[DEBUG][UPDATE] _update_timer_usage called (no-op, accrual handled in _check_and_block_apps)")
+        pass
     
     def _get_current_window_title_for_app(self, app_name):
         """

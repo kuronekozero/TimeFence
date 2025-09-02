@@ -78,6 +78,51 @@
             "case_sensitive": false,
             "block_mode": "keyword_only",
             "enabled": true
+        },
+        "98fa471e-470c-4751-9a2b-a325d8861fc6": {
+            "app": "msedge.exe",
+            "keywords": [
+                "youtube"
+            ],
+            "case_sensitive": false,
+            "block_mode": "keyword_only",
+            "enabled": true
+        },
+        "f373f4c2-3330-4bf1-ba0e-592762da5edd": {
+            "app": "msedge.exe",
+            "keywords": [
+                "youtube"
+            ],
+            "case_sensitive": false,
+            "block_mode": "keyword_only",
+            "enabled": true
+        },
+        "ca52fae4-560e-4dc6-bd45-da3b39189c48": {
+            "app": "msedge.exe",
+            "keywords": [
+                "youtube"
+            ],
+            "case_sensitive": false,
+            "block_mode": "full_app",
+            "enabled": true
+        },
+        "2375e8fd-37d7-45db-a215-29cd8deccd3b": {
+            "app": "msedge.exe",
+            "keywords": [
+                "youtube"
+            ],
+            "case_sensitive": false,
+            "block_mode": "keyword_only",
+            "enabled": true
+        },
+        "fff97530-6c3a-4d9b-9a3f-75d5bec29407": {
+            "app": "msedge.exe",
+            "keywords": [
+                "youtube"
+            ],
+            "case_sensitive": false,
+            "block_mode": "keyword_only",
+            "enabled": true
         }
     }
 }
