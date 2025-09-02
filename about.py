@@ -37,6 +37,7 @@ class AboutUI(ctk.CTkFrame):
         
         self.app_logic = app_logic
         self.translator = app_logic.translator if app_logic else Translator()
+        self._visible = False
         
         # --- Typography System ---
         self.font_title = ctk.CTkFont(family="Segoe UI", size=24, weight="bold")
@@ -48,6 +49,13 @@ class AboutUI(ctk.CTkFrame):
         self.font_tiny = ctk.CTkFont(family="Segoe UI", size=11, weight="normal")
         
         self._create_about_content()
+
+    # --- Lifecycle hooks (no-op but available for consistency/optimization) ---
+    def on_show(self):
+        self._visible = True
+
+    def on_hide(self):
+        self._visible = False
     
     def _create_about_content(self):
         """Creates the about page content with modern styling."""
@@ -55,9 +63,8 @@ class AboutUI(ctk.CTkFrame):
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(0, weight=1)
         
-        # Main scrollable container
+        # Main scrollable container (build off-screen then grid once)
         main_container = ctk.CTkScrollableFrame(self, fg_color="transparent")
-        main_container.grid(row=0, column=0, sticky="nsew", padx=32, pady=32)
         main_container.grid_columnconfigure(0, weight=1)
         
         # Page Header
@@ -74,6 +81,9 @@ class AboutUI(ctk.CTkFrame):
         
         # Version Information Card
         self._create_version_card(main_container)
+
+        # Grid at the very end to avoid progressive drawing
+        main_container.grid(row=0, column=0, sticky="nsew", padx=32, pady=32)
     
     def _create_page_header(self, parent):
         """Creates the page header with title and description."""

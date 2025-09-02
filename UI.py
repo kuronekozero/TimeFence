@@ -18,6 +18,7 @@ from keyword_config_dialog import show_keyword_config_dialog # Import keyword co
 from keyword_filter import get_keyword_filter # Import keyword filter
 from minimize_to_tray import MinimizeToTrayManager # Import minimize to tray functionality
 from version import get_version, get_full_app_name # Import version management
+from single_instance import SingleInstanceServer, try_activate_existing_instance
 
 # --- Style Constants ---
 # 🎨 Modern Color Palette with Gradients
@@ -122,12 +123,31 @@ class App(ctk.CTk):
         except Exception as e:
             print(f"Warning: System tray functionality not available: {e}")
         
+        # --- Single Instance Activation Server ---
+        self.single_instance_server = SingleInstanceServer(
+            on_activate_callback=lambda: self.after(0, self.bring_to_front)
+        )
+        # Start server; if it fails, another instance is already running (handled at entrypoint)
+        self.single_instance_server.start()
+        
         # --- Start Tracker ---
         self.logic.start_tracker()
 
         # --- Global Password Authentication ---
         # Do authentication immediately, not after a delay
         self._check_global_password_authentication()
+
+        # Preload heavy views off-screen to warm caches and avoid first-open lag
+        try:
+            if not hasattr(self, '_settings_content_frame') or not self._settings_content_frame.winfo_exists():
+                self._settings_content_frame = SettingsUI(self.main_content_frame, app_logic=self.logic)
+                # Keep hidden until requested
+                self._settings_content_frame.grid_remove()
+            if not hasattr(self, '_about_content_frame') or not self._about_content_frame.winfo_exists():
+                self._about_content_frame = AboutUI(self.main_content_frame, app_logic=self.logic, fg_color="transparent")
+                self._about_content_frame.grid_remove()
+        except Exception as e:
+            print(f"Warning: preloading views failed: {e}")
 
     def _check_global_password_authentication(self):
         """Check global password authentication on application startup."""
@@ -171,6 +191,23 @@ class App(ctk.CTk):
 
         # Allow minimization again after 2 seconds (reduced from 3)
         self.after(2000, lambda: setattr(self, '_just_shown', False))
+
+    def bring_to_front(self):
+        """Bring the main window to front or restore from tray, respecting authentication."""
+        try:
+            if self.tray_manager and getattr(self.tray_manager, 'is_in_tray', False):
+                # Use tray restore flow which includes authentication
+                if hasattr(self.tray_manager, '_restore_window_main_thread'):
+                    self.tray_manager._restore_window_main_thread()
+                    return
+            
+            # If not in tray, ensure window is visible and focused
+            self.deiconify()
+            self.state('normal')
+            self.lift()
+            self.focus_force()
+        except Exception as e:
+            print(f"Error bringing window to front: {e}")
 
     def _cleanup_and_exit(self):
         """Clean up resources and exit when authentication fails."""
@@ -348,25 +385,35 @@ class App(ctk.CTk):
         desc_label.grid(row=1, column=0, sticky="w", pady=(4, 0))
 
     def _clear_main_content(self):
-        """Clears all widgets from the main content frame, handling unsaved settings if present."""
+        """Prepare to switch views: validate unsaved settings and hide current view without destroying it."""
         if hasattr(self, '_settings_content_frame') and self._settings_content_frame.winfo_exists():
             if self._settings_content_frame.has_unsaved_changes():
                 result = self._settings_content_frame.show_unsaved_changes_dialog()
                 if result == "save":
                     self._settings_content_frame._save_settings()
                 elif result == "return":
-                    return False # Prevent changing view
-                # If "discard", do nothing and proceed to clear
-        
-        # Clear the activities UI reference in logic when destroying it
+                    return False  # Prevent changing view
+                # If "discard", proceed
+
+        # If we're leaving the Activities view, stop live updates
         if hasattr(self, '_activities_content_frame') and self._activities_content_frame and \
            self.current_view is self._activities_content_frame:
             self.logic.activities_ui_instance = None
-        
-        if self.current_view: # Only forget if a view is currently displayed
-            for widget in self.main_content_frame.winfo_children():
-                widget.destroy() # Destroy widgets instead of forgetting to properly clean up
-        return True # Allow changing view
+
+        # Notify current view it is being hidden
+        if self.current_view and hasattr(self.current_view, 'on_hide'):
+            try:
+                self.current_view.on_hide()
+            except Exception as e:
+                print(f"Warning: on_hide error on view: {e}")
+
+        # Hide current view instead of destroying to avoid layout churn
+        if self.current_view and hasattr(self.current_view, 'grid_remove'):
+            try:
+                self.current_view.grid_remove()
+            except Exception:
+                pass
+        return True  # Allow changing view
 
     def show_dashboard_view(self):
         if not self._clear_main_content():
@@ -374,8 +421,13 @@ class App(ctk.CTk):
         # Create the dashboard view if it doesn't exist, or re-use it
         if not hasattr(self, '_dashboard_content_frame') or not self._dashboard_content_frame.winfo_exists():
             self._dashboard_content_frame = self._create_dashboard_view()
+        self._dashboard_content_frame.grid(row=0, column=0, sticky="nsew")
         self.current_view = self._dashboard_content_frame
-        self.current_view.grid(row=0, column=0, sticky="nsew")
+        if hasattr(self.current_view, 'on_show'):
+            try:
+                self.current_view.on_show()
+            except Exception as e:
+                print(f"Warning: on_show error on dashboard: {e}")
         # Also re-initialise the tracked_app_widgets when dashboard is shown
         self.tracked_app_widgets = {}
         self.update_tracked_apps_display() # Force an update of the dashboard display
@@ -388,11 +440,15 @@ class App(ctk.CTk):
         # Create the activities view if it doesn't exist, or re-use it
         if not hasattr(self, '_activities_content_frame') or not self._activities_content_frame.winfo_exists():
             self._activities_content_frame = ActivitiesUI(self.main_content_frame, app_logic=self.logic, fg_color="transparent")
-        
         # Always set the reference when showing activities view
         self.logic.activities_ui_instance = self._activities_content_frame
+        self._activities_content_frame.grid(row=0, column=0, sticky="nsew")
         self.current_view = self._activities_content_frame
-        self.current_view.grid(row=0, column=0, sticky="nsew")
+        if hasattr(self.current_view, 'on_show'):
+            try:
+                self.current_view.on_show()
+            except Exception as e:
+                print(f"Warning: on_show error on activities: {e}")
 
     def show_settings_view(self):
         if not self._clear_main_content():
@@ -401,8 +457,13 @@ class App(ctk.CTk):
         # Create the settings view
         if not hasattr(self, '_settings_content_frame') or not self._settings_content_frame.winfo_exists():
             self._settings_content_frame = SettingsUI(self.main_content_frame, app_logic=self.logic)
+        self._settings_content_frame.grid(row=0, column=0, sticky="nsew")
         self.current_view = self._settings_content_frame
-        self.current_view.grid(row=0, column=0, sticky="nsew")
+        if hasattr(self.current_view, 'on_show'):
+            try:
+                self.current_view.on_show()
+            except Exception as e:
+                print(f"Warning: on_show error on settings: {e}")
 
     def show_settings(self):
         """Public method to show settings (for tray manager)."""
@@ -414,8 +475,13 @@ class App(ctk.CTk):
         # Create the scheduler view if it doesn't exist, or re-use it
         if not hasattr(self, '_scheduler_content_frame') or not self._scheduler_content_frame.winfo_exists():
             self._scheduler_content_frame = SchedulerUI(self.main_content_frame, app_logic=self.logic)
+        self._scheduler_content_frame.grid(row=0, column=0, sticky="nsew")
         self.current_view = self._scheduler_content_frame
-        self.current_view.grid(row=0, column=0, sticky="nsew")
+        if hasattr(self.current_view, 'on_show'):
+            try:
+                self.current_view.on_show()
+            except Exception as e:
+                print(f"Warning: on_show error on scheduler: {e}")
 
     def show_about_view(self):
         if not self._clear_main_content():
@@ -423,8 +489,13 @@ class App(ctk.CTk):
         # Create the about view if it doesn't exist, or re-use it
         if not hasattr(self, '_about_content_frame') or not self._about_content_frame.winfo_exists():
             self._about_content_frame = AboutUI(self.main_content_frame, app_logic=self.logic, fg_color="transparent")
+        self._about_content_frame.grid(row=0, column=0, sticky="nsew")
         self.current_view = self._about_content_frame
-        self.current_view.grid(row=0, column=0, sticky="nsew")
+        if hasattr(self.current_view, 'on_show'):
+            try:
+                self.current_view.on_show()
+            except Exception as e:
+                print(f"Warning: on_show error on about: {e}")
 
     def add_activity_entry(self, activity_message: str):
         # This method is called by logic.py to update the ActivitiesUI
@@ -702,6 +773,13 @@ class App(ctk.CTk):
             # Clean up tray resources if they exist
             if hasattr(self, 'tray_manager') and self.tray_manager:
                 self.tray_manager.cleanup()
+            
+            # Stop single instance server
+            if hasattr(self, 'single_instance_server') and self.single_instance_server:
+                try:
+                    self.single_instance_server.stop()
+                except Exception:
+                    pass
 
             # Stop the tracker
             self.logic.stop_tracker()
@@ -1111,6 +1189,14 @@ if __name__ == "__main__":
             print("Error: Required libraries not found.")
             print("Please run: pip install customtkinter psutil")
             sys.exit(1)
+
+        # Enforce single-instance: try to activate existing instance and exit if found
+        try:
+            if try_activate_existing_instance():
+                sys.exit(0)
+        except Exception:
+            # If the check fails, proceed to start normally
+            pass
 
         # Check for command line arguments
         start_in_tray = False

@@ -39,10 +39,8 @@ def get_resource_path(relative_path):
     except AttributeError:
         # Running as Python script
         base_path = os.path.dirname(os.path.abspath(__file__))
-        print(f"[ResourceUtils] Running as Python script, base path: {base_path}")
     
     full_path = os.path.join(base_path, relative_path)
-    print(f"[ResourceUtils] Resource path: {relative_path} -> {full_path}")
     
     return full_path
 

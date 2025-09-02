@@ -169,6 +169,7 @@ class SettingsUI(ctk.CTkFrame):
         self.app_logic = app_logic  # Store the AppLogic instance
         self.translator = self.app_logic.translator
         self.watchdog_manager = WatchdogManager()  # Initialize watchdog manager
+        self._scroll_detection_enabled = True
         
         # Modern grid layout
         self.grid_columnconfigure(0, weight=1)
@@ -210,7 +211,7 @@ class SettingsUI(ctk.CTkFrame):
 
     def _create_scrollable_content(self):
         """Creates a scrollable container for all settings cards."""
-        # Create scrollable frame
+        # Create scrollable frame (build off-screen, grid at end to avoid progressive draw)
         self.scrollable_frame = ctk.CTkScrollableFrame(
             self, 
             fg_color="transparent",
@@ -218,7 +219,6 @@ class SettingsUI(ctk.CTkFrame):
             scrollbar_button_color=PRIMARY_BLUE,
             scrollbar_button_hover_color=PRIMARY_BLUE_HOVER
         )
-        self.scrollable_frame.grid(row=1, column=0, sticky="nsew", padx=(16, 0), pady=(0, 16))
         self.scrollable_frame.grid_columnconfigure(0, weight=1)
         
         # Add all settings cards to the scrollable frame
@@ -233,6 +233,9 @@ class SettingsUI(ctk.CTkFrame):
         self._create_delay_settings_card()
         self._create_action_buttons()
         
+        # Now that content is built, grid the scrollable frame once
+        self.scrollable_frame.grid(row=1, column=0, sticky="nsew", padx=(16, 0), pady=(0, 16))
+
         # Bind scroll events to control floating save button visibility
         self._setup_scroll_detection()
 
@@ -1126,6 +1129,27 @@ class SettingsUI(ctk.CTkFrame):
         self._has_unsaved_changes = False  # Initialize the dirty flag
         self._bind_widgets_for_changes()
 
+    # --- Lifecycle hooks ---
+    def on_show(self):
+        """Called when the view becomes visible; resume lightweight listeners only when shown."""
+        self._scroll_detection_enabled = True
+        # Re-check scroll position to decide floating button visibility
+        try:
+            self.after_idle(self._check_scroll_position)
+        except Exception:
+            pass
+
+    def on_hide(self):
+        """Called when the view is hidden; suspend scroll detection to reduce event churn."""
+        self._scroll_detection_enabled = False
+        # Hide floating button while hidden
+        try:
+            if getattr(self, 'floating_button_visible', False):
+                self.floating_button_frame.place_forget()
+                self.floating_button_visible = False
+        except Exception:
+            pass
+
     def _create_floating_save_button(self):
         """Creates a floating save button that appears when there's scrollable content."""
         # Create floating button container (positioned absolutely)
@@ -1168,12 +1192,16 @@ class SettingsUI(ctk.CTkFrame):
 
     def _on_scroll_event(self, event=None):
         """Handle scroll events and update floating button visibility."""
+        if not self._scroll_detection_enabled:
+            return
         # Use after_idle to ensure scroll position is updated
         self.after_idle(self._check_scroll_position)
 
     def _check_scroll_position(self):
         """Check scroll position and show/hide floating save button accordingly."""
         try:
+            if not self._scroll_detection_enabled:
+                return
             # Get the scrollable canvas
             canvas = self.scrollable_frame._parent_canvas
             
