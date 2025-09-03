@@ -61,8 +61,11 @@ class App(ctk.CTk):
     Features a sleek design with glassmorphism-inspired elements and professional typography.
     """
 
-    def __init__(self):
+    def __init__(self, start_in_tray: bool = False):
         super().__init__(fg_color=BG_MAIN)
+
+        # Remember how we were launched
+        self.start_in_tray = start_in_tray
 
         # Hide the main window initially to prevent UI interaction before authentication
         self.withdraw()
@@ -74,9 +77,18 @@ class App(ctk.CTk):
         import time
         self._startup_time = time.time()
 
+        # Ensure window close goes through our handler (minimize-to-tray logic)
+        self.protocol("WM_DELETE_WINDOW", self.on_closing)
+
         # --- Initialize App Logic & Translator ---
         self.logic = AppLogic(self)
         self.translator = self.logic.translator
+
+        # If we are launched for watchdog relaunch (tray), authenticate silently so
+        # background monitoring continues, but keep UI hidden. Password will be
+        # required upon restore via tray.
+        if self.start_in_tray:
+            self.logic.set_user_authenticated()
 
         # Set window title with version
         window_title = self.translator.translate("window_title")
@@ -134,8 +146,10 @@ class App(ctk.CTk):
         self.logic.start_tracker()
 
         # --- Global Password Authentication ---
-        # Do authentication immediately, not after a delay
-        self._check_global_password_authentication()
+        # If not starting in tray, authenticate and show the main window now.
+        if not self.start_in_tray:
+            # Do authentication immediately, not after a delay
+            self._check_global_password_authentication()
 
         # Preload heavy views off-screen to warm caches and avoid first-open lag
         try:
@@ -1231,7 +1245,7 @@ if __name__ == "__main__":
                 start_in_tray = True
 
         # Create and run the application with crash protection
-        app = App()
+        app = App(start_in_tray=start_in_tray)
         
         # If requested to start in tray, minimize immediately after initialization
         if start_in_tray and app.tray_manager and app.tray_manager.is_tray_available():

@@ -1,9 +1,9 @@
 {
-    "last_usage_save_timestamp": "2025-09-03T12:32:37.278447",
+    "last_usage_save_timestamp": "2025-09-03T16:14:23.893976",
     "usage": {
         "python.exe": {
-            "total_seconds": 30.435582876205444,
-            "last_used": 1756891955.6312475
+            "total_seconds": 111.37023162841797,
+            "last_used": 1756905261.823673
         },
         "pycharm64.exe": {
             "total_seconds": 6.348488092422485,
@@ -16,6 +16,14 @@
         "Cursor.exe": {
             "total_seconds": 33.420372009277344,
             "last_used": 1756891953.101154
+        },
+        "seelen-ui.exe": {
+            "total_seconds": 34.01987314224243,
+            "last_used": 1756905246.3943439
+        },
+        "explorer.exe": {
+            "total_seconds": 66.60133862495422,
+            "last_used": 1756905234.3562737
         }
     }
 }
