@@ -1,29 +1,77 @@
 {
-    "last_usage_save_timestamp": "2025-09-03T16:14:23.893976",
+    "last_usage_save_timestamp": "2025-09-03T23:27:07.729552",
     "usage": {
         "python.exe": {
-            "total_seconds": 111.37023162841797,
-            "last_used": 1756905261.823673
+            "total_seconds": 369.10517835617065,
+            "last_used": 1756931225.8158517
         },
         "pycharm64.exe": {
-            "total_seconds": 6.348488092422485,
-            "last_used": 1756891888.6823459
+            "total_seconds": 129.32463479042053,
+            "last_used": 1756931224.3835769
         },
         "Vesktop.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756840202.9946458
+            "total_seconds": 142.5820915699005,
+            "last_used": 1756922326.6571393
         },
         "Cursor.exe": {
-            "total_seconds": 33.420372009277344,
-            "last_used": 1756891953.101154
+            "total_seconds": 766.5465595722198,
+            "last_used": 1756923475.9845092
         },
         "seelen-ui.exe": {
-            "total_seconds": 34.01987314224243,
-            "last_used": 1756905246.3943439
+            "total_seconds": 226.14200353622437,
+            "last_used": 1756923514.1604354
         },
         "explorer.exe": {
-            "total_seconds": 66.60133862495422,
-            "last_used": 1756905234.3562737
+            "total_seconds": 235.35636234283447,
+            "last_used": 1756922368.822503
+        },
+        "mintty.exe": {
+            "total_seconds": 58.95297360420227,
+            "last_used": 1756921094.0234966
+        },
+        "Telegram.exe": {
+            "total_seconds": 2135.6342775821686,
+            "last_used": 1756923649.0459747
+        },
+        "firefox.exe": {
+            "total_seconds": 2325.1875455379486,
+            "last_used": 1756921838.4840996
+        },
+        "msedge.exe": {
+            "total_seconds": 1650.3235926628113,
+            "last_used": 1756921061.895212
+        },
+        "ShareX.exe": {
+            "total_seconds": 6.0380027294158936,
+            "last_used": 1756922372.8528638
+        },
+        "Obsidian.exe": {
+            "total_seconds": 80.32016777992249,
+            "last_used": 1756923243.035591
+        },
+        "WinRAR.exe": {
+            "total_seconds": 14.056962728500366,
+            "last_used": 1756920509.3743873
+        },
+        "PowerToys.PowerLauncher.exe": {
+            "total_seconds": 8.03860092163086,
+            "last_used": 1756923477.9928322
+        },
+        "YouTube Music.exe": {
+            "total_seconds": 8.035375118255615,
+            "last_used": 1756922065.4644394
+        },
+        "mmc.exe": {
+            "total_seconds": 121.60992622375488,
+            "last_used": 1756922533.1412008
+        },
+        "Taskmgr.exe": {
+            "total_seconds": 118.48369073867798,
+            "last_used": 1756923447.8438265
+        },
+        "WindowsTerminal.exe": {
+            "total_seconds": 34.15324640274048,
+            "last_used": 1756923510.136321
         }
     }
 }

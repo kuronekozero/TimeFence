@@ -382,6 +382,19 @@ class AppLogic:
         if not self.password_enabled or not self.hashed_password:
             return True  # No password protection enabled
 
+        # Recovery for a previously saved masked placeholder (from an older UI bug)
+        try:
+            masked_indicator = "••••••••"
+            if self.hashed_password == self._hash_password(masked_indicator):
+                # Disable corrupted password silently to allow user to enter and set a new one
+                self.save_general_settings({
+                    "password_enabled": False,
+                    "hashed_password": None
+                })
+                return True
+        except Exception:
+            pass
+
         # Create password dialog
         dialog = PasswordInputDialog(self.ui, title=self.translator.translate("global_password_title"),
                                     prompt=self.translator.translate("global_password_prompt"),

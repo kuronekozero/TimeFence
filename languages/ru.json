@@ -102,6 +102,10 @@
     "password_dialog_confirm": "✅ Подтвердить",
     "password_required_title": "Требуется пароль",
     "password_remove_limit_prompt": "Пожалуйста, введите пароль для удаления лимита:",
+    "global_password_title": "Доступ к приложению",
+    "global_password_prompt": "Введите пароль для доступа к приложению:",
+    "authentication_failed_title": "Ошибка аутентификации",
+    "authentication_failed_message": "Неверный пароль или доступ отменён. Приложение будет закрыто.",
 
     "notifications_card_title": "Уведомления",
     "notifications_card_subtitle": "Получайте предупреждения перед блокировкой приложений с настраиваемым временем и звуком",

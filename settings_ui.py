@@ -1388,6 +1388,13 @@ class SettingsUI(ctk.CTkFrame):
             password_enabled = self.password_enabled_var.get()
             new_password = self.new_password_entry.get()
             confirm_password = self.confirm_password_entry.get()
+
+            # Treat masked placeholders as empty to avoid overwriting the real password
+            masked_indicator = "••••••••"
+            if new_password == masked_indicator:
+                new_password = ""
+            if confirm_password == masked_indicator:
+                confirm_password = ""
             hashed_password_to_save = self.app_logic.hashed_password # Start with existing hashed password
             password_changed = False # Track if password was changed
 

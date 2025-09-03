@@ -107,6 +107,10 @@
     "password_dialog_confirm": "✅ Confirmar",
     "password_required_title": "Contraseña requerida",
     "password_remove_limit_prompt": "Por favor, introduce tu contraseña para eliminar el límite:",
+    "global_password_title": "Acceso a la aplicación",
+    "global_password_prompt": "Introduce tu contraseña para acceder a la aplicación:",
+    "authentication_failed_title": "Autenticación fallida",
+    "authentication_failed_message": "Contraseña incorrecta o acceso cancelado. La aplicación se cerrará.",
 
     "notifications_card_title": "Notificaciones",
     "notifications_card_subtitle": "Recibe avisos antes de bloquear aplicaciones con tiempo y sonido personalizables",

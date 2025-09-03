@@ -102,6 +102,10 @@
     "password_dialog_confirm": "✅ Confirmar",
     "password_required_title": "Palavra-passe necessária",
     "password_remove_limit_prompt": "Por favor, introduza a sua palavra-passe para remover o limite:",
+    "global_password_title": "Acesso à aplicação",
+    "global_password_prompt": "Introduza a sua palavra-passe para aceder à aplicação:",
+    "authentication_failed_title": "Falha na autenticação",
+    "authentication_failed_message": "Palavra-passe incorreta ou acesso cancelado. A aplicação será encerrada.",
 
     "notifications_card_title": "Notificações",
     "notifications_card_subtitle": "Receba alertas antes de bloquear aplicações com tempo e som personalizáveis",
