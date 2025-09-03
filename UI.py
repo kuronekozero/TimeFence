@@ -1181,6 +1181,32 @@ The error details above can help with troubleshooting.{log_info}"""
 
 if __name__ == "__main__":
     try:
+        # Support running watchdog service in frozen builds
+        try:
+            if len(sys.argv) > 1 and sys.argv[1] == "--watchdog-service":
+                from watchdog import WatchdogService
+                import signal as _signal
+                def _svc_sig_handler(signum, frame):
+                    if 'svc' in globals():
+                        try:
+                            svc.stop()
+                        except Exception:
+                            pass
+                    sys.exit(0)
+                _signal.signal(_signal.SIGINT, _svc_sig_handler)
+                _signal.signal(_signal.SIGTERM, _svc_sig_handler)
+                svc = WatchdogService()
+                if svc.start():
+                    while svc.is_running():
+                        import time as _time
+                        _time.sleep(1)
+                else:
+                    sys.exit(1)
+                sys.exit(0)
+        except Exception:
+            # If watchdog service branch fails, continue with normal app startup
+            pass
+
         # Check for required libraries first
         try:
             import psutil

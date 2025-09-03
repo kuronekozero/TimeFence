@@ -8,6 +8,8 @@ Author: Timofei Popov
 Email: prometheus.tim123@gmail.com
 """
 
+import os
+
 block_cipher = None
 
 a = Analysis(
@@ -24,7 +26,6 @@ a = Analysis(
     hiddenimports=[
         # Ensure all required modules are included
         'PIL._tkinter_finder',
-        'pkg_resources.py2_warn',
         'customtkinter',
         'tkinter',
         'tkinter.ttk',
@@ -56,6 +57,10 @@ a = Analysis(
         'jupyter',
         'IPython',
         'sphinx',
+        # Avoid pkg_resources/setuptools bringing jaraco.text data requirements
+        'pkg_resources',
+        'setuptools',
+        'jaraco',
     ],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
@@ -78,7 +83,6 @@ exe = EXE(
     strip=False,
     upx=True,                           # Compress executable
     upx_exclude=[],
-    runtime_tmpdir=None,
     console=False,                      # No console window
     disable_windowed_traceback=False,
     target_arch=None,
@@ -87,17 +91,14 @@ exe = EXE(
     version='version_info.txt'          # Version information
 )
 
-# Optional: Create a directory distribution instead of single file
-# Uncomment the lines below if you prefer a directory distribution
-# (faster startup, but multiple files)
-
-# coll = COLLECT(
-#     exe,
-#     a.binaries,
-#     a.zipfiles,
-#     a.datas,
-#     strip=False,
-#     upx=True,
-#     upx_exclude=[],
-#     name='ActivityBlocker'
-# )
+# Create a directory distribution (one-folder build) alongside the one-file exe
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.zipfiles,
+    a.datas,
+    strip=False,
+    upx=True,
+    upx_exclude=[],
+    name='ActivityBlocker'
+)

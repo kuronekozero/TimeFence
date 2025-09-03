@@ -19,6 +19,22 @@ import signal
 from pathlib import Path
 
 
+def _get_appdata_dir() -> Path:
+    """Return a writable app data directory for storing watchdog artifacts."""
+    # Prefer LOCALAPPDATA on Windows; fall back to APPDATA; else use user home
+    base = os.getenv('LOCALAPPDATA') or os.getenv('APPDATA')
+    if base:
+        app_dir = Path(base) / "ActivityBlocker"
+    else:
+        app_dir = Path.home() / ".activity_blocker"
+    try:
+        app_dir.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        # As a last resort, use current working directory
+        app_dir = Path.cwd()
+    return app_dir
+
+
 class WatchdogService:
     """
     A service that monitors the Activity Blocker application and relaunches it
@@ -30,31 +46,54 @@ class WatchdogService:
         self.monitor_thread = None
         self.target_script = None
         self.target_process = None
-        self.relaunch_delay = 2  # seconds to wait before relaunching
+        self.relaunch_delay = 6  # seconds to wait before relaunching
         self.check_interval = 1  # seconds between process checks
         self.max_relaunch_attempts = 5  # maximum consecutive relaunch attempts
         self.relaunch_count = 0
         self.last_relaunch_time = 0
         self.relaunch_reset_interval = 60  # reset relaunch count after this many seconds
         
-        # Set up paths
+        # Frozen detection
+        self.is_frozen = bool(getattr(sys, 'frozen', False))
+
+        # Set up paths (use writable AppData dir to work under PyInstaller)
         self.base_dir = Path(__file__).parent
-        self.pid_file = self.base_dir / "watchdog.pid"
-        self.log_file = self.base_dir / "watchdog.log"
+        self.state_dir = _get_appdata_dir()
+        self.pid_file = self.state_dir / "watchdog.pid"
+        self.log_file = self.state_dir / "watchdog.log"
         
         # Find the main script to monitor
         self._find_target_script()
         
     def _find_target_script(self):
-        """Find the main Activity Blocker script to monitor."""
+        """Find how to launch/recognize the main app, respecting frozen mode."""
+        if self.is_frozen:
+            exe_path = Path(sys.executable)
+            # If we are the dedicated watchdog runner, find the main app exe
+            if 'watchdog' in exe_path.name.lower():
+                main_app_name = "ActivityBlocker.exe"
+                main_app_path = exe_path.parent / main_app_name
+                if main_app_path.exists():
+                    self.target_script = str(main_app_path)
+                    self.log(f"Watchdog runner has set target to: {self.target_script}")
+                    return
+                else:
+                    self.log(f"ERROR: Watchdog runner could not find '{main_app_name}' in {exe_path.parent}")
+                    self.target_script = None
+                    return
+
+            # Fallback for main app running as service (less reliable)
+            self.target_script = str(exe_path)
+            self.log(f"Watchdog is running in fallback mode, monitoring self: {self.target_script}")
+            return
+
+        # Dev mode: locate a likely main script file to run with Python
         possible_names = ["UI.py", "main.py", "app.py"]
-        
         for name in possible_names:
             script_path = self.base_dir / name
             if script_path.exists():
                 self.target_script = str(script_path)
                 break
-        
         if not self.target_script:
             self.log("ERROR: Could not find main application script")
             
@@ -75,21 +114,42 @@ class WatchdogService:
     def _is_target_running(self):
         """Check if the target application is currently running."""
         if not self.target_script:
-            return False
+            return False # Error should have been logged in _find_target_script
             
         try:
-            for process in psutil.process_iter(['pid', 'name', 'cmdline']):
+            current_pid = os.getpid()
+            for process in psutil.process_iter(['pid', 'name', 'exe', 'cmdline']):
                 try:
-                    cmdline = process.info['cmdline']
-                    if cmdline and len(cmdline) >= 2:
-                        # Check if this is a Python process running our target script
-                        if ('python' in process.info['name'].lower() and 
-                            any(self.target_script in cmd for cmd in cmdline)):
+                    exe_path = process.info.get('exe') or ''
+                    if not exe_path:
+                        continue
+                    
+                    if self.is_frozen:
+                        # Use normcase for case-insensitive path comparison on Windows
+                        if os.path.normcase(exe_path) == os.path.normcase(self.target_script):
+                            # Exclude the watchdog service process itself
+                            if process.info.get('pid') == current_pid:
+                                continue
+                            
+                            # Exclude other watchdog service instances if main app runs as service
+                            cmdline = process.info.get('cmdline') or []
+                            if any('--watchdog-service' in (arg or '') for arg in cmdline):
+                                continue
+                            
                             self.target_process = process.info['pid']
                             return True
+                    else: # Dev mode
+                        if (('python' in (process.info['name'] or '').lower()) and 
+                            any(self.target_script in (cmd or '') for cmd in (process.info['cmdline'] or []))):
+                            self.target_process = process.info['pid']
+                            return True
+
                 except (psutil.NoSuchProcess, psutil.AccessDenied):
                     continue
-                    
+            
+            # This is a key debug line. If this appears, the watchdog is correctly noting the app is closed.
+            self.log(f"Target '{self.target_script}' was not found in running processes.")
+            
         except Exception as e:
             self.log(f"Error checking if target is running: {e}")
             
@@ -109,11 +169,17 @@ class WatchdogService:
                 
             if self.relaunch_count >= self.max_relaunch_attempts:
                 self.log(f"ERROR: Maximum relaunch attempts ({self.max_relaunch_attempts}) reached. Stopping watchdog.")
-                self.stop()
+                # Avoid calling stop() from monitor thread to prevent join on current thread
+                self.running = False
                 return False
             
             # Launch the application with tray mode flag
-            cmd = [sys.executable, self.target_script, "--start-in-tray"]
+            if self.is_frozen:
+                # Launch the packaged executable directly
+                cmd = [self.target_script, "--start-in-tray"]
+            else:
+                # Launch via Python interpreter
+                cmd = [sys.executable, self.target_script, "--start-in-tray"]
             
             self.log(f"Launching target application: {' '.join(cmd)}")
             
@@ -122,12 +188,26 @@ class WatchdogService:
             if os.name == 'nt':  # Windows
                 creation_flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
             
+            # Ensure the child does not inherit PyInstaller temp path env
+            child_env = os.environ.copy()
+            child_env.pop('_MEIPASS2', None)
+            # Remove Python-related env that might confuse bootloader
+            for key in list(child_env.keys()):
+                if key.startswith('PYTHON') or key.startswith('PYI'):
+                    child_env.pop(key, None)
+
+            # Use a stable working directory
+            launch_cwd = Path(sys.executable).parent if self.is_frozen else self.base_dir
+
             process = subprocess.Popen(
                 cmd,
                 creationflags=creation_flags,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                stdin=subprocess.DEVNULL
+                stdin=subprocess.DEVNULL,
+                close_fds=True,
+                cwd=str(launch_cwd),
+                env=child_env
             )
             
             self.relaunch_count += 1
@@ -203,7 +283,7 @@ class WatchdogService:
         self.log("Stopping watchdog service...")
         self.running = False
         
-        if self.monitor_thread and self.monitor_thread.is_alive():
+        if self.monitor_thread and self.monitor_thread.is_alive() and threading.current_thread() is not self.monitor_thread:
             self.monitor_thread.join(timeout=5)
         
         # Remove PID file
@@ -227,7 +307,8 @@ class WatchdogManager:
     
     def __init__(self):
         self.base_dir = Path(__file__).parent
-        self.pid_file = self.base_dir / "watchdog.pid"
+        self.state_dir = _get_appdata_dir()
+        self.pid_file = self.state_dir / "watchdog.pid"
         self.watchdog_process = None
     
     def start_watchdog(self):
@@ -238,19 +319,51 @@ class WatchdogManager:
                 return True
             
             # Launch watchdog as a separate process
-            cmd = [sys.executable, __file__, "--service"]
+            is_frozen = bool(getattr(sys, 'frozen', False))
+            if is_frozen:
+                # Prefer launching a dedicated watchdog runner executable to avoid bootloader recursion
+                exe_dir = Path(sys.executable).parent
+                candidates = [
+                    exe_dir / "ActivityBlockerWatchdog.exe",
+                    exe_dir / (Path(sys.executable).stem + "Watchdog.exe"),
+                ]
+                watchdog_exe = None
+                for c in candidates:
+                    if c.exists():
+                        watchdog_exe = c
+                        break
+                if watchdog_exe is None:
+                    # Fall back to same executable with service flag (less reliable in some environments)
+                    cmd = [sys.executable, "--watchdog-service"]
+                else:
+                    cmd = [str(watchdog_exe)]
+            else:
+                cmd = [sys.executable, __file__, "--service"]
             
             # Use DETACHED_PROCESS on Windows to prevent the child from being killed when parent exits
             creation_flags = 0
             if os.name == 'nt':  # Windows
                 creation_flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
             
+            # Ensure the child does not inherit PyInstaller temp path env
+            child_env = os.environ.copy()
+            child_env.pop('_MEIPASS2', None)
+            for key in list(child_env.keys()):
+                if key.startswith('PYTHON') or key.startswith('PYI'):
+                    child_env.pop(key, None)
+
+            # Use a stable working directory
+            launch_cwd = Path(sys.executable).parent if is_frozen else self.base_dir
+
             self.watchdog_process = subprocess.Popen(
                 cmd,
                 creationflags=creation_flags,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                stdin=subprocess.DEVNULL
+                stdin=subprocess.DEVNULL,
+                close_fds=True,
+                cwd=str(launch_cwd),
+                env=child_env
             )
             
             # Wait a moment and check if it started successfully
