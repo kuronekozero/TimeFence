@@ -128,19 +128,59 @@ class NotificationWindow(ctk.CTkToplevel):
     def _position_window(self):
         """Position the notification in the bottom-right corner of the screen."""
         self.update_idletasks()
-        
+
         # Get screen dimensions
         screen_width = self.winfo_screenwidth()
         screen_height = self.winfo_screenheight()
-        
+
+        # Try to detect Windows scaling factor
+        scaling_applied = False
+        try:
+            # Use DPI-based detection (more reliable than CTk scaling)
+            # Create a test window to measure DPI
+            test_window = ctk.CTkToplevel(self)
+            test_window.withdraw()  # Hide it
+            test_window.geometry("100x100+0+0")  # Small window at top-left
+
+            # Get DPI measurement
+            dpi_x = test_window.winfo_pixels('1i')  # Pixels per inch horizontally
+            dpi_y = test_window.winfo_pixels('1i')  # Pixels per inch vertically
+
+            test_window.destroy()
+
+            # Calculate scaling factor (96 DPI = 100% scaling on Windows)
+            scaling_x = dpi_x / 96.0
+            scaling_y = dpi_y / 96.0
+            scaling_factor = max(scaling_x, scaling_y)  # Use the larger scaling factor
+
+            # Only apply scaling correction for high DPI (above 125%)
+            if scaling_factor > 1.25:
+                print(f"[Notification] High DPI detected (scaling: {scaling_factor:.2f}), adjusting position")
+                # For high DPI, we need to work in logical coordinates
+                screen_width = int(screen_width / scaling_factor)
+                screen_height = int(screen_height / scaling_factor)
+                scaling_applied = True
+
+        except Exception as e:
+            print(f"[Notification] DPI detection failed ({e}), using standard positioning.")
+
         # Get window dimensions
         window_width = 380
         window_height = 140
-        
+
         # Calculate position (bottom-right with some padding)
         x = screen_width - window_width - 20
         y = screen_height - window_height - 60  # Account for taskbar
-        
+
+        # Ensure position is not negative (in case of very small screens)
+        x = max(0, x)
+        y = max(0, y)
+
+        if scaling_applied:
+            print(f"[Notification] Positioned at logical coordinates: {x}, {y}")
+        else:
+            print(f"[Notification] Positioned at physical coordinates: {x}, {y}")
+
         self.geometry(f"{window_width}x{window_height}+{x}+{y}")
     
     def _create_notification_content(self):

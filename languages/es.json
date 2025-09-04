@@ -42,6 +42,7 @@
     "language_change_message": "Por favor, reinicia la aplicación para que los cambios de idioma tengan efecto.",
     "error_select_app": "Por favor, selecciona una aplicación primero.",
     "error_cannot_block_self": "No se pueden establecer límites de tiempo en Activity Blocker ({app_name}). Esto impediría que la aplicación funcione.",
+    "cannot_block_self_error": "No se puede seleccionar Activity Blocker para bloqueo programado. Esto podría hacer que la aplicación sea inutilizable.",
     "app_blocked_title": "Aplicación Bloqueada",
     "app_blocked_message": "{app_name} ha sido bloqueada por exceder su límite de tiempo de {limit}.",
     "error_time_limit_format": "Por favor, introduce valores de tiempo válidos. Las horas, minutos y segundos deben ser números, con minutos y segundos menores a 60.",

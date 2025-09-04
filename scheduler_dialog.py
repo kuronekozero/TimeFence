@@ -507,9 +507,15 @@ class ScheduleDialog(ctk.CTkToplevel):
         selector_frame.grid_columnconfigure(0, weight=1)
 
         all_apps = self.app_logic.get_all_tracked_apps()
-        if not all_apps: 
+        if not all_apps:
             all_apps = [self.translator.translate("no_apps_tracked")]
-        if app_to_select and app_to_select not in all_apps:
+
+        # Additional filtering to prevent selecting blocked programs (including ActivityBlocker itself)
+        blocked_programs = self.app_logic._get_blocked_program_names() if hasattr(self.app_logic, '_get_blocked_program_names') else set()
+        all_apps = [app for app in all_apps if app not in blocked_programs]
+
+        # Only add app_to_select if it's not a blocked program
+        if app_to_select and app_to_select not in all_apps and app_to_select not in blocked_programs:
             all_apps.insert(0, app_to_select)
 
         app_dropdown = ctk.CTkOptionMenu(selector_frame, values=all_apps,
@@ -559,10 +565,18 @@ class ScheduleDialog(ctk.CTkToplevel):
             messagebox.showwarning(self.translator.translate("warning_title"), self.translator.translate("at_least_one_app_warning"), parent=self)
 
     def _browse_for_app(self):
-        filepath = filedialog.askopenfilename(filetypes=((self.translator.translate("executable_files"), "*.exe"), 
+        filepath = filedialog.askopenfilename(filetypes=((self.translator.translate("executable_files"), "*.exe"),
                                                           (self.translator.translate("all_files"), "*.*")))
         if filepath:
-            self._add_app_selector(app_to_select=os.path.basename(filepath))
+            app_name = os.path.basename(filepath)
+            # Prevent selecting blocked programs (including ActivityBlocker itself)
+            blocked_programs = self.app_logic._get_blocked_program_names() if hasattr(self.app_logic, '_get_blocked_program_names') else set()
+            if app_name in blocked_programs:
+                messagebox.showerror(self.translator.translate("error_title"),
+                                   self.translator.translate("cannot_block_self_error"),
+                                   parent=self)
+                return
+            self._add_app_selector(app_to_select=app_name)
 
     def _populate_fields(self, prefilled_time):
         """Populates the time fields and recurring options."""

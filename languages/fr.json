@@ -333,6 +333,7 @@
     "about_framework_value": "Python + CustomTkinter",
     "error_select_app": "Veuillez sélectionner une application d'abord.",
     "error_cannot_block_self": "Impossible de définir des limites de temps sur Activity Blocker lui-même ({app_name}). Cela empêcherait l'application de fonctionner.",
+    "cannot_block_self_error": "Impossible de sélectionner Activity Blocker pour le blocage programmé. Cela pourrait rendre l'application inutilisable.",
     "app_blocked_title": "Application Bloquée",
     "app_blocked_message": "{app_name} a été bloquée pour avoir dépassé sa limite de temps de {limit}.",
     "error_time_limit_format": "Veuillez entrer des valeurs de temps valides. Les heures, minutes et secondes doivent être des nombres, avec minutes et secondes inférieures à 60."

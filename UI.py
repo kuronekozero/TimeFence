@@ -444,7 +444,10 @@ class App(ctk.CTk):
                 print(f"Warning: on_show error on dashboard: {e}")
         # Also re-initialise the tracked_app_widgets when dashboard is shown
         self.tracked_app_widgets = {}
-        self.update_tracked_apps_display() # Force an update of the dashboard display
+        self.update_tracked_apps_display()
+
+        # Reapply scaling fixes when dashboard is shown to ensure proper sizing
+        self._apply_scaling_fixes() # Force an update of the dashboard display
 
 
 
@@ -714,7 +717,7 @@ class App(ctk.CTk):
                                       font=self.font_body, text_color=TEXT_MUTED)
         header_subtitle.grid(row=1, column=0, sticky="w", pady=(2, 0))
 
-        # Modern Scrollable Frame
+        # Modern Scrollable Frame with minimum height for scaling support
         self.tracked_apps_frame = ctk.CTkScrollableFrame(
             display_container,
             fg_color=BG_CARD,
@@ -725,16 +728,85 @@ class App(ctk.CTk):
         self.tracked_apps_frame.grid(row=1, column=0, sticky="nsew")
         self.tracked_apps_frame.grid_columnconfigure(0, weight=1)
 
-        # Empty State
+        # Set minimum height to ensure visibility on high DPI displays
+        # This prevents the frame from becoming too small at higher scaling factors
+        self.tracked_apps_frame.configure(height=200)  # Minimum height in pixels
+
+        # Empty State with proper sizing for scaling support
         self.empty_state_frame = ctk.CTkFrame(self.tracked_apps_frame, fg_color="transparent")
         self.empty_state_frame.grid_columnconfigure(0, weight=1)  # Allow column to expand
-        self.empty_label = ctk.CTkLabel(self.empty_state_frame, 
+        # Set minimum height for empty state to ensure visibility
+        self.empty_state_frame.configure(height=120)  # Minimum height in pixels
+
+        self.empty_label = ctk.CTkLabel(self.empty_state_frame,
                                        text=self.translator.translate("empty_state_text"),
                                        font=self.font_body, text_color=TEXT_MUTED,
                                        justify="center")
         self.empty_label.grid(row=0, column=0, padx=32, pady=48, sticky="ew")
 
         self.update_tracked_apps_display()
+
+        # Apply scaling adjustments for high DPI displays
+        self._apply_scaling_fixes()
+
+    def _apply_scaling_fixes(self):
+        """Apply fixes for high DPI scaling to ensure timer display is always visible."""
+        try:
+            # Get the current scaling factor from the system
+            import tkinter as tk
+            root = tk.Tk()
+            scaling = root.winfo_fpixels('1i') / 72.0  # pixels per inch / 72 = scaling factor
+            root.destroy()
+
+            # Adjust minimum heights based on scaling factor
+            # At 150% scaling, we need larger minimums to maintain visibility
+            if scaling > 1.25:  # If scaling is above 125%
+                min_frame_height = int(250 * scaling)  # Scale up the minimum height
+                min_card_height = int(140 * scaling)   # Scale up card height
+                min_empty_height = int(140 * scaling)  # Scale up empty state height
+            else:
+                min_frame_height = 200
+                min_card_height = 120
+                min_empty_height = 120
+
+            # Apply the scaled minimums
+            if hasattr(self, 'tracked_apps_frame') and self.tracked_apps_frame.winfo_exists():
+                self.tracked_apps_frame.configure(height=min_frame_height)
+
+            if hasattr(self, 'empty_state_frame') and self.empty_state_frame.winfo_exists():
+                self.empty_state_frame.configure(height=min_empty_height)
+
+            # Update existing timer cards with scaled heights
+            for timer_id, widgets in self.tracked_app_widgets.items():
+                if 'card' in widgets and widgets['card'].winfo_exists():
+                    widgets['card'].configure(height=min_card_height)
+
+        except Exception as e:
+            # If scaling detection fails, use default values
+            print(f"Warning: Could not apply scaling fixes: {e}")
+            pass
+
+    def _apply_card_scaling(self, card):
+        """Apply scaling fixes to an individual timer card."""
+        try:
+            # Get the current scaling factor
+            import tkinter as tk
+            root = tk.Tk()
+            scaling = root.winfo_fpixels('1i') / 72.0
+            root.destroy()
+
+            # Apply scaled minimum height to the card
+            if scaling > 1.25:
+                min_card_height = int(140 * scaling)
+            else:
+                min_card_height = 120
+
+            card.configure(height=min_card_height)
+
+        except Exception as e:
+            # If scaling detection fails, use default height
+            card.configure(height=120)
+            pass
 
     def on_closing(self):
         """Handles application closing, checking for unsaved settings and minimize to tray setting."""
@@ -977,9 +1049,12 @@ class App(ctk.CTk):
         app_name = timer_data["app"]
         timer_name = timer_data.get("name", f"{app_name} Timer")
 
-        # Main card container
+        # Main card container with minimum height for scaling support
         card = ctk.CTkFrame(self.tracked_apps_frame, fg_color=BG_MAIN, corner_radius=16,
                            border_width=1, border_color=BORDER_LIGHT)
+
+        # Set minimum height to ensure card is always visible at different scaling factors
+        card.configure(height=120)  # Minimum height in pixels
 
         # Card layout
         card.grid_columnconfigure(0, weight=1)
@@ -1016,11 +1091,14 @@ class App(ctk.CTk):
         remaining_label.grid(row=3, column=0, sticky="w", pady=(2, 0))
 
         # --- Right section: Status and actions ---
-        action_frame = ctk.CTkFrame(card, fg_color="transparent", width=140)
-        action_frame.grid(row=0, column=1, sticky="ns", padx=(8, 20), pady=16)
+        # Make action frame responsive to scaling by using minimum width instead of fixed width
+        action_frame = ctk.CTkFrame(card, fg_color="transparent")
+        action_frame.grid(row=0, column=1, sticky="nsew", padx=(8, 20), pady=16)
         action_frame.grid_columnconfigure(0, weight=1)
+        # Set minimum width to ensure buttons are always properly sized
+        action_frame.configure(width=140)  # Minimum width in pixels
 
-        # Configure button for keyword filtering
+        # Configure button for keyword filtering with responsive sizing
         configure_button = ctk.CTkButton(
             action_frame, text=self.translator.translate("configure_button"),
             command=lambda t=timer_id: self._open_keyword_config_for_timer(t),
@@ -1028,12 +1106,12 @@ class App(ctk.CTk):
             fg_color=PRIMARY_PURPLE,
             hover_color=PRIMARY_PURPLE_HOVER,
             corner_radius=10,
-            height=36,
-            width=120
+            height=40,  # Slightly taller for better scaling
+            width=130   # Slightly wider for better text fit
         )
         configure_button.grid(row=0, column=0, sticky="ew", pady=(0, 8))
 
-        # Remove button
+        # Remove button with responsive sizing
         remove_button = ctk.CTkButton(
             action_frame, text=self.translator.translate("remove_button"),
             command=lambda t=timer_id: self.logic.remove_timer(t),
@@ -1041,10 +1119,13 @@ class App(ctk.CTk):
             fg_color=DANGER_RED,
             hover_color=DANGER_RED_HOVER,
             corner_radius=10,
-            height=36,
-            width=120
+            height=40,  # Slightly taller for better scaling
+            width=130   # Slightly wider for better text fit
         )
         remove_button.grid(row=1, column=0, sticky="ew")
+
+        # Apply scaling to the newly created card
+        self._apply_card_scaling(card)
 
         # Store widgets
         self.tracked_app_widgets[timer_id] = {

@@ -1421,7 +1421,11 @@ class AppLogic:
         """Returns a list of all application names that have been tracked or have timers set."""
         timer_apps = set(timer_data["app"] for timer_data in self.timers.values())
         all_apps = set(self.current_app_usage.keys()) | timer_apps
-        return sorted(list(all_apps))
+
+        # Filter out programs that should never be blocked (including the Activity Blocker itself)
+        filtered_apps = all_apps - self._blocked_program_names
+
+        return sorted(list(filtered_apps))
     
     def _add_activity_to_persistent_log(self, activity_message):
         """Adds an activity entry to the persistent log storage."""

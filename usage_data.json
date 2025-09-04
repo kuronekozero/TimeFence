@@ -1,13 +1,13 @@
 {
-    "last_usage_save_timestamp": "2025-09-04T20:46:09.865681",
+    "last_usage_save_timestamp": "2025-09-04T22:04:29.380100",
     "usage": {
         "python.exe": {
-            "total_seconds": 253.05311131477356,
-            "last_used": 1757007969.3877306
+            "total_seconds": 322.07114601135254,
+            "last_used": 1757012667.7360542
         },
         "pycharm64.exe": {
-            "total_seconds": 10.336195468902588,
-            "last_used": 1757007915.5502038
+            "total_seconds": 12.345889329910278,
+            "last_used": 1757008739.890154
         },
         "Vesktop.exe": {
             "total_seconds": 0.0,
@@ -76,6 +76,10 @@
         "SearchHost.exe": {
             "total_seconds": 6.032238721847534,
             "last_used": 1757007622.4528594
+        },
+        "ApplicationFrameHost.exe": {
+            "total_seconds": 34.619075775146484,
+            "last_used": 1757012667.140089
         }
     },
     "timer_usage": {}
