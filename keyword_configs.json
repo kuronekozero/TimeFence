@@ -159,6 +159,15 @@
             "case_sensitive": false,
             "block_mode": "keyword_only",
             "enabled": true
+        },
+        "ccf65d4d-8982-4244-9f32-d1d147065c25": {
+            "app": "firefox.exe",
+            "keywords": [
+                "reddit"
+            ],
+            "case_sensitive": false,
+            "block_mode": "keyword_only",
+            "enabled": true
         }
     }
 }

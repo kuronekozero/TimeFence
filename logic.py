@@ -771,7 +771,12 @@ class AppLogic:
         Checks for both time limit violations and scheduled blocks.
         Closes applications that violate any rule.
         """
-        running_processes = {p.name() for p in psutil.process_iter(['name'])}
+        # Build a single snapshot of processes and window titles to avoid expensive
+        # per-timer enumeration that can cause UI stutter.
+        process_iter = list(psutil.process_iter(['pid', 'name']))
+        running_processes = {p.info.get('name') for p in process_iter if p.info.get('name')}
+        pid_to_name = {p.info.get('pid'): p.info.get('name') for p in process_iter if p.info.get('pid') and p.info.get('name')}
+        name_to_best_title, foreground_process_name = self._build_window_title_cache(pid_to_name)
         apps_to_close = set()
         newly_blocked_apps = {} # Using a dict to store app name and its formatted limit
 
@@ -826,17 +831,14 @@ class AppLogic:
             # Determine whether this timer should currently accrue time
             in_background_ok = bg_watcher.should_track_timer_background(timer_id)
             is_running = app in running_processes
-            current_window_title = self._get_current_window_title_for_app(app) if is_running else None
+            # Use cached window title snapshot (avoids re-enumerating windows per timer)
+            current_window_title = name_to_best_title.get(app) if is_running else None
             keywords_ok = keyword_filter.should_track_timer(timer_id, current_window_title)
             in_foreground = True
             if is_running and not in_background_ok:
+                # Rely on cached foreground process name; default to True on failure
                 try:
-                    import win32gui
-                    import win32process
-                    foreground_hwnd = win32gui.GetForegroundWindow()
-                    _, foreground_pid = win32process.GetWindowThreadProcessId(foreground_hwnd)
-                    foreground_process = psutil.Process(foreground_pid)
-                    in_foreground = (foreground_process.name() == app)
+                    in_foreground = (foreground_process_name == app)
                 except Exception:
                     in_foreground = True
 
@@ -901,6 +903,84 @@ class AppLogic:
     def _update_timer_usage(self):
         """Compatibility stub: accrual handled in _check_and_block_apps. Kept for debug and future use."""
         pass
+
+    def _build_window_title_cache(self, pid_to_name):
+        """
+        Enumerate top-level windows once and build a mapping from process name to a
+        representative "best" window title. Also returns the current foreground
+        process name. This dramatically reduces the overhead of per-timer window
+        enumeration and process lookups.
+
+        Args:
+            pid_to_name (dict[int, str]): Mapping of PID to process name built once per loop.
+
+        Returns:
+            tuple(dict[str, str], str | None): (name_to_best_title, foreground_process_name)
+        """
+        try:
+            import win32gui
+            import win32process
+
+            name_to_titles = {}
+            try:
+                foreground_hwnd = win32gui.GetForegroundWindow()
+                _, fg_pid = win32process.GetWindowThreadProcessId(foreground_hwnd)
+                foreground_process_name = pid_to_name.get(fg_pid)
+            except Exception:
+                foreground_hwnd = None
+                foreground_process_name = None
+
+            def enum_windows_callback(hwnd, _):
+                try:
+                    if not win32gui.IsWindowVisible(hwnd):
+                        return
+                    title = win32gui.GetWindowText(hwnd)
+                    if not title:
+                        return
+                    _, pid = win32process.GetWindowThreadProcessId(hwnd)
+                    proc_name = pid_to_name.get(pid)
+                    if not proc_name:
+                        return
+                    name_to_titles.setdefault(proc_name, []).append((title, hwnd))
+                except Exception:
+                    # Ignore windows we can't query
+                    return
+
+            win32gui.EnumWindows(enum_windows_callback, None)
+
+            # Choose a best title per process name
+            generic_titles = [
+                "Microsoft Edge", "Edge", "New Tab", "New tab",
+                "Restore pages", "Restore tabs", "Continue where you left off",
+                "Choose what to open", "Startup", "Settings", "Extensions"
+            ]
+
+            name_to_best_title = {}
+            for proc_name, titles in name_to_titles.items():
+                chosen = None
+                # Prefer the foreground window if it belongs to this process
+                if foreground_hwnd is not None:
+                    for t, hwnd in titles:
+                        if hwnd == foreground_hwnd:
+                            chosen = t
+                            break
+                if not chosen:
+                    # Prefer longer, non-generic titles
+                    for t, _ in sorted(titles, key=lambda x: len(x[0]), reverse=True):
+                        t_stripped = t.strip()
+                        if len(t_stripped) > 10 and not any(g.lower() in t_stripped.lower() for g in generic_titles):
+                            chosen = t
+                            break
+                if not chosen and titles:
+                    # Fallback: the longest title
+                    chosen = max(titles, key=lambda x: len(x[0]))[0]
+                if chosen:
+                    name_to_best_title[proc_name] = chosen
+
+            return name_to_best_title, foreground_process_name
+        except Exception:
+            # On any failure, return empty cache and no foreground name
+            return {}, None
     
     def _get_current_window_title_for_app(self, app_name):
         """

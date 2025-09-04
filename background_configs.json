@@ -32,6 +32,10 @@
         "5ace7976-74ec-4bd7-b277-bfe714f91545": {
             "app": "msedge.exe",
             "enabled": true
+        },
+        "ccf65d4d-8982-4244-9f32-d1d147065c25": {
+            "app": "firefox.exe",
+            "enabled": true
         }
     }
 }
