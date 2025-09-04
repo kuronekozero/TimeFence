@@ -1,37 +1,37 @@
 {
-    "last_usage_save_timestamp": "2025-09-04T18:40:39.425496",
+    "last_usage_save_timestamp": "2025-09-04T20:46:09.865681",
     "usage": {
         "python.exe": {
-            "total_seconds": 105.5456383228302,
-            "last_used": 1757000438.9108765
+            "total_seconds": 253.05311131477356,
+            "last_used": 1757007969.3877306
         },
         "pycharm64.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756931224.3835769
+            "total_seconds": 10.336195468902588,
+            "last_used": 1757007915.5502038
         },
         "Vesktop.exe": {
             "total_seconds": 0.0,
             "last_used": 1756922326.6571393
         },
         "Cursor.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756923475.9845092
+            "total_seconds": 300.9745121002197,
+            "last_used": 1757007777.7757733
         },
         "seelen-ui.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756923514.1604354
+            "total_seconds": 2.0088894367218018,
+            "last_used": 1757007950.4559877
         },
         "explorer.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756922368.822503
+            "total_seconds": 10.044662237167358,
+            "last_used": 1757007624.460478
         },
         "mintty.exe": {
             "total_seconds": 0.0,
             "last_used": 1756921094.0234966
         },
         "Telegram.exe": {
-            "total_seconds": 76.37850213050842,
-            "last_used": 1757000433.3816133
+            "total_seconds": 123.82543849945068,
+            "last_used": 1757007628.480858
         },
         "firefox.exe": {
             "total_seconds": 42.19650864601135,
@@ -72,6 +72,11 @@
         "WindowsTerminal.exe": {
             "total_seconds": 0.0,
             "last_used": 1756923510.136321
+        },
+        "SearchHost.exe": {
+            "total_seconds": 6.032238721847534,
+            "last_used": 1757007622.4528594
         }
-    }
+    },
+    "timer_usage": {}
 }

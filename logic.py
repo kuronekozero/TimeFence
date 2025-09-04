@@ -84,6 +84,18 @@ class AppLogic:
         # "Include Previous Usage" Setting
         self.include_previous_usage = all_settings.get("include_previous_usage", True)
 
+        # Initialize per-timer usage tracking (independent timer behavior)
+        # This must be done before load_usage_data so it can populate the data
+        self.timer_usage = {}
+        now_ts = time.time()
+        for timer_id, timer_data in self.timers.items():
+            # Default per-timer usage starts at 0; will be overridden if saved data exists
+            self.timer_usage[timer_id] = {
+                "total_seconds": 0.0,
+                "last_update": now_ts
+            }
+        print(f"[DEBUG][INIT] Initialized timer_usage for {len(self.timer_usage)} timers (will be loaded from saved data)")
+
         # Now load usage data, which can depend on the daily reset settings
         self.current_app_usage = self.load_usage_data()
 
@@ -98,17 +110,6 @@ class AppLogic:
             app_name = timer_data["app"]
             if app_name not in self.current_app_usage:
                 self.current_app_usage[app_name] = {"total_seconds": 0.0, "last_used": 0.0}
-
-        # Initialize per-timer usage tracking (independent timer behavior)
-        self.timer_usage = {}
-        now_ts = time.time()
-        for timer_id, timer_data in self.timers.items():
-            # Default per-timer usage starts at 0; we'll add baseline later if needed
-            self.timer_usage[timer_id] = {
-                "total_seconds": 0.0,
-                "last_update": now_ts
-            }
-        print(f"[DEBUG][INIT] Initialized timer_usage for {len(self.timer_usage)} timers")
 
         afk_settings = self.get_all_settings()
         self.tracker = ActivityTracker(initial_data=self.current_app_usage,
@@ -474,7 +475,7 @@ class AppLogic:
             "app": app_name,
             "limit": total_seconds,
             "usage_offset": usage_offset,
-            "name": f"{app_name} tracker"
+            "name": app_name
         }
 
         self.timers[timer_id] = timer_data
@@ -492,6 +493,8 @@ class AppLogic:
             self.notification_manager.reset_notification_status(app_name)
 
         self.ui.update_tracked_apps_display()  # Tell the UI to refresh
+
+        return timer_id  # Return the timer ID for the caller
 
     def update_timer_display_name(self, timer_id: str):
         """Regenerate a concise timer name based on its per-timer configuration."""
@@ -542,6 +545,11 @@ class AppLogic:
 
             # Remove the timer
             del self.timers[timer_id]
+
+            # Also remove timer usage data
+            if timer_id in self.timer_usage:
+                del self.timer_usage[timer_id]
+
             self.save_timers()
 
             # If this app has no more timers, remove from blocked_for_today
@@ -572,6 +580,14 @@ class AppLogic:
             for timer_data in self.timers.values():
                 if timer_data["app"] == app_name:
                     timer_data["usage_offset"] = 0.0
+
+        # Reset timer usage data for all timers
+        now_ts = time.time()
+        for timer_id in self.timer_usage:
+            self.timer_usage[timer_id] = {
+                "total_seconds": 0.0,
+                "last_update": now_ts
+            }
 
         # After resetting, save the timers state (with new offsets)
         self.save_timers()
@@ -1294,7 +1310,8 @@ class AppLogic:
         # Use self.current_app_usage which is the comprehensive and up-to-date data
         data_to_save = {
             'last_usage_save_timestamp': datetime.datetime.now().isoformat(),
-            'usage': self.current_app_usage # Save the AppLogic's comprehensive usage data
+            'usage': self.current_app_usage, # Save the AppLogic's comprehensive usage data
+            'timer_usage': self.timer_usage   # Save per-timer usage data
         }
         with open(USAGE_DATA_FILE, "w") as f:
             json.dump(data_to_save, f, indent=4) # Added indent for readability
@@ -1306,6 +1323,7 @@ class AppLogic:
             with open(USAGE_DATA_FILE, "r") as f:
                 data = json.load(f)
                 loaded_usage = data.get('usage', {})
+                loaded_timer_usage = data.get('timer_usage', {})  # Load timer usage data
 
                 # ... (the part that processes old vs new format remains the same) ...
                 processed_usage = {}
@@ -1316,6 +1334,8 @@ class AppLogic:
                         processed_usage[app_name] = {"total_seconds": usage_info, "last_used": 0.0}
 
                 if not self.daily_reset_enabled:
+                    # Load timer usage data even if no daily reset
+                    self._load_timer_usage_data(loaded_timer_usage, False)
                     return processed_usage
 
                 last_usage_save_timestamp_str = data.get('last_usage_save_timestamp')
@@ -1323,6 +1343,7 @@ class AppLogic:
                     # If no timestamp, reset everything to be safe
                     for app_name in processed_usage:
                         processed_usage[app_name]['total_seconds'] = 0.0
+                    self._load_timer_usage_data({}, True)  # Reset timer usage too
                     return processed_usage
 
                 current_datetime = datetime.datetime.now()
@@ -1355,12 +1376,46 @@ class AppLogic:
                     # Clear the blocked state file since a reset has occurred
                     self.blocked_for_today.clear()
                     self.save_blocked_state()
+                    # Reset timer usage data
+                    self._load_timer_usage_data(loaded_timer_usage, True)
+                else:
+                    # Load timer usage data normally
+                    self._load_timer_usage_data(loaded_timer_usage, False)
 
                 return processed_usage
 
         except (json.JSONDecodeError, AttributeError, ValueError) as e:
             print(f"Error loading usage data: {e}. Returning empty.")
             return {}
+
+    def _load_timer_usage_data(self, loaded_timer_usage, needs_reset=False):
+        """Helper method to load timer usage data with proper reset handling."""
+        now_ts = time.time()
+
+        # Initialize timer_usage for all existing timers
+        for timer_id, timer_data in self.timers.items():
+            if timer_id in loaded_timer_usage and not needs_reset:
+                # Use saved timer usage data
+                saved_data = loaded_timer_usage[timer_id]
+                if isinstance(saved_data, dict) and 'total_seconds' in saved_data:
+                    self.timer_usage[timer_id] = {
+                        "total_seconds": float(saved_data['total_seconds']),
+                        "last_update": saved_data.get('last_update', now_ts)
+                    }
+                else:
+                    # Old format - just total_seconds as number
+                    self.timer_usage[timer_id] = {
+                        "total_seconds": float(saved_data) if isinstance(saved_data, (int, float)) else 0.0,
+                        "last_update": now_ts
+                    }
+            else:
+                # Initialize with default values (new timer or reset needed)
+                self.timer_usage[timer_id] = {
+                    "total_seconds": 0.0,
+                    "last_update": now_ts
+                }
+
+        print(f"[DEBUG][LOAD] Loaded timer_usage for {len(self.timer_usage)} timers, reset={needs_reset}")
 
     def get_all_tracked_apps(self):
         """Returns a list of all application names that have been tracked or have timers set."""

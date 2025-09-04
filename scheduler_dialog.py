@@ -4,7 +4,55 @@ from tkinter import ttk
 from tkcalendar import DateEntry
 import os
 from datetime import date
+import re
 from icon_utils import set_window_icon_and_dark_mode  # Import the enhanced icon utility
+
+
+def normalize_time_input(time_str):
+    """
+    Normalizes various time input formats to HH:MM format.
+    Handles formats like: 4:00, 04:00, 4, 4:0, 04, etc.
+    Returns normalized time string or raises ValueError if invalid.
+    """
+    if not time_str or not time_str.strip():
+        raise ValueError("Time cannot be empty")
+
+    time_str = time_str.strip()
+
+    # Handle formats like "4", "04", "4:00", "04:00", "4:0", etc.
+    # Use regex to match different patterns
+    patterns = [
+        r'^(\d{1,2}):(\d{1,2})$',  # HH:MM or H:MM or H:M or HH:M
+        r'^(\d{1,2})$'             # HH or H (assumes minutes = 0)
+    ]
+
+    for pattern in patterns:
+        match = re.match(pattern, time_str)
+        if match:
+            if len(match.groups()) == 2:  # HH:MM format
+                hour_str, minute_str = match.groups()
+            else:  # Single number format
+                hour_str = match.group(1)
+                minute_str = '0'
+
+            try:
+                hour = int(hour_str)
+                minute = int(minute_str)
+
+                # Validate hour and minute ranges
+                if not (0 <= hour <= 23):
+                    raise ValueError(f"Hour must be between 0 and 23, got {hour}")
+                if not (0 <= minute <= 59):
+                    raise ValueError(f"Minute must be between 0 and 59, got {minute}")
+
+                # Format with leading zeros
+                return f"{hour:02d}:{minute:02d}"
+
+            except ValueError as e:
+                raise ValueError(f"Invalid time format: {str(e)}")
+
+    raise ValueError(f"Invalid time format: '{time_str}'. Expected formats: HH:MM, H:MM, HH, H")
+
 
 # --- Modern Style Constants (Synced with UI.py) ---
 # Background Colors
@@ -648,18 +696,20 @@ class ScheduleDialog(ctk.CTkToplevel):
             return
 
         date_str = self.date_entry.get_date().strftime("%Y-%m-%d")
-        start_time = self.start_time_entry.get()
-        end_time = self.end_time_entry.get()
+        start_time_input = self.start_time_entry.get()
+        end_time_input = self.end_time_entry.get()
 
         try:
-            from datetime import datetime
-            if not (datetime.strptime(start_time, "%H:%M") and datetime.strptime(end_time, "%H:%M")):
-                raise ValueError()
+            # Normalize time inputs to ensure consistent HH:MM format
+            start_time = normalize_time_input(start_time_input)
+            end_time = normalize_time_input(end_time_input)
+
+            # Validate that start time is before end time
             if start_time >= end_time:
                 messagebox.showerror(self.translator.translate("error_title"), self.translator.translate("start_before_end_error"), parent=self)
                 return
-        except ValueError:
-            messagebox.showerror(self.translator.translate("error_title"), self.translator.translate("time_format_error"), parent=self)
+        except ValueError as e:
+            messagebox.showerror(self.translator.translate("error_title"), str(e), parent=self)
             return
 
         # Collect recurring data
