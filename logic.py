@@ -3,6 +3,7 @@ import datetime
 import json
 import os
 import psutil
+import sys
 import time
 import hashlib # For password hashing
 import uuid # For unique schedule IDs
@@ -17,9 +18,18 @@ from keyword_filter import get_keyword_filter # Import keyword filter
 from background_watcher import get_background_watcher # Import background watcher
 from delay import delay_manager # Import delay manager
 
-BLOCKED_STATE_FILE = "blocked_state.json"
-USAGE_DATA_FILE = "usage_data.json"
-SCHEDULES_FILE = "schedules.json" # New file for schedules
+# Get the directory where the application executable/script is located
+if getattr(sys, 'frozen', False):
+    # Running as compiled executable
+    APP_DIR = os.path.dirname(sys.executable)
+else:
+    # Running as Python script
+    APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0]))
+
+# Use absolute paths for all configuration files
+BLOCKED_STATE_FILE = os.path.join(APP_DIR, "blocked_state.json")
+USAGE_DATA_FILE = os.path.join(APP_DIR, "usage_data.json")
+SCHEDULES_FILE = os.path.join(APP_DIR, "schedules.json")
 
 def format_time_display(total_seconds):
     """Convert seconds to HH:MM:SS format for display."""

@@ -8,6 +8,7 @@ are running in the background, separate from keyword filtering.
 
 import json
 import os
+import sys
 from typing import Dict, Any, Set
 import psutil
 
@@ -31,7 +32,14 @@ class BackgroundWatcher:
     def load_configurations(self):
         """Load background detection configurations from file (supports app and timer scopes)."""
         try:
-            with open("background_configs.json", "r", encoding="utf-8") as f:
+            # Get the correct file path relative to the application directory
+            if getattr(sys, 'frozen', False):
+                app_dir = os.path.dirname(sys.executable)
+            else:
+                app_dir = os.path.dirname(os.path.abspath(sys.argv[0]))
+            config_file = os.path.join(app_dir, "background_configs.json")
+
+            with open(config_file, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 if isinstance(data, dict) and ("apps" in data or "timers" in data):
                     self.app_background_configs = data.get("apps", {}) or {}
@@ -47,7 +55,14 @@ class BackgroundWatcher:
     def save_configurations(self):
         """Save background detection configurations to file (both app and timer scopes)."""
         try:
-            with open("background_configs.json", "w", encoding="utf-8") as f:
+            # Get the correct file path relative to the application directory
+            if getattr(sys, 'frozen', False):
+                app_dir = os.path.dirname(sys.executable)
+            else:
+                app_dir = os.path.dirname(os.path.abspath(sys.argv[0]))
+            config_file = os.path.join(app_dir, "background_configs.json")
+
+            with open(config_file, "w", encoding="utf-8") as f:
                 json.dump({
                     "apps": self.app_background_configs,
                     "timers": self.timer_background_configs

@@ -1255,6 +1255,16 @@ The error details above can help with troubleshooting.{log_info}"""
 
 if __name__ == "__main__":
     try:
+        # Set the working directory to the application directory
+        # This ensures that relative file paths work correctly when launched from Windows startup
+        if getattr(sys, 'frozen', False):
+            # Running as compiled executable
+            app_dir = os.path.dirname(sys.executable)
+        else:
+            # Running as Python script
+            app_dir = os.path.dirname(os.path.abspath(sys.argv[0]))
+        os.chdir(app_dir)
+
         # Support running watchdog service in frozen builds
         try:
             if len(sys.argv) > 1 and sys.argv[1] == "--watchdog-service":

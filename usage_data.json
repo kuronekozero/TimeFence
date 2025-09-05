@@ -1,9 +1,9 @@
 {
-    "last_usage_save_timestamp": "2025-09-05T15:21:36.988781",
+    "last_usage_save_timestamp": "2025-09-05T18:18:13.300360",
     "usage": {
         "python.exe": {
-            "total_seconds": 514.9942486286163,
-            "last_used": 1757074895.887235
+            "total_seconds": 603.4844024181366,
+            "last_used": 1757085492.941113
         },
         "pycharm64.exe": {
             "total_seconds": 0.0,

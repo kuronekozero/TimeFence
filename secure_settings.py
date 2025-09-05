@@ -5,6 +5,7 @@ with integrity verification and tamper detection.
 """
 
 import json
+import sys
 import os
 import base64
 import hashlib
@@ -30,8 +31,17 @@ class SecureSettingsManager:
     """
     
     def __init__(self, settings_file: str = "settings.dat"):
-        self.settings_file = settings_file
-        self.legacy_json_file = "settings.json"
+        # Get the directory where the application executable/script is located
+        if getattr(sys, 'frozen', False):
+            # Running as compiled executable
+            app_dir = os.path.dirname(sys.executable)
+        else:
+            # Running as Python script
+            app_dir = os.path.dirname(os.path.abspath(sys.argv[0]))
+
+        # Use absolute paths for settings files
+        self.settings_file = os.path.join(app_dir, settings_file)
+        self.legacy_json_file = os.path.join(app_dir, "settings.json")
         
         # Default encryption key for when no password is set
         # This provides basic obfuscation even without password protection

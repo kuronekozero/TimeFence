@@ -8,6 +8,8 @@ It supports case-sensitive/insensitive matching and partial blocking modes.
 
 import re
 import json
+import os
+import sys
 from typing import List, Dict, Any, Tuple
 
 
@@ -30,7 +32,14 @@ class KeywordFilter:
     def load_configurations(self):
         """Load keyword configurations from file (supports app and timer scopes)."""
         try:
-            with open("keyword_configs.json", "r", encoding="utf-8") as f:
+            # Get the correct file path relative to the application directory
+            if getattr(sys, 'frozen', False):
+                app_dir = os.path.dirname(sys.executable)
+            else:
+                app_dir = os.path.dirname(os.path.abspath(sys.argv[0]))
+            config_file = os.path.join(app_dir, "keyword_configs.json")
+
+            with open(config_file, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 # Support legacy format (app dict directly)
                 if isinstance(data, dict) and ("apps" in data or "timers" in data):
@@ -47,7 +56,14 @@ class KeywordFilter:
     def save_configurations(self):
         """Save keyword configurations to file (both app and timer scopes)."""
         try:
-            with open("keyword_configs.json", "w", encoding="utf-8") as f:
+            # Get the correct file path relative to the application directory
+            if getattr(sys, 'frozen', False):
+                app_dir = os.path.dirname(sys.executable)
+            else:
+                app_dir = os.path.dirname(os.path.abspath(sys.argv[0]))
+            config_file = os.path.join(app_dir, "keyword_configs.json")
+
+            with open(config_file, "w", encoding="utf-8") as f:
                 json.dump({
                     "apps": self.app_keyword_configs,
                     "timers": self.timer_keyword_configs
