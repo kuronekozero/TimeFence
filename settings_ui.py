@@ -710,7 +710,9 @@ class SettingsUI(ctk.CTkFrame):
             "es": "language_option_spanish",
             "fr": "language_option_french",
             "ge": "language_option_german",
-            "pt": "language_option_portuguese"
+            "pt": "language_option_portuguese",
+            "jp": "language_option_japanese",
+            "ch": "language_option_chinese"
         }
 
         # Filter the map to only include available languages and create display names

@@ -1,9 +1,9 @@
 {
-    "last_usage_save_timestamp": "2025-09-05T14:23:33.447281",
+    "last_usage_save_timestamp": "2025-09-05T15:21:36.988781",
     "usage": {
         "python.exe": {
-            "total_seconds": 150.3707618713379,
-            "last_used": 1757071398.8558369
+            "total_seconds": 514.9942486286163,
+            "last_used": 1757074895.887235
         },
         "pycharm64.exe": {
             "total_seconds": 0.0,
@@ -14,8 +14,8 @@
             "last_used": 1757070907.2369475
         },
         "Cursor.exe": {
-            "total_seconds": 757.1983287334442,
-            "last_used": 1757071317.086676
+            "total_seconds": 857.7826957702637,
+            "last_used": 1757073810.2199295
         },
         "seelen-ui.exe": {
             "total_seconds": 0.0,
@@ -42,12 +42,12 @@
             "last_used": 1756921061.895212
         },
         "ShareX.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756922372.8528638
+            "total_seconds": 4.017943859100342,
+            "last_used": 1757074839.309216
         },
         "Obsidian.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756923243.035591
+            "total_seconds": 18.626734733581543,
+            "last_used": 1757071886.930267
         },
         "WinRAR.exe": {
             "total_seconds": 0.0,
@@ -80,6 +80,10 @@
         "ApplicationFrameHost.exe": {
             "total_seconds": 0.0,
             "last_used": 1757012667.140089
+        },
+        "steamwebhelper.exe": {
+            "total_seconds": 984.4790036678314,
+            "last_used": 1757073160.5538938
         }
     },
     "timer_usage": {}

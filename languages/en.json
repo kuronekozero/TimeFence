@@ -144,6 +144,8 @@
     "language_option_french": "Français (French)",
     "language_option_german": "Deutsch (German)",
     "language_option_portuguese": "Português (Portuguese)",
+    "language_option_japanese": "日本語 (Japanese)",
+    "language_option_chinese": "中文 (Chinese)",
 
     "autostart_card_title": "System Startup",
     "autostart_card_subtitle": "Configure whether the application starts automatically with Windows",
