@@ -385,18 +385,14 @@ class App(ctk.CTk):
         return dashboard_frame
         
     def _create_page_header(self, parent):
-        """Creates a modern page header with title and description."""
-        header_frame = ctk.CTkFrame(parent, fg_color="transparent", height=80)
-        header_frame.grid(row=0, column=0, sticky="ew", pady=(0, 24))
+        """Creates a modern page header with title only."""
+        header_frame = ctk.CTkFrame(parent, fg_color="transparent", height=60)
+        header_frame.grid(row=0, column=0, sticky="ew", pady=(0, 16))
         header_frame.grid_columnconfigure(0, weight=1)
-        
+
         title_label = ctk.CTkLabel(header_frame, text=self.translator.translate("dashboard_title"),
                                   font=self.font_title, text_color=TEXT_PRIMARY)
         title_label.grid(row=0, column=0, sticky="w")
-        
-        desc_label = ctk.CTkLabel(header_frame, text=self.translator.translate("dashboard_subtitle"),
-                                 font=self.font_body, text_color=TEXT_MUTED)
-        desc_label.grid(row=1, column=0, sticky="w", pady=(4, 0))
 
     def _clear_main_content(self):
         """Prepare to switch views: validate unsaved settings and hide current view without destroying it."""
@@ -532,16 +528,17 @@ class App(ctk.CTk):
         control_frame.grid(row=1, column=0, sticky="ew", pady=(0, 24))
         control_frame.grid_columnconfigure((0, 1), weight=1)
 
-        # Panel Title
-        panel_title = ctk.CTkLabel(control_frame, text=self.translator.translate("control_panel_title"),
-                                  font=self.font_heading, text_color=TEXT_PRIMARY)
-        panel_title.grid(row=0, column=0, columnspan=2, padx=24, pady=(24, 16), sticky="w")
-
         # --- Left Column: App Selection ---
         # Section Label
         app_section_label = ctk.CTkLabel(control_frame, text=self.translator.translate("app_section_label"),
                                         font=self.font_label, text_color=TEXT_ACCENT)
-        app_section_label.grid(row=1, column=0, padx=24, pady=(8, 8), sticky="w")
+        app_section_label.grid(row=0, column=0, padx=24, pady=(16, 4), sticky="w")
+
+        # --- Right Column: Time Limit ---
+        # Section Label
+        time_section_label = ctk.CTkLabel(control_frame, text=self.translator.translate("time_limit_label"),
+                                         font=self.font_label, text_color=TEXT_ACCENT)
+        time_section_label.grid(row=0, column=1, padx=24, pady=(16, 4), sticky="w")
 
         # App Dropdown
         self.tracked_app_dropdown = ctk.CTkOptionMenu(
@@ -558,7 +555,7 @@ class App(ctk.CTk):
             corner_radius=12,
             height=40
         )
-        self.tracked_app_dropdown.grid(row=2, column=0, padx=24, pady=(0, 12), sticky="ew")
+        self.tracked_app_dropdown.grid(row=1, column=0, padx=24, pady=(0, 8), sticky="ew")
 
         # Browse Button
         browse_button = ctk.CTkButton(
@@ -573,17 +570,11 @@ class App(ctk.CTk):
             corner_radius=12,
             height=40
         )
-        browse_button.grid(row=3, column=0, padx=24, pady=(0, 16), sticky="ew")
-
-        # --- Right Column: Time Limit ---
-        # Section Label
-        time_section_label = ctk.CTkLabel(control_frame, text=self.translator.translate("time_limit_label"),
-                                         font=self.font_label, text_color=TEXT_ACCENT)
-        time_section_label.grid(row=1, column=1, padx=24, pady=(8, 8), sticky="w")
+        browse_button.grid(row=2, column=0, padx=24, pady=(0, 12), sticky="ew")
 
         # Time Entry Container with three fields
         time_container = ctk.CTkFrame(control_frame, fg_color=BG_MAIN, corner_radius=12)
-        time_container.grid(row=2, column=1, padx=24, pady=(0, 12), sticky="ew")
+        time_container.grid(row=1, column=1, padx=24, pady=(0, 8), sticky="ew")
         time_container.grid_columnconfigure((0, 2, 4), weight=1)
 
         # Hours field
@@ -660,20 +651,20 @@ class App(ctk.CTk):
             corner_radius=12,
             height=40
         )
-        set_limit_button.grid(row=3, column=1, padx=24, pady=(0, 16), sticky="ew")
+        set_limit_button.grid(row=2, column=1, padx=24, pady=(0, 12), sticky="ew")
 
         # --- Status Row ---
         status_container = ctk.CTkFrame(control_frame, fg_color=BG_PANEL, corner_radius=12)
-        status_container.grid(row=4, column=0, columnspan=2, padx=24, pady=(8, 16), sticky="ew")
+        status_container.grid(row=3, column=0, columnspan=2, padx=24, pady=(4, 12), sticky="ew")
         status_container.grid_columnconfigure(0, weight=1)
 
         self.selected_app_label = ctk.CTkLabel(status_container, text=self.translator.translate("selected_app_none"),
                                               font=self.font_body, text_color=TEXT_MUTED, anchor="w")
-        self.selected_app_label.grid(row=0, column=0, padx=16, pady=12, sticky="ew")
+        self.selected_app_label.grid(row=0, column=0, padx=16, pady=8, sticky="ew")
 
         # --- Options Row ---
         options_container = ctk.CTkFrame(control_frame, fg_color="transparent")
-        options_container.grid(row=5, column=0, columnspan=2, padx=24, pady=(0, 24), sticky="ew")
+        options_container.grid(row=4, column=0, columnspan=2, padx=24, pady=(0, 16), sticky="ew")
 
         self.keep_usage_checkbox = ctk.CTkCheckBox(
             options_container,
@@ -713,10 +704,6 @@ class App(ctk.CTk):
                                    font=self.font_heading, text_color=TEXT_PRIMARY)
         header_title.grid(row=0, column=0, sticky="w")
 
-        header_subtitle = ctk.CTkLabel(header_frame, text=self.translator.translate("active_limits_subtitle"),
-                                      font=self.font_body, text_color=TEXT_MUTED)
-        header_subtitle.grid(row=1, column=0, sticky="w", pady=(2, 0))
-
         # Modern Scrollable Frame with minimum height for scaling support
         self.tracked_apps_frame = ctk.CTkScrollableFrame(
             display_container,
@@ -727,22 +714,22 @@ class App(ctk.CTk):
         )
         self.tracked_apps_frame.grid(row=1, column=0, sticky="nsew")
         self.tracked_apps_frame.grid_columnconfigure(0, weight=1)
+        self.tracked_apps_frame.grid_rowconfigure(0, weight=1)  # Allow expansion for centering
 
         # Set minimum height to ensure visibility on high DPI displays
         # This prevents the frame from becoming too small at higher scaling factors
         self.tracked_apps_frame.configure(height=200)  # Minimum height in pixels
 
-        # Empty State with proper sizing for scaling support
+        # Empty State with proper centering
         self.empty_state_frame = ctk.CTkFrame(self.tracked_apps_frame, fg_color="transparent")
         self.empty_state_frame.grid_columnconfigure(0, weight=1)  # Allow column to expand
-        # Set minimum height for empty state to ensure visibility
-        self.empty_state_frame.configure(height=120)  # Minimum height in pixels
+        self.empty_state_frame.grid_rowconfigure(0, weight=1)  # Allow row to expand for vertical centering
 
         self.empty_label = ctk.CTkLabel(self.empty_state_frame,
                                        text=self.translator.translate("empty_state_text"),
                                        font=self.font_body, text_color=TEXT_MUTED,
                                        justify="center")
-        self.empty_label.grid(row=0, column=0, padx=32, pady=48, sticky="ew")
+        self.empty_label.grid(row=0, column=0, padx=32, pady=0, sticky="nsew")
 
         self.update_tracked_apps_display()
 
@@ -774,12 +761,15 @@ class App(ctk.CTk):
                 self.tracked_apps_frame.configure(height=min_frame_height)
 
             if hasattr(self, 'empty_state_frame') and self.empty_state_frame.winfo_exists():
-                self.empty_state_frame.configure(height=min_empty_height)
+                # Don't set fixed height for empty state - let it expand to center content
+                pass
 
             # Update existing timer cards with scaled heights
             for timer_id, widgets in self.tracked_app_widgets.items():
                 if 'card' in widgets and widgets['card'].winfo_exists():
-                    widgets['card'].configure(height=min_card_height)
+                    # Reduce height since we removed the remaining time text
+                    scaled_height = int(min_card_height * 0.83)  # Reduce by ~17%
+                    widgets['card'].configure(height=max(scaled_height, 100))
 
         except Exception as e:
             # If scaling detection fails, use default values
@@ -797,15 +787,15 @@ class App(ctk.CTk):
 
             # Apply scaled minimum height to the card
             if scaling > 1.25:
-                min_card_height = int(140 * scaling)
+                min_card_height = int(120 * scaling)
             else:
-                min_card_height = 120
+                min_card_height = 100
 
             card.configure(height=min_card_height)
 
         except Exception as e:
             # If scaling detection fails, use default height
-            card.configure(height=120)
+            card.configure(height=100)
             pass
 
     def on_closing(self):
@@ -1037,7 +1027,7 @@ class App(ctk.CTk):
 
         # Show/hide empty state
         if not timers_with_limits:
-            self.empty_state_frame.grid(row=0, column=0, sticky="ew", padx=16, pady=24)
+            self.empty_state_frame.grid(row=0, column=0, sticky="nsew", padx=16, pady=0)
             for timer_id in self.tracked_app_widgets:
                 self.tracked_app_widgets[timer_id]['card'].grid_remove()
         else:
@@ -1054,7 +1044,7 @@ class App(ctk.CTk):
                            border_width=1, border_color=BORDER_LIGHT)
 
         # Set minimum height to ensure card is always visible at different scaling factors
-        card.configure(height=120)  # Minimum height in pixels
+        card.configure(height=100)  # Minimum height in pixels
 
         # Card layout
         card.grid_columnconfigure(0, weight=1)
@@ -1084,11 +1074,6 @@ class App(ctk.CTk):
         usage_label = ctk.CTkLabel(info_frame, text="", font=self.font_body_medium,
                                   text_color=TEXT_SECONDARY, anchor="w")
         usage_label.grid(row=2, column=0, sticky="w")
-
-        # Time remaining label
-        remaining_label = ctk.CTkLabel(info_frame, text="", font=self.font_small,
-                                      text_color=TEXT_MUTED, anchor="w")
-        remaining_label.grid(row=3, column=0, sticky="w", pady=(2, 0))
 
         # --- Right section: Status and actions ---
         # Make action frame responsive to scaling by using minimum width instead of fixed width
@@ -1133,7 +1118,6 @@ class App(ctk.CTk):
             'app_label': timer_label,
             'progress_bar': progress_bar,
             'usage_label': usage_label,
-            'remaining_label': remaining_label,
             'configure_button': configure_button,
             'remove_button': remove_button
         }
@@ -1167,11 +1151,6 @@ class App(ctk.CTk):
 
         # Update usage text
         widgets['usage_label'].configure(text=self.translator.translate("usage_label", usage=usage_formatted, limit=limit_formatted))
-
-        # Update remaining time
-        remaining_seconds = max(0, limit_seconds - usage_seconds)
-        remaining_formatted = format_time_display(remaining_seconds)
-        widgets['remaining_label'].configure(text=self.translator.translate("remaining_label", remaining=remaining_formatted))
 
         # Update configure button appearance based on keyword filtering status for this timer
         keyword_filter = get_keyword_filter()

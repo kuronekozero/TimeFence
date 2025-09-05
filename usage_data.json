@@ -1,28 +1,28 @@
 {
-    "last_usage_save_timestamp": "2025-09-04T22:04:29.380100",
+    "last_usage_save_timestamp": "2025-09-05T14:23:33.447281",
     "usage": {
         "python.exe": {
-            "total_seconds": 322.07114601135254,
-            "last_used": 1757012667.7360542
+            "total_seconds": 150.3707618713379,
+            "last_used": 1757071398.8558369
         },
         "pycharm64.exe": {
-            "total_seconds": 12.345889329910278,
+            "total_seconds": 0.0,
             "last_used": 1757008739.890154
         },
         "Vesktop.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756922326.6571393
+            "total_seconds": 172.60996389389038,
+            "last_used": 1757070907.2369475
         },
         "Cursor.exe": {
-            "total_seconds": 300.9745121002197,
-            "last_used": 1757007777.7757733
+            "total_seconds": 757.1983287334442,
+            "last_used": 1757071317.086676
         },
         "seelen-ui.exe": {
-            "total_seconds": 2.0088894367218018,
+            "total_seconds": 0.0,
             "last_used": 1757007950.4559877
         },
         "explorer.exe": {
-            "total_seconds": 10.044662237167358,
+            "total_seconds": 0.0,
             "last_used": 1757007624.460478
         },
         "mintty.exe": {
@@ -30,11 +30,11 @@
             "last_used": 1756921094.0234966
         },
         "Telegram.exe": {
-            "total_seconds": 123.82543849945068,
-            "last_used": 1757007628.480858
+            "total_seconds": 246.89340353012085,
+            "last_used": 1757070449.3561776
         },
         "firefox.exe": {
-            "total_seconds": 42.19650864601135,
+            "total_seconds": 0.0,
             "last_used": 1757000371.0549028
         },
         "msedge.exe": {
@@ -58,8 +58,8 @@
             "last_used": 1756923477.9928322
         },
         "YouTube Music.exe": {
-            "total_seconds": 0.0,
-            "last_used": 1756922065.4644394
+            "total_seconds": 2.0116333961486816,
+            "last_used": 1757070909.2485917
         },
         "mmc.exe": {
             "total_seconds": 0.0,
@@ -74,11 +74,11 @@
             "last_used": 1756923510.136321
         },
         "SearchHost.exe": {
-            "total_seconds": 6.032238721847534,
+            "total_seconds": 0.0,
             "last_used": 1757007622.4528594
         },
         "ApplicationFrameHost.exe": {
-            "total_seconds": 34.619075775146484,
+            "total_seconds": 0.0,
             "last_used": 1757012667.140089
         }
     },
