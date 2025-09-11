@@ -380,6 +380,10 @@ class ActivityTracker:
         self.thread = threading.Thread(target=self._tracker_loop, daemon=True)
         self.thread.start()
 
+    def is_user_afk(self):
+        """Check if the user is currently AFK."""
+        return self.is_afk
+
     def stop(self):
         print("Stopping activity tracker...")
         self.running = False

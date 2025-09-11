@@ -77,6 +77,10 @@ class App(ctk.CTk):
         import time
         self._startup_time = time.time()
 
+        # Track last timer removal time to prevent concurrent UI updates
+        self._last_timer_removal_time = 0
+        self._timer_removal_cooldown = 1.0  # 1 second cooldown
+
         # Ensure window close goes through our handler (minimize-to-tray logic)
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
 
@@ -983,7 +987,21 @@ class App(ctk.CTk):
                 else:
                     self.tracked_app_dropdown.set(empty_text)
 
-    def update_tracked_apps_display(self):
+    def update_tracked_apps_display(self, force_update=False):
+        # Check if we're in cooldown period after a timer removal (unless forced)
+        if not force_update:
+            import time
+            current_time = time.time()
+            if hasattr(self, '_last_timer_removal_time') and \
+               current_time - self._last_timer_removal_time < self._timer_removal_cooldown:
+                print(f"[DEBUG][UI] Skipping display update due to cooldown (last removal: {self._last_timer_removal_time}, current: {current_time})")
+                return
+
+        # For forced updates (like timer removal), clear the cooldown immediately
+        if force_update and hasattr(self, '_last_timer_removal_time'):
+            print(f"[DEBUG][UI] Force update requested - clearing cooldown")
+            self._last_timer_removal_time = 0  # Reset cooldown timestamp to allow future updates
+
         # Only update if the dashboard view is currently active
         if not hasattr(self, '_dashboard_content_frame') or \
            self.current_view is not self._dashboard_content_frame or \
@@ -999,11 +1017,67 @@ class App(ctk.CTk):
         timers_with_limits = set(self.logic.timers.keys())
         displayed_timers = set(self.tracked_app_widgets.keys())
 
+        print(f"[DEBUG][UI] Updating display: timers_with_limits={timers_with_limits}, displayed_timers={displayed_timers}")
+
         # Remove timers that no longer exist
         timers_to_remove = displayed_timers - timers_with_limits
+        print(f"[DEBUG][UI] Timers to remove: {timers_to_remove}")
+
         for timer_id in timers_to_remove:
-            self.tracked_app_widgets[timer_id]['card'].destroy()
-            del self.tracked_app_widgets[timer_id]
+            print(f"[DEBUG][UI] Removing timer widget: {timer_id}")
+            try:
+                if timer_id in self.tracked_app_widgets:
+                    card = self.tracked_app_widgets[timer_id]['card']
+                    if card and card.winfo_exists():
+                        # First, remove from grid layout
+                        try:
+                            card.grid_forget()
+                            print(f"[DEBUG][UI] Removed card from grid for timer: {timer_id}")
+                        except Exception as grid_error:
+                            print(f"[DEBUG][UI] Warning: Could not remove card from grid for timer {timer_id}: {grid_error}")
+
+                        # Then destroy the widget
+                        try:
+                            card.destroy()
+                            print(f"[DEBUG][UI] Successfully destroyed card for timer: {timer_id}")
+                        except Exception as destroy_error:
+                            print(f"[DEBUG][UI] Warning: Could not destroy card for timer {timer_id}: {destroy_error}")
+                    else:
+                        print(f"[DEBUG][UI] Card for timer {timer_id} doesn't exist or already destroyed")
+
+                    # Always remove from the tracked_app_widgets dictionary, even if widget destruction failed
+                    del self.tracked_app_widgets[timer_id]
+                    print(f"[DEBUG][UI] Removed timer {timer_id} from tracked_app_widgets")
+                else:
+                    print(f"[DEBUG][UI] Timer {timer_id} not found in tracked_app_widgets")
+            except Exception as e:
+                print(f"[DEBUG][UI] Error removing timer {timer_id}: {e}")
+                # Continue with other timers even if one fails
+
+        # Force a re-layout of remaining cards to ensure proper positioning
+        print(f"[DEBUG][UI] Re-positioning remaining cards after removal")
+        try:
+            self.tracked_apps_frame.update_idletasks()
+            # Also force a visual update
+            self.update()
+        except Exception as e:
+            print(f"[DEBUG][UI] Error updating layout: {e}")
+
+        # Reposition all remaining cards to ensure correct ordering
+        remaining_timers = sorted(list(timers_with_limits))
+        for i, timer_id in enumerate(remaining_timers):
+            if timer_id in self.tracked_app_widgets:
+                try:
+                    card = self.tracked_app_widgets[timer_id]['card']
+                    if card and card.winfo_exists():
+                        card.grid(row=i, column=0, sticky="ew", padx=16, pady=8)
+                        print(f"[DEBUG][UI] Repositioned card for timer {timer_id} to row {i}")
+                except Exception as reposition_error:
+                    print(f"[DEBUG][UI] Warning: Could not reposition card for timer {timer_id}: {reposition_error}")
+
+        # Final verification
+        print(f"[DEBUG][UI] Final widget count: {len(self.tracked_app_widgets)}")
+        print(f"[DEBUG][UI] Final timers in logic: {list(self.logic.timers.keys())}")
 
         # Create or update timer cards
         for i, timer_id in enumerate(sorted(list(timers_with_limits))):
@@ -1130,7 +1204,8 @@ class App(ctk.CTk):
 
         card = widgets['card']
 
-        # Position the card
+        # Position the card (ensure it's properly positioned after removals)
+        print(f"[DEBUG][UI] Positioning card for timer {timer_id} at row {index}")
         card.grid(row=index, column=0, sticky="ew", padx=16, pady=8)
 
         # Update progress

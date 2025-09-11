@@ -549,30 +549,60 @@ class AppLogic:
 
     def remove_timer(self, timer_id):
         """Removes a timer by its ID."""
+        print(f"[DEBUG][LOGIC] Attempting to remove timer: {timer_id}")
+        print(f"[DEBUG][LOGIC] Current timers before removal: {list(self.timers.keys())}")
+
         if timer_id in self.timers:
             timer_data = self.timers[timer_id]
             app_name = timer_data["app"]
+            print(f"[DEBUG][LOGIC] Found timer for app: {app_name}")
 
             # Remove the timer
             del self.timers[timer_id]
+            print(f"[DEBUG][LOGIC] Timer {timer_id} deleted from self.timers")
 
             # Also remove timer usage data
             if timer_id in self.timer_usage:
                 del self.timer_usage[timer_id]
+                print(f"[DEBUG][LOGIC] Timer usage data for {timer_id} deleted")
 
             self.save_timers()
+            print(f"[DEBUG][LOGIC] Timers saved to storage")
 
             # If this app has no more timers, remove from blocked_for_today
             remaining_timers_for_app = [t for t in self.timers.values() if t["app"] == app_name]
+            print(f"[DEBUG][LOGIC] Remaining timers for {app_name}: {len(remaining_timers_for_app)}")
+
             if not remaining_timers_for_app and app_name in self.blocked_for_today:
                 del self.blocked_for_today[app_name]
                 self.save_blocked_state()
+                print(f"[DEBUG][LOGIC] Removed {app_name} from blocked_for_today")
 
             # Reset notification status when timer is removed
             if self.notification_manager:
                 self.notification_manager.reset_notification_status(timer_id)
+                print(f"[DEBUG][LOGIC] Reset notification status for timer {timer_id}")
 
-            self.ui.update_tracked_apps_display()
+            print(f"[DEBUG][LOGIC] Current timers after removal: {list(self.timers.keys())}")
+            print(f"[DEBUG][LOGIC] Calling ui.update_tracked_apps_display() with force_update=True")
+
+            # Force immediate UI update - use after() to ensure it runs in the main thread
+            import time
+            self.ui._last_timer_removal_time = time.time()
+
+            # Use after() to schedule the update in the main UI thread to avoid thread conflicts
+            try:
+                self.ui.after(0, lambda: self.ui.update_tracked_apps_display(force_update=True))
+                print(f"[DEBUG][LOGIC] Scheduled UI update with force_update=True")
+            except Exception as e:
+                print(f"[DEBUG][LOGIC] Error scheduling UI update: {e}")
+                # Fallback: try direct call
+                try:
+                    self.ui.update_tracked_apps_display(force_update=True)
+                except Exception as e2:
+                    print(f"[DEBUG][LOGIC] Fallback UI update also failed: {e2}")
+        else:
+            print(f"[DEBUG][LOGIC] Timer {timer_id} not found in self.timers")
 
     def perform_daily_reset(self):
         """
@@ -714,7 +744,17 @@ class AppLogic:
 
         self.ui.update_dropdown(all_tracked_apps)
 
-        self.ui.update_tracked_apps_display()
+        # Only update the display if we're not in a cooldown period from a recent timer removal
+        # This prevents the monitoring loop from interfering with forced updates
+        import time
+        current_time = time.time()
+        cooldown_active = (hasattr(self.ui, '_last_timer_removal_time') and
+                          current_time - self.ui._last_timer_removal_time < 2.0)  # 2 second cooldown for monitoring
+
+        if not cooldown_active:
+            self.ui.update_tracked_apps_display()
+        else:
+            print(f"[DEBUG][MONITOR] Skipping UI update due to recent timer removal cooldown")
 
         if time.time() - self.last_save_time > 60:
             self.save_usage_data()
@@ -868,7 +908,12 @@ class AppLogic:
                 except Exception:
                     in_foreground = True
 
-            should_accrue = is_running and keywords_ok and (in_foreground or in_background_ok)
+            # Check AFK state if AFK detection is enabled
+            user_is_afk = False
+            if self.tracker and hasattr(self.tracker, 'is_user_afk'):
+                user_is_afk = self.tracker.is_user_afk()
+
+            should_accrue = is_running and keywords_ok and (in_foreground or in_background_ok) and not user_is_afk
             if should_accrue:
                 # Accrue time since last loop (approximate by loop interval)
                 now_ts = time.time()
