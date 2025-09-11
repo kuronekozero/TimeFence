@@ -264,12 +264,14 @@ class NotificationManager:
     Manages the display of notifications for the application.
     Handles notification settings and prevents notification spam.
     """
-    
+
     def __init__(self, parent_window):
         self.parent_window = parent_window
-        self.active_notifications = {}  # Track active notifications by app name
-        self.notification_shown_for_app = {}  # Track which notification times have been shown per app
-        
+        self.active_notifications = {}  # Track active notifications by timer_id
+        self.notification_shown_for_timer = {}  # Track which notification times have been shown per timer
+        self.last_notification_time = {}  # Track last notification time per timer to prevent spam
+        self.notification_cooldown = 30  # Minimum seconds between notifications for same timer
+
         # Default settings - will be updated from logic
         self.notifications_enabled = True
         self.notification_times = [5]  # List of notification times (minutes before block)
@@ -282,90 +284,107 @@ class NotificationManager:
         self.sound_enabled = sound_enabled
         print(f"[NotificationManager] Settings updated: Enabled={enabled}, Times={notification_times}, Sound={sound_enabled}")
     
-    def should_show_notification(self, app_name, minutes_until_block):
+    def should_show_notification(self, timer_id, app_name, minutes_until_block):
         """
-        Determine if a notification should be shown for the given app.
-        
+        Determine if a notification should be shown for the given timer.
+
         Args:
+            timer_id: Unique identifier for the timer
             app_name: Name of the application
             minutes_until_block: Minutes remaining until the app is blocked
-            
+
         Returns:
             tuple: (should_show: bool, notification_time: float) - notification time that should be shown
         """
         if not self.notifications_enabled:
             return False, None
-        
-        # Initialize tracking for this app if not present
-        if app_name not in self.notification_shown_for_app:
-            self.notification_shown_for_app[app_name] = set()
-        
+
+        # Check cooldown to prevent notification spam
+        current_time = time.time()
+        last_notification = self.last_notification_time.get(timer_id, 0)
+        if current_time - last_notification < self.notification_cooldown:
+            return False, None
+
+        # Initialize tracking for this timer if not present
+        if timer_id not in self.notification_shown_for_timer:
+            self.notification_shown_for_timer[timer_id] = set()
+
         # Find the appropriate notification time to show
+        # Only show notifications for the EXACT configured times when we're very close to them
         for notification_time in sorted(self.notification_times, reverse=True):  # Check from highest to lowest
-            # Show notification if we're at or past this threshold and haven't shown it yet
-            if (minutes_until_block <= notification_time and 
-                notification_time not in self.notification_shown_for_app[app_name]):
+            # Show notification only if we're very close to the configured notification time
+            # (within 30 seconds of the exact time) and haven't shown this notification before
+            if (minutes_until_block > 0 and  # Only show if we haven't passed the block time
+                abs(minutes_until_block - notification_time) <= 0.5 and  # We're within 30 seconds of this notification time
+                notification_time not in self.notification_shown_for_timer[timer_id]):
                 return True, notification_time
-        
+
         return False, None
     
-    def show_notification(self, app_name, minutes_left, notification_time):
+    def show_notification(self, timer_id, app_name, minutes_left, notification_time):
         """
-        Show a notification for the specified app.
-        
+        Show a notification for the specified timer.
+
         Args:
+            timer_id: Unique identifier for the timer
             app_name: Name of the application
             minutes_left: Minutes remaining until block
             notification_time: The notification time threshold that triggered this notification
         """
         if not self.notifications_enabled:
             return
-        
-        # Close any existing notification for this app
-        self.dismiss_notification(app_name)
-        
+
+        # Close any existing notification for this timer
+        self.dismiss_notification(timer_id)
+
         try:
             # Create new notification with sound setting
-            notification = NotificationWindow(self.parent_window, app_name, minutes_left, 
+            notification = NotificationWindow(self.parent_window, app_name, minutes_left,
                                             play_sound=self.sound_enabled)
-            self.active_notifications[app_name] = notification
-            
-            # Mark this notification time as shown for this app
-            if app_name not in self.notification_shown_for_app:
-                self.notification_shown_for_app[app_name] = set()
-            self.notification_shown_for_app[app_name].add(notification_time)
-            
-            print(f"[NotificationManager] Showed notification for {app_name}: {minutes_left:.1f} minutes left (trigger: {notification_time}min)")
-            
+            self.active_notifications[timer_id] = notification
+
+            # Mark this notification time as shown for this timer
+            if timer_id not in self.notification_shown_for_timer:
+                self.notification_shown_for_timer[timer_id] = set()
+            self.notification_shown_for_timer[timer_id].add(notification_time)
+
+            # Record the time of this notification for cooldown
+            self.last_notification_time[timer_id] = time.time()
+
+            print(f"[NotificationManager] Showed notification for {app_name} (timer {timer_id}): {minutes_left:.1f} minutes left (trigger: {notification_time}min)")
+
         except Exception as e:
             print(f"[NotificationManager] Error showing notification: {e}")
     
-    def dismiss_notification(self, app_name):
-        """Dismiss the notification for a specific app."""
-        if app_name in self.active_notifications:
+    def dismiss_notification(self, timer_id):
+        """Dismiss the notification for a specific timer."""
+        if timer_id in self.active_notifications:
             try:
-                notification = self.active_notifications[app_name]
+                notification = self.active_notifications[timer_id]
                 if notification.winfo_exists():
                     notification.destroy()
             except:
                 pass  # Window might already be destroyed
-            
-            del self.active_notifications[app_name]
+
+            del self.active_notifications[timer_id]
     
     def dismiss_all_notifications(self):
         """Dismiss all active notifications."""
-        for app_name in list(self.active_notifications.keys()):
-            self.dismiss_notification(app_name)
+        for timer_id in list(self.active_notifications.keys()):
+            self.dismiss_notification(timer_id)
     
-    def reset_notification_status(self, app_name):
-        """Reset the notification status for an app (e.g., when limit is changed)."""
-        if app_name in self.notification_shown_for_app:
-            del self.notification_shown_for_app[app_name]
-        self.dismiss_notification(app_name)
+    def reset_notification_status(self, timer_id):
+        """Reset the notification status for a timer (e.g., when limit is changed)."""
+        if timer_id in self.notification_shown_for_timer:
+            del self.notification_shown_for_timer[timer_id]
+        if timer_id in self.last_notification_time:
+            del self.last_notification_time[timer_id]
+        self.dismiss_notification(timer_id)
     
     def reset_all_notification_status(self):
-        """Reset notification status for all apps (e.g., daily reset)."""
-        self.notification_shown_for_app.clear()
+        """Reset notification status for all timers (e.g., daily reset)."""
+        self.notification_shown_for_timer.clear()
+        self.last_notification_time.clear()
         self.dismiss_all_notifications()
 
 

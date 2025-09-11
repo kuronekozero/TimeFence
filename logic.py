@@ -498,9 +498,9 @@ class AppLogic:
         }
         print(f"[DEBUG][SET_LIMIT] Created timer {timer_id} app={app_name} limit={total_seconds}s keep_usage={keep_usage} initial_usage={initial_timer_usage}")
 
-        # Reset notification status for this app since limit was changed
+        # Reset notification status for this timer since limit was changed
         if self.notification_manager:
-            self.notification_manager.reset_notification_status(app_name)
+            self.notification_manager.reset_notification_status(timer_id)
 
         self.ui.update_tracked_apps_display()  # Tell the UI to refresh
 
@@ -570,7 +570,7 @@ class AppLogic:
 
             # Reset notification status when timer is removed
             if self.notification_manager:
-                self.notification_manager.reset_notification_status(app_name)
+                self.notification_manager.reset_notification_status(timer_id)
 
             self.ui.update_tracked_apps_display()
 
@@ -892,9 +892,9 @@ class AppLogic:
 
             # Check for notification before blocking (optional, leave unchanged)
             if self.notification_manager and seconds_until_block > 0:
-                should_show, notification_time = self.notification_manager.should_show_notification(app, minutes_until_block)
+                should_show, notification_time = self.notification_manager.should_show_notification(timer_id, app, minutes_until_block)
                 if should_show:
-                    self.notification_manager.show_notification(app, minutes_until_block, notification_time)
+                    self.notification_manager.show_notification(timer_id, app, minutes_until_block, notification_time)
 
             if current_usage_towards_limit >= limit_seconds:
                 # Block the app for the rest of the day

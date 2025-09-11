@@ -128,15 +128,14 @@
     "daily_reset_time_label": "⏰ Zurücksetzen um:",
     "daily_reset_format_label": "(24-Stunden-Format)",
 
-    "security_card_title": "Sicherheitseinstellungen",
-    "security_card_subtitle": "Schützen Sie Ihre Einstellungen und Timerverwaltung mit einem Passwort",
-    "enable_password_checkbox": "🛡️ Passwortschutz für das Entfernen von Timern aktivieren",
+    "global_password_card_title": "Globale Passwortschutz",
+    "global_password_card_subtitle": "Sichern Sie den Zugriff auf die gesamte Anwendung mit einem einzigen Passwort",
+    "enable_password_checkbox": "🛡️ Globalen Passwortschutz aktivieren",
     "new_password_label": "🔑 Neues Passwort:",
     "new_password_placeholder": "Neues Passwort eingeben",
     "confirm_password_label": "✅ Passwort bestätigen:",
     "confirm_password_placeholder": "Neues Passwort bestätigen",
-    "require_password_for_settings_checkbox": "🔒 Passwort für den Zugriff auf Einstellungen erforderlich",
-    "require_password_for_scheduler_checkbox": "📅 Passwort für den Zugriff auf Planer erforderlich",
+    "global_password_description": "Wenn aktiviert, müssen Benutzer das Passwort eingeben, um die Anwendung zu starten oder aus der Taskleiste wiederherzustellen. Nach der Authentifizierung haben Benutzer vollen Zugriff auf alle Funktionen ohne zusätzliche Passwortabfragen.",
 
     "language_settings_title": "Spracheinstellungen",
     "language_settings_subtitle": "Wählen Sie die bevorzugte Sprache der Anwendung",
@@ -146,6 +145,8 @@
     "language_option_french": "Français (Französisch)",
     "language_option_german": "Deutsch",
     "language_option_portuguese": "Português (Portugiesisch)",
+    "language_option_japanese": "日本語 (Japanisch)",
+    "language_option_chinese": "中文 (Chinesisch)",
 
     "autostart_card_title": "Automatischer Start",
     "autostart_card_subtitle": "Legen Sie fest, ob die Anwendung zusammen mit Windows gestartet wird",

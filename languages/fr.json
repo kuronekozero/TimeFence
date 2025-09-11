@@ -128,15 +128,14 @@
     "daily_reset_time_label": "⏰ Réinitialiser à :",
     "daily_reset_format_label": "(format 24h)",
 
-    "security_card_title": "Paramètres de Sécurité",
-    "security_card_subtitle": "Protégez vos paramètres et la gestion des minuteurs avec un mot de passe",
-    "enable_password_checkbox": "🛡️ Activer la protection par mot de passe pour la suppression des minuteurs",
+    "global_password_card_title": "Protection Globale par Mot de Passe",
+    "global_password_card_subtitle": "Sécurisez l’accès à toute l’application avec un seul mot de passe",
+    "enable_password_checkbox": "🛡️ Activer la Protection Globale par Mot de Passe",
     "new_password_label": "🔑 Nouveau mot de passe :",
     "new_password_placeholder": "Entrez un nouveau mot de passe",
     "confirm_password_label": "✅ Confirmez le mot de passe :",
     "confirm_password_placeholder": "Confirmez le nouveau mot de passe",
-    "require_password_for_settings_checkbox": "🔒 Mot de passe requis pour accéder aux paramètres",
-    "require_password_for_scheduler_checkbox": "📅 Mot de passe requis pour accéder au planificateur",
+    "global_password_description": "Lorsqu’activé, les utilisateurs doivent saisir le mot de passe pour lancer l’application ou la restaurer depuis la barre d’état système. Une fois authentifiés, les utilisateurs ont un accès complet à toutes les fonctionnalités sans invites supplémentaires de mot de passe.",
 
     "language_settings_title": "Paramètres de Langue",
     "language_settings_subtitle": "Choisissez la langue préférée de l’application",
@@ -146,6 +145,8 @@
     "language_option_french": "Français",
     "language_option_german": "Deutsch (Allemand)",
     "language_option_portuguese": "Português (Portugais)",
+    "language_option_japanese": "日本語 (Japonais)",
+    "language_option_chinese": "中文 (Chinois)",
 
     "autostart_card_title": "Démarrage automatique",
     "autostart_card_subtitle": "Choisissez si l’application doit se lancer avec Windows",

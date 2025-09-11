@@ -128,15 +128,14 @@
     "daily_reset_time_label": "⏰ Сброс в:",
     "daily_reset_format_label": "(24-часовой формат)",
 
-    "security_card_title": "Настройки Безопасности",
-    "security_card_subtitle": "Защитите ваши настройки и управление таймерами паролем",
-    "enable_password_checkbox": "🛡️ Включить Защиту Паролем для Удаления Таймера",
+    "global_password_card_title": "Глобальная Защита Паролем",
+    "global_password_card_subtitle": "Защитите доступ ко всему приложению одним паролем",
+    "enable_password_checkbox": "🛡️ Включить Глобальную Защиту Паролем",
     "new_password_label": "🔑 Новый Пароль:",
     "new_password_placeholder": "Введите новый пароль",
     "confirm_password_label": "✅ Подтвердите Пароль:",
     "confirm_password_placeholder": "Подтвердите новый пароль",
-    "require_password_for_settings_checkbox": "🔒 Требовать пароль для доступа к настройкам",
-    "require_password_for_scheduler_checkbox": "📅 Требовать пароль для доступа к планировщику",
+    "global_password_description": "При включении пользователи должны вводить пароль для запуска приложения или восстановления его из системного трея. После аутентификации пользователи получают полный доступ ко всем функциям без дополнительных запросов пароля.",
 
     "language_settings_title": "Языковые Настройки",
     "language_settings_subtitle": "Выберите предпочитаемый язык для приложения",
@@ -146,6 +145,8 @@
     "language_option_french": "Français (Французский)",
     "language_option_german": "Deutsch (Немецкий)",
     "language_option_portuguese": "Português (Португальский)",
+    "language_option_japanese": "日本語 (Японский)",
+    "language_option_chinese": "中文 (Китайский)",
 
     "autostart_card_title": "Автозапуск",
     "autostart_card_subtitle": "Настройте запуск приложения вместе с Windows",

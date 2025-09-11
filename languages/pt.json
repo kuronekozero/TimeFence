@@ -128,15 +128,14 @@
     "daily_reset_time_label": "⏰ Reinício às:",
     "daily_reset_format_label": "(formato 24 horas)",
 
-    "security_card_title": "Definições de Segurança",
-    "security_card_subtitle": "Proteja as suas definições e gestão de temporizadores com uma palavra-passe",
-    "enable_password_checkbox": "🛡️ Ativar Proteção por Palavra-passe para Eliminar Temporizadores",
+    "global_password_card_title": "Proteção Global por Palavra-passe",
+    "global_password_card_subtitle": "Proteja o acesso a toda a aplicação com uma única palavra-passe",
+    "enable_password_checkbox": "🛡️ Ativar Proteção Global por Palavra-passe",
     "new_password_label": "🔑 Nova Palavra-passe:",
     "new_password_placeholder": "Introduza nova palavra-passe",
     "confirm_password_label": "✅ Confirmar Palavra-passe:",
     "confirm_password_placeholder": "Confirme a nova palavra-passe",
-    "require_password_for_settings_checkbox": "🔒 Exigir palavra-passe para aceder às definições",
-    "require_password_for_scheduler_checkbox": "📅 Exigir palavra-passe para aceder ao programador",
+    "global_password_description": "Quando ativado, os utilizadores devem introduzir a palavra-passe para iniciar a aplicação ou restaurá-la a partir da bandeja do sistema. Após a autenticação, os utilizadores têm acesso completo a todas as funcionalidades sem pedidos adicionais de palavra-passe.",
 
     "language_settings_title": "Definições de Idioma",
     "language_settings_subtitle": "Escolha o idioma preferido para a aplicação",
@@ -146,6 +145,8 @@
     "language_option_french": "Français (Francês)",
     "language_option_german": "Deutsch (Alemão)",
     "language_option_portuguese": "Português",
+    "language_option_japanese": "日本語 (Japonês)",
+    "language_option_chinese": "中文 (Chinês)",
 
     "autostart_card_title": "Início automático",
     "autostart_card_subtitle": "Defina se a aplicação deve iniciar com o Windows",

@@ -134,15 +134,14 @@
     "daily_reset_time_label": "⏰ Reinicio a las:",
     "daily_reset_format_label": "(formato 24 horas)",
 
-    "security_card_title": "Ajustes de Seguridad",
-    "security_card_subtitle": "Protege tus ajustes y gestión de temporizadores con una contraseña",
-    "enable_password_checkbox": "🛡️ Activar Protección con Contraseña para Eliminar Temporizadores",
+    "global_password_card_title": "Protección Global con Contraseña",
+    "global_password_card_subtitle": "Protege el acceso a toda la aplicación con una sola contraseña",
+    "enable_password_checkbox": "🛡️ Activar Protección Global con Contraseña",
     "new_password_label": "🔑 Nueva Contraseña:",
     "new_password_placeholder": "Introduce nueva contraseña",
     "confirm_password_label": "✅ Confirmar Contraseña:",
     "confirm_password_placeholder": "Confirma la nueva contraseña",
-    "require_password_for_settings_checkbox": "🔒 Requerir contraseña para acceder a los ajustes",
-    "require_password_for_scheduler_checkbox": "📅 Requerir contraseña para acceder al programador",
+    "global_password_description": "Cuando está habilitado, los usuarios deben ingresar la contraseña para iniciar la aplicación o restaurarla desde la bandeja del sistema. Una vez autenticados, los usuarios tienen acceso completo a todas las funciones sin solicitudes adicionales de contraseña.",
 
     "language_settings_title": "Ajustes de Idioma",
     "language_settings_subtitle": "Elige el idioma preferido para la aplicación",
@@ -152,6 +151,8 @@
     "language_option_french": "Français (Francés)",
     "language_option_german": "Deutsch (Alemán)",
     "language_option_portuguese": "Português (Portugués)",
+    "language_option_japanese": "日本語 (Japonés)",
+    "language_option_chinese": "中文 (Chino)",
 
     "autostart_card_title": "Inicio automático",
     "autostart_card_subtitle": "Configura si la aplicación se inicia junto con Windows",
