@@ -7,6 +7,7 @@ from collections import defaultdict
 try:
     import win32gui
     import win32process
+    import win32api
     import psutil
     from pynput import mouse, keyboard
 except ImportError:
@@ -52,6 +53,45 @@ class ActivityTracker:
         self.mouse_listener = mouse.Listener(on_move=self._on_input, on_click=self._on_input, on_scroll=self._on_input)
         self.keyboard_listener = keyboard.Listener(on_press=self._on_input)
         self.running = False
+
+        # Enhanced keyboard detection for non-English layouts
+        # This can be disabled in settings if needed
+        self.use_enhanced_keyboard_detection = True
+        self.last_keyboard_check_time = time.time()
+        self.keyboard_check_interval = 0.1  # Check keyboard state every 100ms
+        self.enhanced_detection_fallback_used = False
+
+    def _check_keyboard_activity(self):
+        """
+        Enhanced keyboard activity detection using Windows API.
+        This method works with any keyboard layout by checking ALL possible key states.
+        """
+        if not self.use_enhanced_keyboard_detection:
+            return False
+
+        try:
+            # Check ALL possible virtual key codes (0x01 to 0xFE)
+            # This ensures we detect ANY key press regardless of keyboard layout
+            for vk in range(0x01, 0xFF):
+                try:
+                    # GetAsyncKeyState returns negative if key is currently pressed
+                    if win32api.GetAsyncKeyState(vk) & 0x8000:
+                        # Reset fallback flag if we successfully detect activity
+                        if self.enhanced_detection_fallback_used:
+                            self.enhanced_detection_fallback_used = False
+                            print("✓ Enhanced keyboard detection restored")
+                        return True
+                except:
+                    # Skip invalid virtual key codes
+                    continue
+
+            return False
+        except Exception as e:
+            # If Windows API fails, log warning but don't spam console
+            if not self.enhanced_detection_fallback_used:
+                print(f"Warning: Enhanced keyboard detection failed, using fallback: {e}")
+                self.enhanced_detection_fallback_used = True
+            return False
 
     def _on_input(self, *args):
         self.last_input_time = time.time()
@@ -186,6 +226,19 @@ class ActivityTracker:
                 # Also, if we're no longer AFK, resume tracking immediately
                 self.current_start_time = time.time()
             # print(f"[ActivityTracker] AFK settings updated: Enabled={self.afk_enabled}, Timeout={self.afk_timeout}s") # Removed debug print
+
+    def configure_keyboard_detection(self, use_enhanced=True, check_interval=0.1):
+        """
+        Configure keyboard detection settings.
+
+        Args:
+            use_enhanced (bool): Whether to use enhanced detection for non-English layouts
+            check_interval (float): How often to check keyboard state (seconds)
+        """
+        with self.lock:
+            self.use_enhanced_keyboard_detection = use_enhanced
+            self.keyboard_check_interval = max(0.05, min(check_interval, 1.0))  # Clamp between 50ms and 1s
+            print(f"[ActivityTracker] Keyboard detection configured: Enhanced={use_enhanced}, Interval={self.keyboard_check_interval}s")
 
     def sync_usage_data(self, new_usage_data):
         """Synchronizes the tracker's internal app_times with external usage data.
@@ -326,9 +379,22 @@ class ActivityTracker:
         self.running = True
         # Keep track of the last reported activity string to avoid redundant UI updates
         self.last_activity_report = ""
-        
+
         while self.running:
-            if self.afk_enabled and (time.time() - self.last_input_time > self.afk_timeout):
+            current_time = time.time()
+
+            # Enhanced keyboard activity detection for non-English layouts
+            if self.use_enhanced_keyboard_detection and (current_time - self.last_keyboard_check_time > self.keyboard_check_interval):
+                if self._check_keyboard_activity():
+                    self.last_input_time = current_time
+                    # Reset AFK state if user was AFK
+                    if self.is_afk:
+                        print("\n--- User is back! Resuming tracking (enhanced detection). ---\n")
+                        self.is_afk = False
+                        self.current_start_time = current_time
+                self.last_keyboard_check_time = current_time
+
+            if self.afk_enabled and (current_time - self.last_input_time > self.afk_timeout):
                 if not self.is_afk:
                     print("\n--- User is AFK. Pausing timer. ---")
                     self._update_time_spent()
@@ -336,13 +402,13 @@ class ActivityTracker:
 
             if not self.is_afk:
                 app_name, window_title = self._get_active_window_info()
-                
+
                 # Check if either the app name or the window title has changed
                 if app_name != self.current_app_name or window_title != self.current_window_title:
                     self._update_time_spent()
                     self.current_app_name = app_name
                     self.current_window_title = window_title # Update the current window title
-                    self.current_start_time = time.time()
+                    self.current_start_time = current_time
 
                     activity_message = ""
                     if app_name and window_title:
@@ -354,10 +420,10 @@ class ActivityTracker:
                     if activity_message and activity_message != self.last_activity_report:
                         self.last_activity_report = activity_message
                         self._last_detailed_activity = activity_message
-                
+
                 # Update background tracking
                 self._update_background_tracking()
-            
+
             time.sleep(PULSE_TIME_SECONDS)
 
         self._update_time_spent()

@@ -713,12 +713,17 @@ class AppLogic:
             scheduled_reset_datetime_for_today = current_datetime.replace(hour=self.daily_reset_hour, minute=self.daily_reset_minute, second=0, microsecond=0)
 
             # Check if current time has crossed the reset time since the last check
-            if (current_datetime >= scheduled_reset_datetime_for_today and
-                self.last_reset_check_datetime < scheduled_reset_datetime_for_today) or \
-               (current_datetime < scheduled_reset_datetime_for_today and
-                self.last_reset_check_datetime.date() < current_datetime.date() ):
+            # Condition 1: Current time has passed today's scheduled reset time and last check was before it
+            condition1 = (current_datetime >= scheduled_reset_datetime_for_today and
+                         self.last_reset_check_datetime < scheduled_reset_datetime_for_today)
 
-                # print("[AppLogic] Daily reset triggered by monitor_and_update_loop.") # Removed debug print
+            # Condition 2: It's a new day and the scheduled reset time has passed today,
+            # but we haven't reset yet today (last reset was before today's scheduled time)
+            condition2 = (self.last_reset_check_datetime.date() < current_datetime.date() and
+                         current_datetime >= scheduled_reset_datetime_for_today)
+
+            if condition1 or condition2:
+                print(f"[AppLogic] Daily reset triggered at {current_datetime.strftime('%H:%M:%S')} (scheduled for {self.daily_reset_hour:02d}:{self.daily_reset_minute:02d})")
                 self.perform_daily_reset()
                 self.ui.update_tracked_apps_display() # Refresh UI to show reset timers
                 self.tracker.sync_usage_data(self.current_app_usage) # Immediately synchronize tracker state
@@ -1406,17 +1411,17 @@ class AppLogic:
                 scheduled_reset_datetime_today = current_datetime.replace(hour=self.daily_reset_hour, minute=self.daily_reset_minute, second=0, microsecond=0)
 
                 needs_reset = False
-                # ... (your existing logic to determine 'needs_reset' is correct and remains here) ...
+                # Determine if a reset is needed based on the scheduled reset time
                 # Case 1: Reset time is on the same calendar day as last save
                 if scheduled_reset_datetime_today.date() == last_usage_save_dt.date():
                     if current_datetime >= scheduled_reset_datetime_today and last_usage_save_dt < scheduled_reset_datetime_today:
                         needs_reset = True
-                # Case 2: Reset time is on a subsequent calendar day
+                # Case 2: Reset time is on a subsequent calendar day - only reset if we've passed the scheduled time today
                 elif scheduled_reset_datetime_today.date() > last_usage_save_dt.date():
                     if current_datetime >= scheduled_reset_datetime_today:
                         needs_reset = True
-                    elif current_datetime < scheduled_reset_datetime_today and last_usage_save_dt.date() < current_datetime.date():
-                        needs_reset = True
+                    # NOTE: Removed the problematic condition that was causing resets at midnight
+                    # The old condition would reset at startup even before the scheduled time
 
 
                 if needs_reset:

@@ -19,6 +19,7 @@ from keyword_filter import get_keyword_filter # Import keyword filter
 from minimize_to_tray import MinimizeToTrayManager # Import minimize to tray functionality
 from version import get_version, get_full_app_name # Import version management
 from single_instance import SingleInstanceServer, try_activate_existing_instance
+from keyboard_handler import get_keyboard_handler, setup_standard_shortcuts
 
 # --- Style Constants ---
 # 🎨 Modern Color Palette with Gradients
@@ -84,6 +85,10 @@ class App(ctk.CTk):
         # Ensure window close goes through our handler (minimize-to-tray logic)
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
 
+        # Bind focus events to update keyboard handler
+        self.bind("<FocusIn>", self._on_window_focus_in)
+        self.bind("<FocusOut>", self._on_window_focus_out)
+
         # --- Initialize App Logic & Translator ---
         self.logic = AppLogic(self)
         self.translator = self.logic.translator
@@ -102,6 +107,10 @@ class App(ctk.CTk):
 
         # Set custom icon
         self._set_custom_icon()
+
+        # --- Initialize Keyboard Handler for Universal Shortcuts ---
+        self.keyboard_handler = get_keyboard_handler()
+        self.keyboard_handler = setup_standard_shortcuts(self, self.keyboard_handler)
 
         # --- UI State ---
         self.selected_app_name = None
@@ -190,6 +199,13 @@ class App(ctk.CTk):
         self.lift()       # Bring to front
         self.focus_force() # Give focus
 
+        # Start keyboard handler for this window
+        try:
+            # Monitor all windows for universal shortcuts
+            self.keyboard_handler.start(focused_window_hwnd=None)
+        except:
+            pass
+
         # Set up window close protocol now that all methods are available
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
 
@@ -218,14 +234,35 @@ class App(ctk.CTk):
                 if hasattr(self.tray_manager, '_restore_window_main_thread'):
                     self.tray_manager._restore_window_main_thread()
                     return
-            
+
             # If not in tray, ensure window is visible and focused
             self.deiconify()
             self.state('normal')
             self.lift()
             self.focus_force()
+
+            # Update keyboard handler with new window handle
+            try:
+                self.keyboard_handler.update_focused_window(self.winfo_id())
+            except Exception as e:
+                print(f"Warning: Failed to update keyboard handler focus: {e}")
         except Exception as e:
             print(f"Error bringing window to front: {e}")
+
+    def _on_window_focus_in(self, event=None):
+        """Handle window focus in event."""
+        try:
+            self.keyboard_handler.update_focused_window(self.winfo_id())
+        except Exception as e:
+            print(f"Warning: Failed to update keyboard handler on focus in: {e}")
+
+    def _on_window_focus_out(self, event=None):
+        """Handle window focus out event."""
+        try:
+            # Clear focused window when our window loses focus
+            self.keyboard_handler.update_focused_window(None)
+        except Exception as e:
+            print(f"Warning: Failed to update keyboard handler on focus out: {e}")
 
     def _cleanup_and_exit(self):
         """Clean up resources and exit when authentication fails."""
@@ -850,10 +887,17 @@ class App(ctk.CTk):
     def _quit_application(self):
         """Completely quit the application, cleaning up resources."""
         try:
+            # Stop keyboard handler
+            if hasattr(self, 'keyboard_handler') and self.keyboard_handler:
+                try:
+                    self.keyboard_handler.stop()
+                except Exception as e:
+                    print(f"Warning: Failed to stop keyboard handler: {e}")
+
             # Clean up tray resources if they exist
             if hasattr(self, 'tray_manager') and self.tray_manager:
                 self.tray_manager.cleanup()
-            
+
             # Stop single instance server
             if hasattr(self, 'single_instance_server') and self.single_instance_server:
                 try:
