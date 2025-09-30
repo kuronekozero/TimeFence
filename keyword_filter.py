@@ -72,7 +72,7 @@ class KeywordFilter:
             print(f"[DEBUG][KEYWORDS] Error saving keyword configurations: {e}")
     
     def set_app_keywords(self, app_name: str, keywords: List[str], case_sensitive: bool = False, 
-                        block_mode: str = "full_app") -> bool:
+                        block_mode: str = "full_app", reverse_keywords: bool = False) -> bool:
         """
         Set keyword configuration for a specific application.
         
@@ -101,7 +101,8 @@ class KeywordFilter:
                 "keywords": cleaned_keywords,
                 "case_sensitive": case_sensitive,
                 "block_mode": block_mode,
-                "enabled": True
+                "enabled": True,
+                "reverse_keywords": reverse_keywords # Add new setting
             }
         
         print(f"[DEBUG][KEYWORDS] set_app_keywords app={app_name} keywords={cleaned_keywords} case_sensitive={case_sensitive} block_mode={block_mode}")
@@ -109,7 +110,7 @@ class KeywordFilter:
         return True
 
     def set_timer_keywords(self, timer_id: str, app_name: str, keywords: List[str], case_sensitive: bool = False,
-                           block_mode: str = "full_app") -> bool:
+                           block_mode: str = "full_app", reverse_keywords: bool = False) -> bool:
         """Set keyword configuration for a specific timer (independent of app-level)."""
         if not timer_id or not app_name or not isinstance(keywords, list):
             return False
@@ -123,7 +124,8 @@ class KeywordFilter:
                 "keywords": cleaned_keywords,
                 "case_sensitive": case_sensitive,
                 "block_mode": block_mode,
-                "enabled": True
+                "enabled": True,
+                "reverse_keywords": reverse_keywords # Add new setting
             }
         print(f"[DEBUG][KEYWORDS] set_timer_keywords timer_id={timer_id} app={app_name} keywords={cleaned_keywords} case_sensitive={case_sensitive} block_mode={block_mode}")
         self.save_configurations()
@@ -143,7 +145,8 @@ class KeywordFilter:
             "keywords": [],
             "case_sensitive": False,
             "block_mode": "full_app",
-            "enabled": False
+            "enabled": False,
+            "reverse_keywords": False # Add default for new setting
         })
 
     def get_timer_keywords(self, timer_id: str) -> Dict[str, Any]:
@@ -156,7 +159,8 @@ class KeywordFilter:
             "keywords": [],
             "case_sensitive": False,
             "block_mode": "full_app",
-            "enabled": False
+            "enabled": False,
+            "reverse_keywords": False # Add default for new setting
         }
     
     def remove_app_keywords(self, app_name: str) -> bool:
@@ -216,13 +220,18 @@ class KeywordFilter:
         
         # Check if any keyword matches the window title
         case_sensitive = config.get("case_sensitive", False)
+        reverse_keywords = config.get("reverse_keywords", False) # Get new setting
         
+        keyword_match_found = False
         for keyword in keywords:
             if self._keyword_matches_title(keyword, window_title, case_sensitive):
-                return True
+                keyword_match_found = True
+                break
         
-        # No keywords matched
-        return False
+        if reverse_keywords:
+            return not keyword_match_found # In reversed mode, track if no keyword matches
+        else:
+            return keyword_match_found # In normal mode, track if a keyword matches
 
     def should_track_timer(self, timer_id: str, window_title: str) -> bool:
         """Determine if a specific timer should track based on its keyword config."""
@@ -238,10 +247,18 @@ class KeywordFilter:
         if not window_title:
             return False
         case_sensitive = cfg.get("case_sensitive", False)
+        reverse_keywords = cfg.get("reverse_keywords", False) # Get new setting
+
+        keyword_match_found = False
         for keyword in keywords:
             if self._keyword_matches_title(keyword, window_title, case_sensitive):
-                return True
-        return False
+                keyword_match_found = True
+                break
+        
+        if reverse_keywords:
+            return not keyword_match_found # In reversed mode, track if no keyword matches
+        else:
+            return keyword_match_found # In normal mode, track if a keyword matches
     
     def _keyword_matches_title(self, keyword: str, title: str, case_sensitive: bool) -> bool:
         """
@@ -343,6 +360,7 @@ class KeywordFilter:
         keywords = config.get("keywords", [])
         case_sensitive = config.get("case_sensitive", False)
         block_mode = config.get("block_mode", "full_app")
+        reverse_keywords = config.get("reverse_keywords", False) # Get new setting
         
         if not keywords:
             return "No keywords configured"
@@ -350,8 +368,9 @@ class KeywordFilter:
         keyword_text = f"{len(keywords)} keyword(s)"
         case_text = "case-sensitive" if case_sensitive else "case-insensitive"
         block_text = "blocks entire app" if block_mode == "full_app" else "blocks keywords only"
+        reverse_text = ", reversed" if reverse_keywords else ""
         
-        return f"{keyword_text}, {case_text}, {block_text}"
+        return f"{keyword_text}, {case_text}{reverse_text}, {block_text}"
 
 
 # Global instance for easy access

@@ -57,6 +57,9 @@
 
     "keyword_enable_section_title": "Ativar filtragem de palavras-chave para esta aplicação",
     "keyword_enable_help_text": "Se estiver desativado, o temporizador será sempre executado independentemente dos títulos das janelas.",
+    
+    "keyword_reverse_section_title": "Inverter correspondência de palavras-chave (contar temporizador apenas quando as palavras-chave NÃO forem detetadas)",
+    "keyword_reverse_help_text": "O temporizador conta se o título da janela NÃO contiver nenhuma das palavras-chave.",
 
     "keyword_config_section_title": "🔍 Configuração de palavras-chave",
     "keyword_entry_placeholder": "Introduza uma palavra-chave ou frase...",
@@ -77,7 +80,8 @@
     "keyword_preview_case_insensitive": "não diferencia maiúsculas de minúsculas",
     "keyword_preview_blocks_entire_app": "bloqueia toda a aplicação",
     "keyword_preview_blocks_keywords_only": "bloqueia apenas as janelas correspondentes",
-
+    "keyword_preview_reversed": "invertido",
+    
     "keyword_dialog_cancel_button": "Cancelar",
     "keyword_dialog_reset_button": "Repor",
     "keyword_dialog_save_button": "Guardar",

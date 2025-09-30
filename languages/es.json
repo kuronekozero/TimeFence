@@ -63,6 +63,9 @@
 
     "keyword_enable_section_title": "Habilitar filtrado de palabras clave para esta aplicación",
     "keyword_enable_help_text": "Si está deshabilitado, el temporizador siempre se ejecutará independientemente de los títulos de las ventanas.",
+    
+    "keyword_reverse_section_title": "Invertir la coincidencia de palabras clave (contar el temporizador solo cuando NO se detecten palabras clave)",
+    "keyword_reverse_help_text": "El temporizador cuenta si el título de la ventana NO contiene ninguna de las palabras clave.",
 
     "keyword_config_section_title": "🔍 Configuración de palabras clave",
     "keyword_entry_placeholder": "Ingrese una palabra clave o frase...",
@@ -83,7 +86,8 @@
     "keyword_preview_case_insensitive": "insensible a mayúsculas",
     "keyword_preview_blocks_entire_app": "bloquea toda la aplicación",
     "keyword_preview_blocks_keywords_only": "bloquea solo las ventanas coincidentes",
-
+    "keyword_preview_reversed": "invertido",
+    
     "keyword_dialog_cancel_button": "Cancelar",
     "keyword_dialog_reset_button": "Restablecer",
     "keyword_dialog_save_button": "Guardar",

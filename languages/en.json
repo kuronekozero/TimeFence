@@ -54,6 +54,9 @@
     "keyword_enable_section_title": "Enable keyword filtering for this application",
     "keyword_enable_help_text": "When disabled, the timer will always run regardless of window titles.",
     
+    "keyword_reverse_section_title": "Reverse keyword matching (count timer only when keywords are NOT detected)",
+    "keyword_reverse_help_text": "Timer counts if window title has NONE of the keywords.",
+
     "keyword_config_section_title": "🔍 Keywords Configuration",
     "keyword_entry_placeholder": "Enter a keyword or phrase...",
     "keyword_add_button": "Add",
@@ -73,6 +76,7 @@
     "keyword_preview_case_insensitive": "case-insensitive", 
     "keyword_preview_blocks_entire_app": "blocks entire app",
     "keyword_preview_blocks_keywords_only": "blocks only matching windows",
+    "keyword_preview_reversed": "reversed",
     
     "keyword_dialog_cancel_button": "Cancel",
     "keyword_dialog_reset_button": "Reset", 

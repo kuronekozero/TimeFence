@@ -57,6 +57,9 @@
 
     "keyword_enable_section_title": "Включить фильтрацию по ключевым словам для этого приложения",
     "keyword_enable_help_text": "При отключении таймер будет работать всегда, независимо от заголовков окон.",
+    
+    "keyword_reverse_section_title": "Инвертировать сопоставление ключевых слов (считать таймер только если ключевые слова НЕ обнаружены)",
+    "keyword_reverse_help_text": "Таймер отсчитывается, если заголовок окна НЕ содержит ни одного из ключевых слов.",
 
     "keyword_config_section_title": "🔍 Настройка ключевых слов",
     "keyword_entry_placeholder": "Введите ключевое слово или фразу...",
@@ -77,7 +80,8 @@
     "keyword_preview_case_insensitive": "без учёта регистра",
     "keyword_preview_blocks_entire_app": "блокирует всё приложение",
     "keyword_preview_blocks_keywords_only": "блокирует только совпадающие окна",
-
+    "keyword_preview_reversed": "инвертировано",
+    
     "keyword_dialog_cancel_button": "Отмена",
     "keyword_dialog_reset_button": "Сброс",
     "keyword_dialog_save_button": "Сохранить",

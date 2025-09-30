@@ -168,6 +168,27 @@
             "case_sensitive": false,
             "block_mode": "keyword_only",
             "enabled": true
+        },
+        "5649b9bd-5a61-4ec0-a891-560aee44bde8": {
+            "app": "firefox.exe",
+            "keywords": [
+                "reddit",
+                "youtube.com"
+            ],
+            "case_sensitive": false,
+            "block_mode": "full_app",
+            "enabled": true,
+            "reverse_keywords": true
+        },
+        "b34e6c24-5516-45dc-803f-3f410a386849": {
+            "app": "firefox.exe",
+            "keywords": [
+                "youtube.com"
+            ],
+            "case_sensitive": false,
+            "block_mode": "full_app",
+            "enabled": true,
+            "reverse_keywords": true
         }
     }
 }

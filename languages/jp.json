@@ -50,6 +50,10 @@
     "keyword_dialog_description": "ウィンドウのタイトルに基づいてタイマーが実行される条件を設定します。指定されたキーワードが検出されたときのみ、タイマーがカウントダウンします。",
     "keyword_enable_section_title": "このアプリケーションのキーワードフィルタリングを有効にする",
     "keyword_enable_help_text": "無効にすると、ウィンドウのタイトルに関係なくタイマーは常に実行されます。",
+    
+    "keyword_reverse_section_title": "キーワードマッチングを反転（キーワードが検出されない場合のみタイマーをカウント）",
+    "keyword_reverse_help_text": "ウィンドウタイトルにキーワードが含まれない場合のみタイマーがカウントされます。",
+
     "keyword_config_section_title": "🔍 キーワード設定",
     "keyword_entry_placeholder": "キーワードまたはフレーズを入力...",
     "keyword_add_button": "追加",
@@ -67,6 +71,8 @@
     "keyword_preview_case_insensitive": "大文字と小文字を区別しない",
     "keyword_preview_blocks_entire_app": "アプリケーション全体をブロック",
     "keyword_preview_blocks_keywords_only": "一致するウィンドウのみをブロック",
+    "keyword_preview_reversed": "反転",
+    
     "keyword_dialog_cancel_button": "キャンセル",
     "keyword_dialog_reset_button": "リセット",
     "keyword_dialog_save_button": "保存",

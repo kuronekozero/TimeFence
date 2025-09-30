@@ -113,6 +113,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         self.block_mode_var = tk.StringVar(value=self.current_config.get("block_mode", "full_app"))
         self.enabled_var = tk.BooleanVar(value=self.current_config.get("enabled", False))
         self.background_detection_var = tk.BooleanVar(value=self.current_bg_config.get("enabled", False))
+        self.reverse_keywords_var = tk.BooleanVar(value=self.current_config.get("reverse_keywords", False)) # New state variable
         
         # Build the UI
         self._create_ui()
@@ -287,6 +288,28 @@ class KeywordConfigDialog(ctk.CTkToplevel):
         help_label = ctk.CTkLabel(enable_frame, text=self.translator.translate("keyword_enable_help_text"),
                                  font=self.font_small, text_color=TEXT_MUTED)
         help_label.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
+
+        # Reversed Keywords checkbox
+        self.reverse_keywords_checkbox = ctk.CTkCheckBox(
+            enable_frame,
+            text=self.translator.translate("keyword_reverse_section_title"),
+            variable=self.reverse_keywords_var,
+            command=self._update_preview,
+            font=self.font_body,
+            text_color=TEXT_SECONDARY,
+            checkbox_height=20,
+            checkbox_width=20,
+            border_width=2,
+            fg_color=PRIMARY_PURPLE,
+            hover_color=PRIMARY_PURPLE_HOVER,
+            corner_radius=4
+        )
+        self.reverse_keywords_checkbox.grid(row=2, column=0, columnspan=2, sticky="w", pady=(16, 0))
+
+        # Reversed Keywords help text
+        reverse_help_label = ctk.CTkLabel(enable_frame, text=self.translator.translate("keyword_reverse_help_text"),
+                                 font=self.font_small, text_color=TEXT_MUTED)
+        reverse_help_label.grid(row=3, column=0, columnspan=2, sticky="w", pady=(4, 0))
     
     def _create_keywords_section(self, parent, row):
         """Create the keywords configuration section."""
@@ -573,7 +596,8 @@ class KeywordConfigDialog(ctk.CTkToplevel):
             self.keyword_entry,
             self.case_checkbox,
             self.block_full_radio,
-            self.block_keyword_radio
+            self.block_keyword_radio,
+            self.reverse_keywords_checkbox # Add the new checkbox here
         ]
         
         for widget in widgets_to_toggle:
@@ -613,6 +637,10 @@ class KeywordConfigDialog(ctk.CTkToplevel):
                                                       keyword_count=keyword_count, 
                                                       case_text=case_text, 
                                                       block_text=block_text)
+
+            # Add reversed keyword preview
+            if self.reverse_keywords_var.get():
+                keyword_preview += f", {self.translator.translate('keyword_preview_reversed')}"
             preview_parts.append(f"🔍 {keyword_preview}")
         elif keywords_enabled:
             preview_parts.append(f"🔍 {self.translator.translate('keyword_preview_no_keywords')}")
@@ -642,14 +670,16 @@ class KeywordConfigDialog(ctk.CTkToplevel):
                 self.app_name,
                 self.keywords_list,
                 self.case_sensitive_var.get(),
-                self.block_mode_var.get()
+                self.block_mode_var.get(),
+                self.reverse_keywords_var.get() # Pass the new state
             )
         else:
             keyword_success = self.keyword_filter.set_app_keywords(
                 self.app_name,
                 self.keywords_list,
                 self.case_sensitive_var.get(),
-                self.block_mode_var.get()
+                self.block_mode_var.get(),
+                self.reverse_keywords_var.get() # Pass the new state
             )
         
         # Save background detection configuration separately
@@ -715,6 +745,7 @@ class KeywordConfigDialog(ctk.CTkToplevel):
             self.block_mode_var.set("full_app")
             self.background_detection_var.set(False)
             self.enabled_var.set(False)
+            self.reverse_keywords_var.set(False) # Reset the new state
             
             self._update_keyword_display()
             self._update_enabled_state()

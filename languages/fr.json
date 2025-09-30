@@ -57,6 +57,9 @@
 
     "keyword_enable_section_title": "Activer le filtrage des mots-clés pour cette application",
     "keyword_enable_help_text": "Si désactivé, le minuteur fonctionnera toujours, quel que soit le titre des fenêtres.",
+    
+    "keyword_reverse_section_title": "Inverser la correspondance des mots-clés (compter le minuteur uniquement si les mots-clés NE SONT PAS détectés)",
+    "keyword_reverse_help_text": "Le minuteur compte si le titre de la fenêtre NE contient AUCUN des mots-clés.",
 
     "keyword_config_section_title": "🔍 Configuration des mots-clés",
     "keyword_entry_placeholder": "Saisissez un mot-clé ou une phrase...",
@@ -77,7 +80,8 @@
     "keyword_preview_case_insensitive": "insensible à la casse",
     "keyword_preview_blocks_entire_app": "bloque toute l’application",
     "keyword_preview_blocks_keywords_only": "bloque uniquement les fenêtres correspondantes",
-
+    "keyword_preview_reversed": "inversé",
+    
     "keyword_dialog_cancel_button": "Annuler",
     "keyword_dialog_reset_button": "Réinitialiser",
     "keyword_dialog_save_button": "Enregistrer",

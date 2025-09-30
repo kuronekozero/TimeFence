@@ -57,6 +57,9 @@
 
     "keyword_enable_section_title": "Schlüsselwortfilterung für diese Anwendung aktivieren",
     "keyword_enable_help_text": "Wenn deaktiviert, läuft der Timer immer, unabhängig von den Fenstertiteln.",
+    
+    "keyword_reverse_section_title": "Schlüsselwortabgleich umkehren (Timer nur zählen, wenn Schlüsselwörter NICHT erkannt werden)",
+    "keyword_reverse_help_text": "Timer zählt, wenn der Fenstertitel KEINES der Schlüsselwörter enthält.",
 
     "keyword_config_section_title": "🔍 Schlüsselwortkonfiguration",
     "keyword_entry_placeholder": "Geben Sie ein Schlüsselwort oder eine Phrase ein...",
@@ -77,6 +80,7 @@
     "keyword_preview_case_insensitive": "Groß-/Kleinschreibung ignorieren",
     "keyword_preview_blocks_entire_app": "blockiert die gesamte Anwendung",
     "keyword_preview_blocks_keywords_only": "blockiert nur passende Fenster",
+    "keyword_preview_reversed": "umgekehrt",
 
     "keyword_dialog_cancel_button": "Abbrechen",
     "keyword_dialog_reset_button": "Zurücksetzen",
