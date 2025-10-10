@@ -1068,7 +1068,6 @@ class App(ctk.CTk):
         print(f"[DEBUG][UI] Timers to remove: {timers_to_remove}")
 
         for timer_id in timers_to_remove:
-            print(f"[DEBUG][UI] Removing timer widget: {timer_id}")
             try:
                 if timer_id in self.tracked_app_widgets:
                     card = self.tracked_app_widgets[timer_id]['card']

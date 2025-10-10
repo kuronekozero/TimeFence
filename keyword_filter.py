@@ -235,64 +235,100 @@ class KeywordFilter:
 
     def should_track_timer(self, timer_id: str, window_title: str) -> bool:
         """Determine if a specific timer should track based on its keyword config."""
+        print(f"[DEBUG][SHOULD_TRACK] ========== should_track_timer called ==========")
+        print(f"[DEBUG][SHOULD_TRACK] Timer ID: {timer_id}")
+        print(f"[DEBUG][SHOULD_TRACK] Window title: '{window_title}'")
+
         cfg = self.timer_keyword_configs.get(timer_id)
         if not cfg:
-            # No timer config, fall back to app-level behavior
+            print(f"[DEBUG][SHOULD_TRACK] No timer config found, returning True")
             return True
         if not cfg.get("enabled", False):
+            print(f"[DEBUG][SHOULD_TRACK] Timer disabled, returning True")
             return True
         keywords = cfg.get("keywords", [])
         if not keywords:
+            print(f"[DEBUG][SHOULD_TRACK] No keywords configured, returning True")
             return True
         if not window_title:
+            print(f"[DEBUG][SHOULD_TRACK] No window title, returning False")
             return False
+
         case_sensitive = cfg.get("case_sensitive", False)
-        reverse_keywords = cfg.get("reverse_keywords", False) # Get new setting
+        reverse_keywords = cfg.get("reverse_keywords", False)
+
+        print(f"[DEBUG][SHOULD_TRACK] Keywords: {keywords}")
+        print(f"[DEBUG][SHOULD_TRACK] Case sensitive: {case_sensitive}")
+        print(f"[DEBUG][SHOULD_TRACK] Reverse keywords: {reverse_keywords}")
 
         keyword_match_found = False
         for keyword in keywords:
             if self._keyword_matches_title(keyword, window_title, case_sensitive):
                 keyword_match_found = True
+                print(f"[DEBUG][SHOULD_TRACK] Keyword '{keyword}' MATCHES window title")
                 break
-        
+            else:
+                print(f"[DEBUG][SHOULD_TRACK] Keyword '{keyword}' does NOT match window title")
+
+        print(f"[DEBUG][SHOULD_TRACK] Keyword match found: {keyword_match_found}")
+
         if reverse_keywords:
-            return not keyword_match_found # In reversed mode, track if no keyword matches
+            result = not keyword_match_found
+            print(f"[DEBUG][SHOULD_TRACK] REVERSE MODE: returning {result} (not {keyword_match_found})")
+            return result
         else:
-            return keyword_match_found # In normal mode, track if a keyword matches
+            result = keyword_match_found
+            print(f"[DEBUG][SHOULD_TRACK] NORMAL MODE: returning {result}")
+            return result
     
     def _keyword_matches_title(self, keyword: str, title: str, case_sensitive: bool) -> bool:
         """
         Check if a keyword matches a window title.
-        
+
         Args:
             keyword: Keyword to search for
             title: Window title to search in
             case_sensitive: Whether to perform case-sensitive matching
-            
+
         Returns:
             bool: True if keyword is found in title
         """
+        print(f"[DEBUG][KEYWORD_MATCH] ========== Checking keyword match ==========")
+        print(f"[DEBUG][KEYWORD_MATCH] Keyword: '{keyword}'")
+        print(f"[DEBUG][KEYWORD_MATCH] Title: '{title}'")
+        print(f"[DEBUG][KEYWORD_MATCH] Case sensitive: {case_sensitive}")
+
         if not keyword or not title:
+            print(f"[DEBUG][KEYWORD_MATCH] Empty keyword or title, returning False")
             return False
-        
+
         # Clean up strings by removing invisible Unicode characters and extra whitespace
         import unicodedata
-        
+
         def clean_string(s):
             # Remove Unicode control characters and direction marks
             cleaned = ''.join(char for char in s if unicodedata.category(char) != 'Cf')
             # Normalize whitespace
             return ' '.join(cleaned.split())
-        
+
         # Clean and prepare strings for comparison
         clean_keyword = clean_string(keyword)
         clean_title = clean_string(title)
-        
+
+        print(f"[DEBUG][KEYWORD_MATCH] Clean keyword: '{clean_keyword}'")
+        print(f"[DEBUG][KEYWORD_MATCH] Clean title: '{clean_title}'")
+
         search_keyword = clean_keyword if case_sensitive else clean_keyword.lower()
         search_title = clean_title if case_sensitive else clean_title.lower()
-        
+
+        print(f"[DEBUG][KEYWORD_MATCH] Search keyword: '{search_keyword}'")
+        print(f"[DEBUG][KEYWORD_MATCH] Search title: '{search_title}'")
+
         # Simple substring search
-        return search_keyword in search_title
+        result = search_keyword in search_title
+        print(f"[DEBUG][KEYWORD_MATCH] Match result: {result}")
+
+        return result
     
     def should_block_app_completely(self, app_name: str) -> bool:
         """

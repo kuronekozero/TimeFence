@@ -852,17 +852,43 @@ class AppLogic:
         newly_blocked_apps = {} # Using a dict to store app name and its formatted limit
 
         # --- Check for reopened blocked applications and start delay periods ---
-        # Backward-compatible delay logic only for app-level blocked entries
+        # Check both app-level blocks and timer-level blocks
         blocked_keys = set(self.blocked_for_today.keys())
         app_level_blocked = {k for k in blocked_keys if k.lower().endswith('.exe')}
-        reopened_apps = app_level_blocked.intersection(running_processes) - self._previously_blocked_apps
+        timer_level_blocked = {k for k in blocked_keys if k not in app_level_blocked}
+
+        # Find apps that are currently blocked (either by app-level or timer-level blocks)
+        currently_blocked_apps = set()
+        currently_blocked_apps.update(app_level_blocked)
+
+        # Add apps that have blocked timers
+        for timer_id in timer_level_blocked:
+            if timer_id in self.timers:
+                app_name = self.timers[timer_id]["app"]
+                currently_blocked_apps.add(app_name)
+
+        # Find reopened apps (apps that are blocked but weren't running before)
+        reopened_apps = currently_blocked_apps.intersection(running_processes) - self._previously_blocked_apps
 
         for app_name in reopened_apps:
-            if delay_manager.is_enabled():
-                delay_manager.start_delay_for_app(app_name)
+            print(f"[DEBUG][DELAY] ========== Processing reopened app: {app_name} ==========")
+            current_window_title = name_to_best_title.get(app_name)
+            print(f"[DEBUG][DELAY] Current window title for {app_name}: {current_window_title}")
 
-        # Update the previously blocked apps set (apps only)
-        self._previously_blocked_apps = app_level_blocked.intersection(running_processes)
+            # Check if this app should actually be blocked right now (considering keyword filtering)
+            should_block_now = self._should_app_be_blocked_now(app_name, current_window_title)
+
+            print(f"[DEBUG][DELAY] Should block {app_name} now: {should_block_now}")
+            print(f"[DEBUG][DELAY] Delay manager enabled: {delay_manager.is_enabled()}")
+
+            if should_block_now and delay_manager.is_enabled():
+                print(f"[DEBUG][DELAY] Starting delay for {app_name}")
+                delay_manager.start_delay_for_app(app_name)
+            else:
+                print(f"[DEBUG][DELAY] NOT starting delay for {app_name} (should_block_now={should_block_now}, delay_enabled={delay_manager.is_enabled()})")
+
+        # Update the previously blocked apps set
+        self._previously_blocked_apps = currently_blocked_apps.intersection(running_processes)
 
         # --- 1. Check for scheduled blocks ---
         current_dt = datetime.datetime.now()
@@ -884,19 +910,11 @@ class AppLogic:
             app = timer_data["app"]
             limit_info = timer_data
 
-            # If this specific timer is already blocked for today, check blocking mode (timer-specific)
+            # If this specific timer is already blocked for today
             if self.blocked_for_today.get(timer_id) == datetime.date.today().isoformat():
                 if app in running_processes:
-                    if keyword_filter.should_block_timer_completely(timer_id):
-                        # Full app blocking mode once time is up
+                    if self._should_app_be_blocked_now(app, name_to_best_title.get(app)):
                         apps_to_close.add(app)
-                    else:
-                        # Keyword-only blocking mode — block only when keywords match
-                        current_window_title = self._get_current_window_title_for_app(app)
-                        if current_window_title:
-                            matched = keyword_filter.should_track_timer(timer_id, current_window_title)
-                            if matched:
-                                apps_to_close.add(app)
                 continue
 
             # Determine whether this timer should currently accrue time
@@ -962,10 +980,36 @@ class AppLogic:
 
         # --- 3. Close all apps identified for blocking (respecting delay periods) ---
         for app_name in apps_to_close:
+            print(f"[DEBUG][BLOCK] ========== Attempting to close app: {app_name} ==========")
+
             # Check if app is in delay period - if so, don't close it
-            if delay_manager.is_app_in_delay(app_name):
+            is_in_delay = delay_manager.is_app_in_delay(app_name)
+            print(f"[DEBUG][BLOCK] App {app_name} is in delay: {is_in_delay}")
+
+            if is_in_delay:
+                print(f"[DEBUG][BLOCK] App {app_name} is in delay period, skipping closure")
+
+                # Get current window title during delay for debugging
+                try:
+                    current_title = self._get_current_window_title_for_app(app_name)
+                    print(f"[DEBUG][BLOCK] Current window title during delay for {app_name}: {current_title}")
+                except Exception as e:
+                    print(f"[DEBUG][BLOCK] Error getting window title for {app_name}: {e}")
+
                 continue
+
+            print(f"[DEBUG][BLOCK] App {app_name} is NOT in delay, proceeding to close")
+            print(f"[DEBUG][BLOCK] About to call _close_application for {app_name}")
+
+            # Get current window title before closing for debugging
+            try:
+                current_title = self._get_current_window_title_for_app(app_name)
+                print(f"[DEBUG][BLOCK] Current window title before closing {app_name}: {current_title}")
+            except Exception as e:
+                print(f"[DEBUG][BLOCK] Error getting window title for {app_name}: {e}")
+
             self._close_application(app_name)
+            print(f"[DEBUG][BLOCK] ========== Finished closing {app_name} ==========")
             
         # --- 4. Now, show notifications for the apps that were just closed ---
         for app_name, limit_formatted in newly_blocked_apps.items():
@@ -1515,3 +1559,102 @@ class AppLogic:
         """Clears all stored activity log entries."""
         self.activity_log_entries.clear()
         self.activity_count = 0
+
+    def _should_app_be_blocked_now(self, app_name: str, current_window_title: str) -> bool:
+        """
+        Determine if an app should be blocked right now, considering keyword filtering.
+
+        Args:
+            app_name: Name of the application
+            current_window_title: Current window title of the app
+
+        Returns:
+            bool: True if the app should be blocked, False if it should be allowed
+        """
+        print(f"[DEBUG][DELAY] ========== _should_app_be_blocked_now called ==========")
+        print(f"[DEBUG][DELAY] App: {app_name}")
+        print(f"[DEBUG][DELAY] Window title: {current_window_title}")
+
+        keyword_filter = get_keyword_filter()
+
+        # Find all blocked timers for this app
+        blocked_keys = set(self.blocked_for_today.keys())
+        print(f"[DEBUG][DELAY] All blocked keys: {blocked_keys}")
+
+        timer_level_blocked = {k for k in blocked_keys if k not in {k for k in blocked_keys if k.lower().endswith('.exe')}}
+        print(f"[DEBUG][DELAY] Timer-level blocked: {timer_level_blocked}")
+
+        blocked_timers_for_app = []
+        for timer_id in timer_level_blocked:
+            if timer_id in self.timers and self.timers[timer_id]["app"] == app_name:
+                blocked_timers_for_app.append(timer_id)
+
+        print(f"[DEBUG][DELAY] Blocked timers for {app_name}: {blocked_timers_for_app}")
+
+        if not blocked_timers_for_app:
+            print(f"[DEBUG][DELAY] No blocked timers for {app_name}, returning False")
+            return False
+
+        # Check if any blocked timer should actually block the app right now
+        for timer_id in blocked_timers_for_app:
+            print(f"[DEBUG][DELAY] Checking timer: {timer_id}")
+
+            timer_config = keyword_filter.get_timer_keywords(timer_id)
+            print(f"[DEBUG][DELAY] Timer config: {timer_config}")
+
+            reverse_keywords = timer_config.get("reverse_keywords", False)
+            block_mode = timer_config.get("block_mode", "full_app")
+            keywords = timer_config.get("keywords", [])
+
+            print(f"[DEBUG][DELAY] Timer {timer_id} - reverse_keywords: {reverse_keywords}, block_mode: {block_mode}")
+            print(f"[DEBUG][DELAY] Timer {timer_id} - keywords: {keywords}")
+
+            # Check if current window matches allowed keywords FIRST
+            if current_window_title and keywords:
+                should_track = keyword_filter.should_track_timer(timer_id, current_window_title)
+                print(f"[DEBUG][DELAY] Timer {timer_id} - should_track: {should_track} (window: {current_window_title})")
+
+                if reverse_keywords:
+                    print(f"[DEBUG][DELAY] Timer {timer_id} - REVERSE MODE")
+                    # In reverse mode: keywords = ALLOWED content
+                    # should_track = True means timer runs when we are NOT in allowed content
+                    # So if should_track = True, we're in BAD content → should block
+                    # If should_track = False, we're in GOOD content → should NOT block
+                    if should_track:
+                        print(f"[DEBUG][DELAY] Timer {timer_id} - REVERSE: should_track=True means in BAD content → BLOCK")
+                        return True  # Block because we're not in allowed content
+                    else:
+                        print(f"[DEBUG][DELAY] Timer {timer_id} - REVERSE: should_track=False means in GOOD content → DON'T BLOCK")
+                        continue  # Don't block because we're in allowed content
+                else:
+                    print(f"[DEBUG][DELAY] Timer {timer_id} - NORMAL MODE")
+                    # In normal mode: keywords = RESTRICTED content
+                    # should_track = True means timer runs when we are in RESTRICTED content
+                    # So if should_track = True, we're in BAD content → should block
+                    # If should_track = False, we're in GOOD content → should NOT block
+                    if should_track:
+                        print(f"[DEBUG][DELAY] Timer {timer_id} - NORMAL: should_track=True means in BAD content → BLOCK")
+                        return True  # Block because we're in restricted content
+                    else:
+                        print(f"[DEBUG][DELAY] Timer {timer_id} - NORMAL: should_track=False means in GOOD content → DON'T BLOCK")
+                        continue  # Don't block because we're not in restricted content
+            else:
+                print(f"[DEBUG][DELAY] Timer {timer_id} - no window title or no keywords provided")
+
+                # If there's no window title but we have keywords configured, we should be cautious
+                if keywords:
+                    print(f"[DEBUG][DELAY] Timer {timer_id} - has keywords but no window title available")
+                    print(f"[DEBUG][DELAY] Timer {timer_id} - app just opened, giving user time to navigate to allowed chat")
+                    # App just opened and we have keywords configured - give user time to navigate to allowed chat
+                    return True  # Start delay to allow user to navigate to allowed chat
+                else:
+                    # If this timer blocks the entire app completely AND has no keywords, then block it
+                    if keyword_filter.should_block_timer_completely(timer_id):
+                        print(f"[DEBUG][DELAY] Timer {timer_id} blocks completely with no keywords, returning True")
+                        return True
+                    else:
+                        print(f"[DEBUG][DELAY] Timer {timer_id} - continuing to check other timers")
+                        continue
+
+        print(f"[DEBUG][DELAY] All blocked timers allow the current window, returning False")
+        return False

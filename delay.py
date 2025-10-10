@@ -68,34 +68,48 @@ class BlockDelayManager:
 
     def is_app_in_delay(self, app_name: str) -> bool:
         """
-        Check if an application is currently in a delay period.
+        Check if an application is currently in an ACTIVE delay period.
+        This is now a non-destructive read.
 
         Args:
             app_name: Name of the application to check
 
         Returns:
-            True if the application is in delay period, False otherwise
+            True if the application is in an active delay period, False otherwise.
         """
+        print(f"[DEBUG][DelayManager] ========== is_app_in_delay called for {app_name} ==========")
+        print(f"[DEBUG][DelayManager] Delay manager enabled: {self.enabled}")
+
         if not self.enabled:
+            print(f"[DEBUG][DelayManager] Delay manager disabled, returning False")
             return False
 
         with self._lock:
-            if app_name not in self.delayed_apps:
+            # Use .get() to safely handle cases where the app is not in the dictionary
+            delay_end_time = self.delayed_apps.get(app_name)
+            print(f"[DEBUG][DelayManager] App {app_name} delay end time: {delay_end_time}")
+            print(f"[DEBUG][DelayManager] Current delayed apps: {list(self.delayed_apps.keys())}")
+
+            if not delay_end_time:
+                print(f"[DEBUG][DelayManager] No delay found for {app_name}, returning False")
                 return False
 
             current_time = time.time()
-            delay_end_time = self.delayed_apps[app_name]
+            is_in_delay = current_time < delay_end_time
+            remaining_time = delay_end_time - current_time
 
-            if current_time >= delay_end_time:
-                # Delay period has expired, remove it
-                del self.delayed_apps[app_name]
-                print(f"[DelayManager] Delay expired for {app_name}")
-                return False
+            print(f"[DEBUG][DelayManager] Current time: {current_time}")
+            print(f"[DEBUG][DelayManager] Delay end time: {delay_end_time}")
+            print(f"[DEBUG][DelayManager] Is in delay: {is_in_delay}")
+            print(f"[DEBUG][DelayManager] Remaining time: {remaining_time:.1f}s")
+
+            if is_in_delay:
+                print(f"[DEBUG][DelayManager] App {app_name} is still in delay ({remaining_time:.1f}s remaining)")
             else:
-                # Still in delay period
-                remaining = delay_end_time - current_time
-                print(f"[DelayManager] {app_name} still in delay ({remaining:.1f}s remaining)")
-                return True
+                print(f"[DEBUG][DelayManager] App {app_name} delay has expired")
+
+            # Return True only if the delay has NOT expired
+            return is_in_delay
 
     def remove_delay_for_app(self, app_name: str):
         """

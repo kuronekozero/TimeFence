@@ -189,6 +189,57 @@
             "block_mode": "full_app",
             "enabled": true,
             "reverse_keywords": true
+        },
+        "ac67b182-04e4-4b32-81b4-36505732cbb4": {
+            "app": "Telegram.exe",
+            "keywords": [
+                "черт из табакерки"
+            ],
+            "case_sensitive": false,
+            "block_mode": "full_app",
+            "enabled": true,
+            "reverse_keywords": true
+        },
+        "2b65f92e-15a1-41a6-8257-420090614e5b": {
+            "app": "Telegram.exe",
+            "keywords": [
+                "черт из табакерки"
+            ],
+            "case_sensitive": false,
+            "block_mode": "full_app",
+            "enabled": true,
+            "reverse_keywords": true
+        },
+        "934f660a-9ab7-4ebb-9801-a68c1a0d7419": {
+            "app": "Telegram.exe",
+            "keywords": [
+                "черт из табакерки",
+                "равиль никифоров"
+            ],
+            "case_sensitive": false,
+            "block_mode": "full_app",
+            "enabled": true,
+            "reverse_keywords": true
+        },
+        "da699c57-506b-44d7-b94b-f82271903351": {
+            "app": "firefox.exe",
+            "keywords": [
+                "reddit.com"
+            ],
+            "case_sensitive": false,
+            "block_mode": "full_app",
+            "enabled": true,
+            "reverse_keywords": false
+        },
+        "07f98cfd-7847-48f7-ae39-e26f8e42396a": {
+            "app": "firefox.exe",
+            "keywords": [
+                "reddit"
+            ],
+            "case_sensitive": false,
+            "block_mode": "full_app",
+            "enabled": true,
+            "reverse_keywords": false
         }
     }
 }
