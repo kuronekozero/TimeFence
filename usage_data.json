@@ -1,16 +1,16 @@
 {
-    "last_usage_save_timestamp": "2025-10-10T20:06:08.003903",
+    "last_usage_save_timestamp": "2025-10-23T14:59:28.628375",
     "usage": {
         "python.exe": {
-            "total_seconds": 514.4225749969482,
-            "last_used": 1760115966.096714
+            "total_seconds": 34.86160731315613,
+            "last_used": 1761220726.2307966
         },
         "pycharm64.exe": {
-            "total_seconds": 222.51329135894775,
-            "last_used": 1760115965.79686
+            "total_seconds": 40.76920938491821,
+            "last_used": 1761220767.000006
         },
         "Vesktop.exe": {
-            "total_seconds": 22.03006887435913,
+            "total_seconds": 0.0,
             "last_used": 1760115151.723833
         },
         "Cursor.exe": {
@@ -22,7 +22,7 @@
             "last_used": 1757007950.4559877
         },
         "explorer.exe": {
-            "total_seconds": 96.12084531784058,
+            "total_seconds": 0.0,
             "last_used": 1760115873.6900196
         },
         "mintty.exe": {
@@ -30,15 +30,15 @@
             "last_used": 1756921094.0234966
         },
         "Telegram.exe": {
-            "total_seconds": 269.74842286109924,
+            "total_seconds": 0.0,
             "last_used": 1760115957.786788
         },
         "firefox.exe": {
-            "total_seconds": 168.2201497554779,
+            "total_seconds": 0.0,
             "last_used": 1760115869.68463
         },
         "msedge.exe": {
-            "total_seconds": 188.2152497768402,
+            "total_seconds": 0.0,
             "last_used": 1760107265.4702046
         },
         "ShareX.exe": {
@@ -54,7 +54,7 @@
             "last_used": 1756920509.3743873
         },
         "PowerToys.PowerLauncher.exe": {
-            "total_seconds": 32.04485821723938,
+            "total_seconds": 0.0,
             "last_used": 1760114859.3989692
         },
         "YouTube Music.exe": {
@@ -122,22 +122,22 @@
             "last_used": 1757725162.4604821
         },
         "Code.exe": {
-            "total_seconds": 824.4295451641083,
+            "total_seconds": 0.0,
             "last_used": 1760115129.6937642
         },
         "anki.exe": {
-            "total_seconds": 6.030616044998169,
+            "total_seconds": 0.0,
             "last_used": 1760114462.9970691
         }
     },
     "timer_usage": {
         "934f660a-9ab7-4ebb-9801-a68c1a0d7419": {
-            "total_seconds": 6.043016672134399,
-            "last_update": 1760105814.3081417
+            "total_seconds": 0.0,
+            "last_update": 1761220767.0030031
         },
         "07f98cfd-7847-48f7-ae39-e26f8e42396a": {
-            "total_seconds": 6.058029413223267,
-            "last_update": 1760114731.6181555
+            "total_seconds": 0.0,
+            "last_update": 1761220767.0030031
         }
     }
 }
