@@ -42,14 +42,17 @@ public sealed class NotificationTrackerService
                 _sentToday[timerId] = sentMinutes;
             }
 
-            // Trigger the tightest threshold reached (largest threshold <= remaining <= threshold*60)
+            // Trigger the tightest threshold reached and mark all larger passed thresholds as sent
             foreach (var minutes in warningMinutesList.OrderBy(m => m))
             {
                 if (minutes <= 0) continue;
                 var thresholdSeconds = minutes * 60.0;
                 if (remainingSeconds <= thresholdSeconds && !sentMinutes.Contains(minutes))
                 {
-                    sentMinutes.Add(minutes);
+                    foreach (var passed in warningMinutesList.Where(m => m >= minutes))
+                    {
+                        sentMinutes.Add(passed);
+                    }
                     return new WarningTrigger(timerId, appName, minutes);
                 }
             }
