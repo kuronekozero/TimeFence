@@ -67,9 +67,9 @@
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center" />
                         </Border>
-                        <StackPanel VerticalAlignment="Center" Spacing="-2">
+                        <StackPanel VerticalAlignment="Center" Spacing="0">
                             <TextBlock Text="Activity" FontSize="19" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock Text="Blocker" FontSize="19" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+                            <TextBlock Text="Blocker" FontSize="19" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,-3,0,0" />
                         </StackPanel>
                     </StackPanel>
 

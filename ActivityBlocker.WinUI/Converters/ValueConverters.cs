@@ -11,7 +11,12 @@ public sealed class BoolToVisibilityConverter : IValueConverter
 
     public object Convert(object value, Type targetType, object parameter, string language)
     {
-        var flag = value is bool b && b;
+        var flag = value switch
+        {
+            bool b => b,
+            string s => !string.IsNullOrWhiteSpace(s),
+            _ => value is not null
+        };
         if (Invert) flag = !flag;
         return flag ? Visibility.Visible : Visibility.Collapsed;
     }

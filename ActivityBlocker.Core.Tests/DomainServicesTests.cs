@@ -146,4 +146,26 @@ public sealed class DomainServicesTests
             if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
         }
     }
+
+    [Fact]
+    public void LocalizationService_CleansLeadingEmojiPrefixesForNonEnglishLocales()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "ab_lang_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(tempDir);
+            File.WriteAllText(Path.Combine(tempDir, "en.json"), """{"nav_dashboard": "🏠 Dashboard"}""");
+            File.WriteAllText(Path.Combine(tempDir, "ru.json"), """{"nav_dashboard": "🏠 Панель"}""");
+
+            var loc = new LocalizationService(tempDir);
+            Assert.Equal("Dashboard", loc.GetClean("nav_dashboard", "Dashboard"));
+
+            loc.SetLanguage("ru");
+            Assert.Equal("Панель", loc.GetClean("nav_dashboard", "Dashboard"));
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
+        }
+    }
 }

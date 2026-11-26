@@ -11,9 +11,13 @@ public sealed partial class TimeLimitWarningWindow : Window
 {
     private const int DwmWindowCornerPreference = 33;
     private const int DwmRoundCorners = 2;
+    private const int SwShowNoActivate = 4;
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(nint hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(nint hWnd, int nCmdShow);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(
@@ -51,13 +55,14 @@ public sealed partial class TimeLimitWarningWindow : Window
 
     public void ShowWithoutStealingFocus()
     {
-        if (AppWindow is not null)
+        var hwnd = WindowNative.GetWindowHandle(this);
+        if (hwnd != nint.Zero)
         {
-            AppWindow.Show(activateWindow: false);
+            _ = ShowWindow(hwnd, SwShowNoActivate);
         }
         else
         {
-            Activate();
+            AppWindow?.Show();
         }
     }
 

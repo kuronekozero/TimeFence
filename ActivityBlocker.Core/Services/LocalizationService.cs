@@ -89,7 +89,7 @@ public sealed class LocalizationService
         while (idx < trimmed.Length)
         {
             var rune = System.Text.Rune.GetRuneAt(trimmed, idx);
-            var cat = System.Globalization.Rune.GetUnicodeCategory(rune);
+            var cat = System.Text.Rune.GetUnicodeCategory(rune);
             var isSymbolOrSpace =
                 cat == System.Globalization.UnicodeCategory.OtherSymbol ||
                 cat == System.Globalization.UnicodeCategory.ModifierSymbol ||

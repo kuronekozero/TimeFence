@@ -1,8 +1,4 @@
 using System.Runtime.InteropServices;
-using Windows.Win32;
-using Windows.Win32.Foundation;
-using Windows.Win32.UI.Input.KeyboardAndMouse;
-using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace ActivityBlocker.WinUI.Services;
 
@@ -12,13 +8,74 @@ namespace ActivityBlocker.WinUI.Services;
 /// </summary>
 public sealed class GlobalInputHookService : IDisposable
 {
+    private const int WhKeyboardLl = 13;
     private const int RestoreHotkeyId = 0x4142;
+    private const uint ModControl = 0x0002;
+    private const uint ModShift = 0x0004;
     private const uint VkA = 0x41;
+    private const uint WmQuit = 0x0012;
+    private const uint WmKeyDown = 0x0100;
+    private const uint WmSysKeyDown = 0x0104;
+    private const uint WmHotkey = 0x0312;
+
+    private delegate nint HookProc(int nCode, nuint wParam, nint lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeMsg
+    {
+        public nint Hwnd;
+        public uint Message;
+        public nuint WParam;
+        public nint LParam;
+        public uint Time;
+        public NativePoint Pt;
+        public uint LPrivate;
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint GetModuleHandle(string? lpModuleName);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool RegisterHotKey(nint hWnd, int id, uint fsModifiers, uint vk);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnregisterHotKey(nint hWnd, int id);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern nint SetWindowsHookEx(int idHook, HookProc lpfn, nint hMod, uint dwThreadId);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnhookWindowsHookEx(nint hhk);
+
+    [DllImport("user32.dll")]
+    private static extern nint CallNextHookEx(nint hhk, int nCode, nuint wParam, nint lParam);
+
+    [DllImport("user32.dll")]
+    private static extern int GetMessage(out NativeMsg lpMsg, nint hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
+
+    [DllImport("user32.dll")]
+    private static extern bool TranslateMessage(in NativeMsg lpMsg);
+
+    [DllImport("user32.dll")]
+    private static extern nint DispatchMessage(in NativeMsg lpMsg);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool PostThreadMessage(uint idThread, uint msg, nuint wParam, nint lParam);
 
     private Thread? _hookThread;
     private uint _hookThreadId;
-    private HHOOK _keyboardHook;
-    private HOOKPROC? _hookProcDelegate;
+    private nint _keyboardHook;
+    private HookProc? _hookProcDelegate;
     private long _lastKeyboardActivityTicks = DateTimeOffset.UtcNow.Ticks;
     private volatile bool _disposed;
 
@@ -43,53 +100,53 @@ public sealed class GlobalInputHookService : IDisposable
         _hookThread.Start();
     }
 
-    private unsafe void RunMessageLoop()
+    private void RunMessageLoop()
     {
-        _hookThreadId = PInvoke.GetCurrentThreadId();
+        _hookThreadId = GetCurrentThreadId();
 
         // Register global restore hotkey: Ctrl + Shift + A
-        _ = PInvoke.RegisterHotKey(
-            HWND.Null,
+        _ = RegisterHotKey(
+            nint.Zero,
             RestoreHotkeyId,
-            HOT_KEY_MODIFIERS.MOD_CONTROL | HOT_KEY_MODIFIERS.MOD_SHIFT,
+            ModControl | ModShift,
             VkA);
 
         _hookProcDelegate = KeyboardHookCallback;
-        var moduleHandle = PInvoke.GetModuleHandle((PCWSTR)null);
-        _keyboardHook = PInvoke.SetWindowsHookEx(
-            WINDOWS_HOOK_ID.WH_KEYBOARD_LL,
+        var moduleHandle = GetModuleHandle(null);
+        _keyboardHook = SetWindowsHookEx(
+            WhKeyboardLl,
             _hookProcDelegate,
-            new HINSTANCE(moduleHandle.DangerousGetHandle()),
+            moduleHandle,
             0);
 
-        while (PInvoke.GetMessage(out var msg, HWND.Null, 0, 0) > 0)
+        while (GetMessage(out var msg, nint.Zero, 0, 0) > 0)
         {
-            if (msg.message == PInvoke.WM_HOTKEY && (int)msg.wParam.Value == RestoreHotkeyId)
+            if (msg.Message == WmHotkey && (int)msg.WParam == RestoreHotkeyId)
             {
                 RestoreShortcutPressed?.Invoke(this, EventArgs.Empty);
             }
 
-            PInvoke.TranslateMessage(in msg);
-            PInvoke.DispatchMessage(in msg);
+            _ = TranslateMessage(in msg);
+            _ = DispatchMessage(in msg);
         }
 
-        if (_keyboardHook != HHOOK.Null)
+        if (_keyboardHook != nint.Zero)
         {
-            PInvoke.UnhookWindowsHookEx(_keyboardHook);
-            _keyboardHook = HHOOK.Null;
+            _ = UnhookWindowsHookEx(_keyboardHook);
+            _keyboardHook = nint.Zero;
         }
 
-        PInvoke.UnregisterHotKey(HWND.Null, RestoreHotkeyId);
+        _ = UnregisterHotKey(nint.Zero, RestoreHotkeyId);
     }
 
-    private LRESULT KeyboardHookCallback(int nCode, WPARAM wParam, LPARAM lParam)
+    private nint KeyboardHookCallback(int nCode, nuint wParam, nint lParam)
     {
-        if (nCode >= 0 && (wParam.Value == PInvoke.WM_KEYDOWN || wParam.Value == PInvoke.WM_SYSKEYDOWN))
+        if (nCode >= 0 && (wParam == WmKeyDown || wParam == WmSysKeyDown))
         {
             Interlocked.Exchange(ref _lastKeyboardActivityTicks, DateTimeOffset.UtcNow.Ticks);
         }
 
-        return PInvoke.CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
+        return CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
     }
 
     public void Dispose()
@@ -102,7 +159,7 @@ public sealed class GlobalInputHookService : IDisposable
         _disposed = true;
         if (_hookThreadId != 0)
         {
-            PInvoke.PostThreadMessage(_hookThreadId, PInvoke.WM_QUIT, 0, 0);
+            _ = PostThreadMessage(_hookThreadId, WmQuit, 0, 0);
         }
 
         _hookThread?.Join(500);
