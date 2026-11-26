@@ -1,0 +1,196 @@
+<Page
+    x:Class="ActivityBlocker.WinUI.Views.ActivitiesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converters="using:ActivityBlocker.WinUI.Converters"
+    xmlns:vm="using:ActivityBlocker.WinUI.ViewModels"
+    Background="Transparent">
+
+    <Page.Resources>
+        <converters:HexStringToBrushConverter x:Key="HexToBrushConverter" />
+    </Page.Resources>
+
+    <Grid Padding="32,24,32,24" RowSpacing="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Page Title -->
+        <StackPanel Grid.Row="0" Spacing="4">
+            <TextBlock Text="{x:Bind ViewModel.PageTitleText, Mode=OneWay}" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock
+                Text="{x:Bind ViewModel.PageSubtitleText, Mode=OneWay}"
+                Style="{StaticResource PageSubtitleStyle}" />
+        </StackPanel>
+
+        <!-- 3 Stat Cards -->
+        <Grid Grid.Row="1" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource SurfaceCardStyle}" Padding="18,14">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="EVENTS DETECTED" Style="{StaticResource EyebrowLabelStyle}" />
+                    <TextBlock
+                        Text="{x:Bind ViewModel.EventsDetectedCount, Mode=OneWay}"
+                        FontSize="24"
+                        FontWeight="Bold"
+                        Foreground="{StaticResource SuccessGreenBrush}" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" Padding="18,14">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="AUTO-SCROLL" Style="{StaticResource EyebrowLabelStyle}" />
+                    <TextBlock
+                        Text="{x:Bind ViewModel.AutoScrollValueText, Mode=OneWay}"
+                        FontSize="24"
+                        FontWeight="Bold"
+                        Foreground="{StaticResource BrandPrimaryBrush}" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource SurfaceCardStyle}" Padding="18,14">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="SESSION STARTED" Style="{StaticResource EyebrowLabelStyle}" />
+                    <TextBlock
+                        Text="{x:Bind ViewModel.SessionStartedTime, Mode=OneWay}"
+                        FontSize="24"
+                        FontWeight="Bold"
+                        Foreground="{StaticResource AccentMutedPurpleBrush}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Log Table Card -->
+        <Border Grid.Row="2" Style="{StaticResource SurfaceCardStyle}" Padding="20,16">
+            <Grid RowSpacing="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Card Title & Live Pill -->
+                <Grid Grid.Row="0">
+                    <TextBlock
+                        Text="Recent events"
+                        FontSize="17"
+                        FontWeight="Bold"
+                        Foreground="{StaticResource TextPrimaryBrush}"
+                        VerticalAlignment="Center" />
+                    <Border
+                        Background="{StaticResource SuccessBgBrush}"
+                        CornerRadius="13"
+                        Padding="14,5"
+                        HorizontalAlignment="Right">
+                        <TextBlock
+                            Text="{x:Bind ViewModel.LiveBadgeText, Mode=OneWay}"
+                            FontSize="11"
+                            FontWeight="SemiBold"
+                            Foreground="{StaticResource SuccessGreenBrush}" />
+                    </Border>
+                </Grid>
+
+                <!-- Action Toolbar -->
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10">
+                    <Button
+                        Content="Clear log"
+                        Style="{StaticResource SubtleNeutralButtonStyle}"
+                        Command="{x:Bind ViewModel.ClearLogCommand}" />
+                    <Button
+                        Content="{x:Bind ViewModel.AutoScrollButtonText, Mode=OneWay}"
+                        Style="{StaticResource OutlineBlueButtonStyle}"
+                        Command="{x:Bind ViewModel.ToggleAutoScrollCommand}" />
+                    <Button
+                        Content="Export log"
+                        Style="{StaticResource OutlineBlueButtonStyle}"
+                        Click="ExportLogButton_Click" />
+                </StackPanel>
+
+                <!-- Table Column Headers -->
+                <Grid
+                    Grid.Row="2"
+                    Padding="12,10,12,6"
+                    BorderBrush="{StaticResource BorderHairlineBrush}"
+                    BorderThickness="0,1,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="140" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Column="0" Text="TIME" Style="{StaticResource EyebrowLabelStyle}" FontSize="10" />
+                    <TextBlock Grid.Column="1" Text="EVENT" Style="{StaticResource EyebrowLabelStyle}" FontSize="10" />
+                    <TextBlock Grid.Column="2" Text="STATUS" Style="{StaticResource EyebrowLabelStyle}" FontSize="10" HorizontalAlignment="Right" />
+                </Grid>
+
+                <!-- Event Rows -->
+                <ListView
+                    x:Name="LogsListView"
+                    Grid.Row="3"
+                    ItemsSource="{x:Bind ViewModel.Rows}"
+                    SelectionMode="None">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Margin" Value="0" />
+                            <Setter Property="MinHeight" Value="42" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ActivityRowViewModel">
+                            <Border Background="{StaticResource SurfaceHoverBrush}" CornerRadius="5" Padding="12,8" Margin="0,2">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="140" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        Text="{x:Bind TimestampText}"
+                                        Style="{StaticResource MonospaceTimeStyle}"
+                                        VerticalAlignment="Center" />
+
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Text="{x:Bind Message}"
+                                        FontSize="13"
+                                        FontWeight="Medium"
+                                        Foreground="{StaticResource TextSecondaryBrush}"
+                                        VerticalAlignment="Center"
+                                        TextTrimming="CharacterEllipsis" />
+
+                                    <Border
+                                        Grid.Column="2"
+                                        Background="{x:Bind BadgeBgHex, Converter={StaticResource HexToBrushConverter}}"
+                                        CornerRadius="13"
+                                        Padding="14,4"
+                                        MinWidth="110"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center">
+                                        <TextBlock
+                                            Text="{x:Bind BadgeText}"
+                                            Foreground="{x:Bind BadgeFgHex, Converter={StaticResource HexToBrushConverter}}"
+                                            FontSize="11"
+                                            FontWeight="SemiBold"
+                                            HorizontalAlignment="Center" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
+        </Border>
+    </Grid>
+</Page>

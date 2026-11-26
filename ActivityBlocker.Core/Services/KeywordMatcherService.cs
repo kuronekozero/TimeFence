@@ -1,0 +1,97 @@
+using ActivityBlocker.Core.Models;
+
+namespace ActivityBlocker.Core.Services;
+
+public sealed class KeywordMatcherService
+{
+    public static readonly HashSet<string> ProtectedSelfProgramNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ActivityBlocker.exe",
+        "ActivityBlocker.WinUI.exe",
+        "ActivityBlockerWatchdog.exe",
+        "ActivityBlocker.Watchdog.exe"
+    };
+
+    public bool IsProtectedSelfProgram(string appName)
+    {
+        if (string.IsNullOrWhiteSpace(appName)) return false;
+        return ProtectedSelfProgramNames.Contains(Path.GetFileName(appName.Trim()));
+    }
+
+    public bool ShouldTrackTimer(KeywordRuleConfig? config, string? windowTitle)
+    {
+        if (config is null || !config.Enabled || config.Keywords.Count == 0)
+        {
+            return true;
+        }
+
+        var comparison = config.CaseSensitive
+            ? StringComparison.Ordinal
+            : StringComparison.OrdinalIgnoreCase;
+
+        var title = windowTitle ?? string.Empty;
+        var hasMatch = config.Keywords.Any(kw =>
+            !string.IsNullOrWhiteSpace(kw) &&
+            title.Contains(kw, comparison));
+
+        return config.ReverseMatching ? !hasMatch : hasMatch;
+    }
+
+    public bool ShouldBlockApplicationNow(KeywordRuleConfig? config, string? windowTitle)
+    {
+        if (config is null || !config.Enabled || config.Keywords.Count == 0)
+        {
+            return true;
+        }
+
+        if (config.BlockMode == KeywordBlockMode.FullApp)
+        {
+            return true;
+        }
+
+        return ShouldTrackTimer(config, windowTitle);
+    }
+
+    public string BuildTimerDisplayName(
+        string appName,
+        KeywordRuleConfig? keywordConfig,
+        BackgroundDetectionConfig? backgroundConfig)
+    {
+        var tags = new List<string>();
+
+        if (backgroundConfig?.Enabled == true)
+        {
+            tags.Add("BG");
+        }
+
+        if (keywordConfig?.Enabled == true && keywordConfig.Keywords.Count > 0)
+        {
+            var first = keywordConfig.Keywords[0];
+            if (first.Length > 12) first = first[..12];
+            var extra = keywordConfig.Keywords.Count - 1;
+            tags.Add(extra > 0 ? $"kw:{first}+{extra}" : $"kw:{first}");
+        }
+
+        return tags.Count > 0
+            ? $"{appName} [{string.Join(", ", tags)}]"
+            : appName;
+    }
+
+    public static string FormatBudgetDuration(double totalSeconds)
+    {
+        var safe = Math.Max(0, (int)Math.Floor(totalSeconds));
+        var hours = safe / 3600;
+        var minutes = (safe % 3600) / 60;
+        var seconds = safe % 60;
+
+        if (hours > 0)
+        {
+            return $"{hours} h {minutes:D2} m";
+        }
+        if (minutes > 0)
+        {
+            return $"{minutes} m";
+        }
+        return $"{seconds} s";
+    }
+}

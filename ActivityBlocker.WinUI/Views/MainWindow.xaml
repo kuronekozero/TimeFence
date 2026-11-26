@@ -1,0 +1,230 @@
+<Window
+    x:Class="ActivityBlocker.WinUI.Views.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="ActivityBlocker">
+
+    <Grid Background="{StaticResource SurfaceWhiteBrush}" RequestedTheme="Light">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="39" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Custom Title Bar (39px) -->
+        <Grid
+            x:Name="AppTitleBar"
+            Grid.Row="0"
+            Background="{StaticResource SurfaceWhiteBrush}"
+            Padding="12,0">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Border Width="21" Height="21" CornerRadius="6" Background="{StaticResource BrandPrimaryBrush}">
+                    <TextBlock
+                        Text="A"
+                        FontSize="13"
+                        FontWeight="Bold"
+                        Foreground="#FFFFFF"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center" />
+                </Border>
+                <TextBlock
+                    Text="ActivityBlocker"
+                    FontSize="14"
+                    FontWeight="Medium"
+                    Foreground="{StaticResource TextSecondaryBrush}"
+                    VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Main Shell Body -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="249" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Navigation Sidebar (#F8FAFC) -->
+            <Border
+                Grid.Column="0"
+                Background="{StaticResource SurfaceSubtleBrush}"
+                BorderBrush="{StaticResource BorderHairlineBrush}"
+                BorderThickness="0,0,1,0">
+                <Grid Padding="12,20,12,16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Brand Lockup -->
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Margin="6,0,0,22">
+                        <Border Width="34" Height="34" CornerRadius="9" Background="{StaticResource BrandPrimaryBrush}">
+                            <TextBlock
+                                Text="A"
+                                FontSize="20"
+                                FontWeight="Bold"
+                                Foreground="#FFFFFF"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center" Spacing="-2">
+                            <TextBlock Text="Activity" FontSize="19" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+                            <TextBlock Text="Blocker" FontSize="19" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Workspace Label -->
+                    <TextBlock
+                        Grid.Row="1"
+                        Text="WORKSPACE"
+                        FontSize="11"
+                        FontWeight="Bold"
+                        CharacterSpacing="100"
+                        Foreground="{StaticResource TextCaptionBrush}"
+                        Margin="12,0,0,10" />
+
+                    <!-- 5 Navigation Items -->
+                    <StackPanel Grid.Row="2" Spacing="4">
+                        <Button
+                            x:Name="NavDashboardButton"
+                            Tag="Dashboard"
+                            Click="NavButton_Click"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Height="40"
+                            Padding="0"
+                            CornerRadius="8"
+                            BorderThickness="0">
+                            <Grid HorizontalAlignment="Stretch" Width="224">
+                                <Border x:Name="IndicatorDashboard" Width="3" Height="26" CornerRadius="2" Background="{StaticResource BrandPrimaryBrush}" HorizontalAlignment="Left" />
+                                <StackPanel Orientation="Horizontal" Spacing="13" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <Border x:Name="ChipDashboard" Width="20" Height="20" CornerRadius="10" Background="{StaticResource BrandPrimaryBrush}">
+                                        <TextBlock x:Name="ChipTextDashboard" Text="D" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock x:Name="LabelDashboard" Text="{x:Bind ViewModel.NavDashboardLabel, Mode=OneWay}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource BrandPrimaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <Button
+                            x:Name="NavSchedulerButton"
+                            Tag="Scheduler"
+                            Click="NavButton_Click"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Height="40"
+                            Padding="0"
+                            CornerRadius="8"
+                            BorderThickness="0">
+                            <Grid HorizontalAlignment="Stretch" Width="224">
+                                <Border x:Name="IndicatorScheduler" Width="3" Height="26" CornerRadius="2" Background="{StaticResource BrandPrimaryBrush}" HorizontalAlignment="Left" Visibility="Collapsed" />
+                                <StackPanel Orientation="Horizontal" Spacing="13" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <Border x:Name="ChipScheduler" Width="20" Height="20" CornerRadius="10" Background="{StaticResource IconChipBrush}">
+                                        <TextBlock x:Name="ChipTextScheduler" Text="S" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock x:Name="LabelScheduler" Text="{x:Bind ViewModel.NavSchedulerLabel, Mode=OneWay}" FontSize="15" FontWeight="Medium" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <Button
+                            x:Name="NavActivitiesButton"
+                            Tag="Activities"
+                            Click="NavButton_Click"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Height="40"
+                            Padding="0"
+                            CornerRadius="8"
+                            BorderThickness="0">
+                            <Grid HorizontalAlignment="Stretch" Width="224">
+                                <Border x:Name="IndicatorActivities" Width="3" Height="26" CornerRadius="2" Background="{StaticResource BrandPrimaryBrush}" HorizontalAlignment="Left" Visibility="Collapsed" />
+                                <StackPanel Orientation="Horizontal" Spacing="13" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <Border x:Name="ChipActivities" Width="20" Height="20" CornerRadius="10" Background="{StaticResource IconChipBrush}">
+                                        <TextBlock x:Name="ChipTextActivities" Text="A" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock x:Name="LabelActivities" Text="{x:Bind ViewModel.NavActivitiesLabel, Mode=OneWay}" FontSize="15" FontWeight="Medium" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <Button
+                            x:Name="NavSettingsButton"
+                            Tag="Settings"
+                            Click="NavButton_Click"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Height="40"
+                            Padding="0"
+                            CornerRadius="8"
+                            BorderThickness="0">
+                            <Grid HorizontalAlignment="Stretch" Width="224">
+                                <Border x:Name="IndicatorSettings" Width="3" Height="26" CornerRadius="2" Background="{StaticResource BrandPrimaryBrush}" HorizontalAlignment="Left" Visibility="Collapsed" />
+                                <StackPanel Orientation="Horizontal" Spacing="13" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <Border x:Name="ChipSettings" Width="20" Height="20" CornerRadius="10" Background="{StaticResource IconChipBrush}">
+                                        <TextBlock x:Name="ChipTextSettings" Text="⚙" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock x:Name="LabelSettings" Text="{x:Bind ViewModel.NavSettingsLabel, Mode=OneWay}" FontSize="15" FontWeight="Medium" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <Button
+                            x:Name="NavAboutButton"
+                            Tag="About"
+                            Click="NavButton_Click"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Height="40"
+                            Padding="0"
+                            CornerRadius="8"
+                            BorderThickness="0">
+                            <Grid HorizontalAlignment="Stretch" Width="224">
+                                <Border x:Name="IndicatorAbout" Width="3" Height="26" CornerRadius="2" Background="{StaticResource BrandPrimaryBrush}" HorizontalAlignment="Left" Visibility="Collapsed" />
+                                <StackPanel Orientation="Horizontal" Spacing="13" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <Border x:Name="ChipAbout" Width="20" Height="20" CornerRadius="10" Background="{StaticResource IconChipBrush}">
+                                        <TextBlock x:Name="ChipTextAbout" Text="i" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock x:Name="LabelAbout" Text="{x:Bind ViewModel.NavAboutLabel, Mode=OneWay}" FontSize="15" FontWeight="Medium" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Bottom PROTECTION Status Card -->
+                    <StackPanel Grid.Row="3" Spacing="10">
+                        <Border Style="{StaticResource SurfaceCardStyle}" Padding="14,12">
+                            <StackPanel Spacing="6">
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Ellipse
+                                        x:Name="ProtectionStatusDot"
+                                        Width="10"
+                                        Height="10"
+                                        Fill="{StaticResource SuccessGreenBrush}" />
+                                    <TextBlock Text="{x:Bind ViewModel.ProtectionEyebrowLabel, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" FontSize="11" />
+                                </StackPanel>
+                                <TextBlock
+                                    x:Name="ProtectionStatusLabel"
+                                    Text="{x:Bind ViewModel.ProtectionStatusText, Mode=OneWay}"
+                                    FontSize="14"
+                                    FontWeight="SemiBold"
+                                    Foreground="{StaticResource TextPrimaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock
+                            Text="Windows desktop"
+                            FontSize="11"
+                            Foreground="{StaticResource TextCaptionBrush}"
+                            Margin="12,0,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Active Content Viewport -->
+            <ContentPresenter
+                x:Name="PageContentHost"
+                Grid.Column="1"
+                Background="{StaticResource SurfaceWhiteBrush}" />
+        </Grid>
+    </Grid>
+</Window>

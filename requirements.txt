@@ -1,9 +1,0 @@
-customtkinter
-psutil
-requests
-pywin32
-pynput
-cryptography
-Pillow
-pystray
-tkcalendar

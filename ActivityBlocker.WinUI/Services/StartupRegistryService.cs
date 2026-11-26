@@ -1,0 +1,47 @@
+using Microsoft.Win32;
+
+namespace ActivityBlocker.WinUI.Services;
+
+public sealed class StartupRegistryService
+{
+    private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string ValueName = "ActivityBlocker";
+
+    public bool IsEnabled()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: false);
+            return key?.GetValue(ValueName) is string val && !string.IsNullOrWhiteSpace(val);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public void SetEnabled(bool enabled)
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true)
+                ?? Registry.CurrentUser.CreateSubKey(RunKeyPath, writable: true);
+            if (key is null) return;
+
+            if (enabled)
+            {
+                var exePath = Environment.ProcessPath
+                    ?? Path.Combine(AppContext.BaseDirectory, "ActivityBlocker.WinUI.exe");
+                key.SetValue(ValueName, $"\"{exePath}\" --start-in-tray", RegistryValueKind.String);
+            }
+            else
+            {
+                key.DeleteValue(ValueName, throwOnMissingValue: false);
+            }
+        }
+        catch
+        {
+            // Ignore registry permission issues gracefully
+        }
+    }
+}
