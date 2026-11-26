@@ -1,14 +1,22 @@
 import React from 'react';
 import type { DialogRequest } from '../types';
 
+type TranslateFn = (
+  key: string,
+  fallback?: string,
+  params?: Record<string, string | number>
+) => string;
+
 interface CustomDialogModalProps {
   dialog: DialogRequest | null;
   onClose: () => void;
+  tc: TranslateFn;
 }
 
 export const CustomDialogModal: React.FC<CustomDialogModalProps> = ({
   dialog,
   onClose,
+  tc,
 }) => {
   if (!dialog) return null;
 
@@ -64,7 +72,7 @@ export const CustomDialogModal: React.FC<CustomDialogModalProps> = ({
               onClick={handleCancel}
               className="px-4 h-9 rounded-[8px] bg-[#F8FAFC] border border-[#E4E7EC] hover:bg-[#EEF2F6] text-[#344054] font-semibold text-[12px] transition-colors cursor-pointer"
             >
-              {dialog.cancelLabel || 'Cancel'}
+              {dialog.cancelLabel || tc('cancel_button', 'Cancel')}
             </button>
           )}
 

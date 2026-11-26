@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="ActivityBlocker">
 
-    <Grid Background="{StaticResource SurfaceWhiteBrush}" RequestedTheme="Light">
+    <Grid x:Name="RootShellGrid" Background="{StaticResource SurfaceWhiteBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="39" />
             <RowDefinition Height="*" />
@@ -27,7 +27,7 @@
                         VerticalAlignment="Center" />
                 </Border>
                 <TextBlock
-                    Text="ActivityBlocker"
+                    Text="{x:Bind ViewModel.WindowTitleText, Mode=OneWay}"
                     FontSize="14"
                     FontWeight="Medium"
                     Foreground="{StaticResource TextSecondaryBrush}"
@@ -42,7 +42,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- Left Navigation Sidebar (#F8FAFC) -->
+            <!-- Left Navigation Sidebar -->
             <Border
                 Grid.Column="0"
                 Background="{StaticResource SurfaceSubtleBrush}"
@@ -76,7 +76,7 @@
                     <!-- Workspace Label -->
                     <TextBlock
                         Grid.Row="1"
-                        Text="WORKSPACE"
+                        Text="{x:Bind ViewModel.WorkspaceEyebrowLabel, Mode=OneWay}"
                         FontSize="11"
                         FontWeight="Bold"
                         CharacterSpacing="100"
@@ -212,7 +212,7 @@
                             </StackPanel>
                         </Border>
                         <TextBlock
-                            Text="Windows desktop"
+                            Text="{x:Bind ViewModel.FooterPlatformLabel, Mode=OneWay}"
                             FontSize="11"
                             Foreground="{StaticResource TextCaptionBrush}"
                             Margin="12,0,0,0" />

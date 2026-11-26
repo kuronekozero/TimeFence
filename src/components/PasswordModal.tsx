@@ -1,5 +1,11 @@
 import React, { useState } from 'react';
 
+type TranslateFn = (
+  key: string,
+  fallback?: string,
+  params?: Record<string, string | number>
+) => string;
+
 interface PasswordModalProps {
   isOpen: boolean;
   title: string;
@@ -8,7 +14,7 @@ interface PasswordModalProps {
   errorMessage?: string | null;
   onSubmit: (password: string) => void;
   onCancel?: () => void;
-  t: (key: string, params?: Record<string, string | number>) => string;
+  tc: TranslateFn;
 }
 
 export const PasswordModal: React.FC<PasswordModalProps> = ({
@@ -19,6 +25,7 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
   errorMessage,
   onSubmit,
   onCancel,
+  tc,
 }) => {
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
@@ -39,17 +46,17 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
             A
           </div>
           <h2 className="text-[18px] font-bold text-[#182230]">
-            {title || 'Unlock ActivityBlocker'}
+            {title || tc('unlock_title_default', 'Unlock ActivityBlocker')}
           </h2>
         </div>
 
         <p className="text-[13px] text-[#667085] mb-5">
-          {prompt || 'Enter your password to continue.'}
+          {prompt || tc('unlock_prompt_launch', 'Enter your password to continue.')}
         </p>
 
         <form onSubmit={handleSubmit}>
           <label className="block text-[10px] font-bold uppercase tracking-[0.8px] text-[#667085] mb-1.5">
-            PASSWORD
+            {tc('unlock_password_eyebrow', 'PASSWORD')}
           </label>
           <div className="bg-[#F8FAFC] border border-[#E4E7EC] rounded-[8px] px-3.5 h-[42px] mb-4 flex items-center gap-2 focus-within:border-[#2563EB]">
             <input
@@ -64,9 +71,10 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
               type="button"
               onClick={() => setVisible((v) => !v)}
               className="text-[#667085] hover:text-[#182230] text-[13px] font-semibold cursor-pointer"
-              title="Toggle visibility"
             >
-              {visible ? 'Hide' : 'Show'}
+              {visible
+                ? tc('hide_button', 'Hide')
+                : tc('show_button', 'Show')}
             </button>
           </div>
 
@@ -86,20 +94,20 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
                 }}
                 className="px-6 h-9 rounded-[8px] bg-[#F8FAFC] border border-[#E4E7EC] hover:bg-[#EEF2F6] text-[#344054] font-semibold text-[12px] transition-colors cursor-pointer"
               >
-                Cancel
+                {tc('cancel_button', 'Cancel')}
               </button>
             )}
             <button
               type="submit"
               className="px-7 h-9 rounded-[8px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[12px] transition-colors cursor-pointer"
             >
-              Continue
+              {tc('unlock_continue_button', 'Continue')}
             </button>
           </div>
         </form>
 
         <div className="mt-5 text-[11px] text-[#98A2B3]">
-          Used for app unlock and password verification.
+          {tc('unlock_footer_note', 'Used for app unlock and password verification.')}
         </div>
       </div>
     </div>

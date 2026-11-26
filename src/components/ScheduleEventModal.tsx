@@ -6,6 +6,12 @@ import {
   normalizeTimeInput,
 } from '../utils/formatters';
 
+type TranslateFn = (
+  key: string,
+  fallback?: string,
+  params?: Record<string, string | number>
+) => string;
+
 interface ScheduleEventModalProps {
   isOpen: boolean;
   trackedApps: string[];
@@ -30,10 +36,19 @@ interface ScheduleEventModalProps {
     message: string,
     type?: 'info' | 'warning' | 'error'
   ) => void;
-  t: (key: string, params?: Record<string, string | number>) => string;
+  tc: TranslateFn;
 }
 
-const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const DAY_LETTER_KEYS = [
+  'day_letter_mon',
+  'day_letter_tue',
+  'day_letter_wed',
+  'day_letter_thu',
+  'day_letter_fri',
+  'day_letter_sat',
+  'day_letter_sun',
+];
+const DAY_LETTER_FALLBACKS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
   isOpen,
@@ -46,6 +61,7 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
   onSave,
   onDelete,
   onShowAlert,
+  tc,
 }) => {
   const [selectedApps, setSelectedApps] = useState<string[]>(['']);
   const [date, setDate] = useState('');
@@ -109,8 +125,12 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
     if (file) {
       if (isProtectedSelfApp(file.name)) {
         onShowAlert(
-          'Protected application',
-          `Cannot schedule block for ${file.name}.`,
+          tc('error_title', 'Error'),
+          tc(
+            'cannot_block_self_error',
+            `Cannot block ${file.name}.`,
+            { app_name: file.name }
+          ),
           'error'
         );
       } else {
@@ -134,13 +154,21 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
       new Set(selectedApps.map((a) => a.trim()).filter(Boolean))
     );
     if (validApps.length === 0) {
-      onShowAlert('Application required', 'Please select at least one application.', 'error');
+      onShowAlert(
+        tc('error_title', 'Error'),
+        tc('select_one_app_error', 'Please select at least one application.'),
+        'error'
+      );
       return;
     }
 
     for (const app of validApps) {
       if (isProtectedSelfApp(app)) {
-        onShowAlert('Protected application', `Cannot block ${app}.`, 'error');
+        onShowAlert(
+          tc('error_title', 'Error'),
+          tc('cannot_block_self_error', `Cannot block ${app}.`, { app_name: app }),
+          'error'
+        );
         return;
       }
     }
@@ -151,12 +179,20 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
       normStart = normalizeTimeInput(startTime);
       normEnd = normalizeTimeInput(endTime);
     } catch {
-      onShowAlert('Invalid time', 'Enter times in HH:MM 24-hour format.', 'error');
+      onShowAlert(
+        tc('error_invalid_time_title', 'Invalid time'),
+        tc('time_format_error', 'Enter times in HH:MM 24-hour format.'),
+        'error'
+      );
       return;
     }
 
     if (normStart >= normEnd) {
-      onShowAlert('Invalid range', 'Start time must be earlier than end time.', 'error');
+      onShowAlert(
+        tc('error_invalid_time_title', 'Invalid range'),
+        tc('start_before_end_error', 'Start time must be before end time.'),
+        'error'
+      );
       return;
     }
 
@@ -170,7 +206,14 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
       !repeatEveryday &&
       activeDayIndices.length === 0
     ) {
-      onShowAlert('Select repeat days', 'Choose at least one day of the week.', 'error');
+      onShowAlert(
+        tc('warning_title', 'Warning'),
+        tc(
+          'select_one_day_error',
+          'Choose at least one day of the week.'
+        ),
+        'error'
+      );
       return;
     }
 
@@ -192,12 +235,14 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
         {/* Header */}
         <div className="px-6 py-4 border-b border-[#E4E7EC] flex items-center justify-between shrink-0">
           <h2 className="text-[19px] font-bold text-[#182230]">
-            {existingSchedule ? 'Edit scheduled block' : 'Create scheduled block'}
+            {existingSchedule
+              ? tc('schedule_dialog_edit_header', 'Edit scheduled block')
+              : tc('schedule_dialog_create_header', 'Create scheduled block')}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close schedule editor"
+            aria-label={tc('cancel_button', 'Close')}
             className="text-[22px] leading-none text-[#667085] hover:text-[#182230] px-1 cursor-pointer"
           >
             ×
@@ -210,14 +255,14 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
             {/* Left Box: APPLICATIONS TO BLOCK */}
             <div className="bg-[#F8FAFC] border border-[#E4E7EC] rounded-[9px] p-4 space-y-2.5">
               <div className="text-[11px] font-bold uppercase tracking-[0.6px] text-[#667085]">
-                APPLICATIONS TO BLOCK
+                {tc('apps_to_block_eyebrow', 'APPLICATIONS TO BLOCK')}
               </div>
 
               <div className="space-y-2 max-h-[120px] overflow-y-auto">
                 {selectedApps.map((appVal, idx) => (
                   <div key={idx} className="flex items-center gap-2">
                     <select
-                      aria-label={`Scheduled application ${idx + 1}`}
+                      aria-label={`${tc('app_section_label', 'Application')} ${idx + 1}`}
                       value={appVal}
                       onChange={(e) => {
                         const next = [...selectedApps];
@@ -226,7 +271,9 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                       }}
                       className="flex-1 h-9 px-3 rounded-[6px] bg-white border border-[#E4E7EC] text-[13px] font-medium text-[#344054] focus:outline-none focus:border-[#2563EB]"
                     >
-                      <option value="">Select an application…</option>
+                      <option value="">
+                        {tc('dropdown_placeholder', 'Select an application...')}
+                      </option>
                       {allDropdownApps.map((a) => (
                         <option key={a} value={a}>
                           {getDisplayAppTitle(a)} ({a})
@@ -266,14 +313,14 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                   }
                   className="px-3.5 h-8 rounded-[8px] bg-white border border-[#BFD3FF] hover:bg-[#EFF6FF] text-[#2563EB] font-semibold text-[12px] cursor-pointer"
                 >
-                  + Add app
+                  {tc('add_app_short', '+ Add app')}
                 </button>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   className="px-3.5 h-8 rounded-[8px] bg-white border border-[#E4E7EC] hover:bg-[#EEF2F6] text-[#667085] font-semibold text-[12px] cursor-pointer"
                 >
-                  Browse .exe
+                  {tc('browse_exe_short', 'Browse .exe')}
                 </button>
               </div>
             </div>
@@ -281,16 +328,16 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
             {/* Right Box: DATE & TIME */}
             <div className="bg-[#F8FAFC] border border-[#E4E7EC] rounded-[9px] p-4 space-y-3">
               <div className="text-[11px] font-bold uppercase tracking-[0.6px] text-[#667085]">
-                DATE & TIME
+                {tc('schedule_date_time_eyebrow', 'DATE & TIME')}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-[1.65fr_0.7fr_0.7fr] gap-2.5">
                 <div>
                   <label className="block text-[12px] font-semibold text-[#667085] mb-1">
-                    Date
+                    {tc('schedule_date_label', 'Date')}
                   </label>
                   <input
-                    aria-label="Schedule date"
+                    aria-label={tc('schedule_date_label', 'Date')}
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
@@ -300,10 +347,10 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-[12px] font-semibold text-[#667085] mb-1">
-                    Start
+                    {tc('schedule_start_label', 'Start')}
                   </label>
                   <input
-                    aria-label="Start time"
+                    aria-label={tc('schedule_start_label', 'Start')}
                     type="text"
                     value={startTime}
                     onChange={(e) => setStartTime(e.target.value)}
@@ -313,10 +360,10 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-[12px] font-semibold text-[#667085] mb-1">
-                    End
+                    {tc('schedule_end_label', 'End')}
                   </label>
                   <input
-                    aria-label="End time"
+                    aria-label={tc('schedule_end_label', 'End')}
                     type="text"
                     value={endTime}
                     onChange={(e) => setEndTime(e.target.value)}
@@ -340,7 +387,7 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                     className="w-[18px] h-[18px] rounded accent-[#2563EB] cursor-pointer"
                   />
                   <span className="text-[13px] text-[#344054]">
-                    Repeat this block
+                    {tc('schedule_repeat_checkbox', 'Repeat this block')}
                   </span>
                 </label>
 
@@ -353,7 +400,7 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                       className="w-[18px] h-[18px] rounded accent-[#2563EB] cursor-pointer"
                     />
                     <span className="text-[12px] text-[#344054]">
-                      Every day
+                      {tc('repeat_every_day_short', 'Every day')}
                     </span>
                   </label>
                 )}
@@ -362,14 +409,14 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
               {isRecurring && !repeatEveryday && (
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="text-[12px] font-semibold text-[#667085] w-20">
-                    Repeat on
+                    {tc('repeat_on_label', 'Repeat on')}
                   </span>
                   <div className="flex items-center gap-2">
-                    {DAY_LETTERS.map((letter, idx) => {
+                    {DAY_LETTER_KEYS.map((key, idx) => {
                       const active = repeatDays[idx];
                       return (
                         <button
-                          key={idx}
+                          key={key}
                           type="button"
                           onClick={() => {
                             const next = [...repeatDays];
@@ -382,7 +429,7 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                               : 'bg-white border-[#E4E7EC] text-[#667085] hover:bg-[#F8FAFC]'
                           }`}
                         >
-                          {letter}
+                          {tc(key, DAY_LETTER_FALLBACKS[idx])}
                         </button>
                       );
                     })}
@@ -397,8 +444,11 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
             <div className="bg-[#FEF3F2] border border-[#FECACA] rounded-[9px] p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="text-[13px] font-medium text-[#182230]">
                 {existingSchedule.is_recurring
-                  ? 'Delete only this occurrence or the entire recurring series?'
-                  : 'Are you sure you want to delete this scheduled block?'}
+                  ? tc(
+                      'delete_recurring_prompt',
+                      'This is a recurring event. What would you like to delete?'
+                    )
+                  : tc('confirm_delete_prompt', 'Delete this schedule?')}
               </div>
               <div className="flex items-center gap-2">
                 {existingSchedule.is_recurring ? (
@@ -408,14 +458,14 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                       onClick={() => onDelete(existingSchedule, 'single')}
                       className="px-3.5 h-8 rounded-[8px] bg-[#D92D20] hover:bg-[#B91C1C] text-white font-semibold text-[12px] cursor-pointer"
                     >
-                      This only
+                      {tc('delete_this_only_button', 'This only')}
                     </button>
                     <button
                       type="button"
                       onClick={() => onDelete(existingSchedule, 'all')}
                       className="px-3.5 h-8 rounded-[8px] bg-[#B91C1C] hover:bg-[#991B1B] text-white font-semibold text-[12px] cursor-pointer"
                     >
-                      All recurring
+                      {tc('delete_all_button', 'All recurring')}
                     </button>
                   </>
                 ) : (
@@ -424,7 +474,7 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                     onClick={() => onDelete(existingSchedule, 'single')}
                     className="px-3.5 h-8 rounded-[8px] bg-[#D92D20] hover:bg-[#B91C1C] text-white font-semibold text-[12px] cursor-pointer"
                   >
-                    Confirm delete
+                    {tc('confirm_delete_title', 'Confirm delete')}
                   </button>
                 )}
                 <button
@@ -432,7 +482,7 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                   onClick={() => setShowDeleteConfirm(false)}
                   className="px-3 h-8 rounded-[8px] bg-white border border-[#E4E7EC] text-[#344054] font-semibold text-[12px] cursor-pointer"
                 >
-                  Cancel
+                  {tc('cancel_button', 'Cancel')}
                 </button>
               </div>
             </div>
@@ -446,7 +496,7 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                 onClick={() => setShowDeleteConfirm(true)}
                 className="px-5 h-8 rounded-[8px] bg-[#D92D20] hover:bg-[#B91C1C] text-white font-semibold text-[12px] cursor-pointer"
               >
-                Delete
+                {tc('delete_block_button', 'Delete block')}
               </button>
             )}
             <button
@@ -454,13 +504,15 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
               onClick={onClose}
               className="px-5 h-8 rounded-[8px] bg-[#F8FAFC] border border-[#E4E7EC] hover:bg-[#EEF2F6] text-[#344054] font-semibold text-[12px] cursor-pointer"
             >
-              Cancel
+              {tc('cancel_button', 'Cancel')}
             </button>
             <button
               type="submit"
               className="px-6 h-8 rounded-[8px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[12px] cursor-pointer"
             >
-              {existingSchedule ? 'Save changes' : 'Create block'}
+              {existingSchedule
+                ? tc('save_changes_button', 'Save changes')
+                : tc('create_block_button', 'Create block')}
             </button>
           </div>
         </form>

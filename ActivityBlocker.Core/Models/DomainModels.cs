@@ -63,11 +63,13 @@ public sealed class AppSettings
     public bool PasswordEnabled { get; set; }
     public string? HashedPassword { get; set; }
     public bool NotificationsEnabled { get; set; } = true;
+    public bool WarningWidgetEnabled { get; set; } = true;
     public List<int> NotificationTimesMinutes { get; set; } = new() { 5 };
     public bool SoundEnabled { get; set; } = true;
     public bool DelayEnabled { get; set; }
     public int DelayDurationSeconds { get; set; } = 30;
     public string Language { get; set; } = "en";
+    public bool DarkModeEnabled { get; set; }
     public bool IncludePreviousUsage { get; set; }
     public bool StartWithWindows { get; set; }
     public bool RunInBackground { get; set; } = true;
@@ -102,4 +104,15 @@ public sealed class PersistedAppState
     public Dictionary<string, BackgroundDetectionConfig> BackgroundConfigsByTimer { get; set; } = new();
     public List<ScheduleBlock> Schedules { get; set; } = new();
     public string? LastDailyResetDate { get; set; }
+}
+
+public sealed class ConfigurationBackupBundle
+{
+    public int SchemaVersion { get; set; } = 1;
+    public DateTimeOffset ExportedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public AppSettings Settings { get; set; } = new();
+    public Dictionary<string, AppTimer> Timers { get; set; } = new();
+    public Dictionary<string, KeywordRuleConfig> KeywordRulesByTimer { get; set; } = new();
+    public Dictionary<string, BackgroundDetectionConfig> BackgroundConfigsByTimer { get; set; } = new();
+    public List<ScheduleBlock> Schedules { get; set; } = new();
 }

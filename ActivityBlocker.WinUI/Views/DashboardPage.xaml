@@ -24,7 +24,7 @@
             <!-- Control Card: ADD AN APPLICATION LIMIT -->
             <Border Style="{StaticResource SurfaceCardStyle}" CornerRadius="12" Padding="22,18">
                 <StackPanel Spacing="14">
-                    <TextBlock Text="ADD AN APPLICATION LIMIT" Style="{StaticResource EyebrowLabelStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.AddLimitEyebrowText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" />
 
                     <Grid ColumnSpacing="28">
                         <Grid.ColumnDefinitions>
@@ -35,7 +35,7 @@
 
                         <!-- Col 1: Application selector + Browse -->
                         <StackPanel Grid.Column="0" Spacing="8">
-                            <TextBlock Text="Application" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="{x:Bind ViewModel.ApplicationLabelText, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
                             <ComboBox
                                 ItemsSource="{x:Bind ViewModel.AvailableApps}"
                                 SelectedItem="{x:Bind ViewModel.SelectedApp, Mode=TwoWay}"
@@ -44,7 +44,7 @@
                                 Background="{StaticResource SurfaceSubtleBrush}"
                                 BorderBrush="{StaticResource BorderHairlineBrush}"
                                 CornerRadius="8"
-                                PlaceholderText="Select an application..." />
+                                PlaceholderText="{x:Bind ViewModel.SelectAppPlaceholderText, Mode=OneWay}" />
                             <Button
                                 Content="{x:Bind ViewModel.BrowseButtonText, Mode=OneWay}"
                                 Style="{StaticResource OutlineBlueButtonStyle}"
@@ -55,8 +55,9 @@
 
                         <!-- Col 2: Daily Limit HH:MM:SS -->
                         <StackPanel Grid.Column="1" Spacing="8">
-                            <TextBlock Text="Daily limit" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="{x:Bind ViewModel.DailyLimitLabelText, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
                             <controls:TimeBudgetInput
+                                x:Name="BudgetInput"
                                 Hours="{x:Bind ViewModel.Hours, Mode=TwoWay}"
                                 Minutes="{x:Bind ViewModel.Minutes, Mode=TwoWay}"
                                 Seconds="{x:Bind ViewModel.Seconds, Mode=TwoWay}" />
@@ -106,7 +107,7 @@
                     </Border>
                 </StackPanel>
                 <TextBlock
-                    Text="Manage keyword rules from each app row"
+                    Text="{x:Bind ViewModel.ManageRulesHintText, Mode=OneWay}"
                     FontSize="12"
                     Foreground="{StaticResource TextMutedBrush}"
                     HorizontalAlignment="Right"
@@ -119,10 +120,11 @@
                 Padding="28"
                 Visibility="{x:Bind ViewModel.HasNoActiveLimits, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                 <TextBlock
-                    Text="No application limits set yet. Choose an application above and click 'Set limit' to start monitoring."
+                    Text="{x:Bind ViewModel.EmptyLimitsText, Mode=OneWay}"
                     FontSize="14"
                     Foreground="{StaticResource TextMutedBrush}"
-                    HorizontalAlignment="Center" />
+                    HorizontalAlignment="Center"
+                    TextWrapping="Wrap" />
             </Border>
 
             <!-- Active Limit Rows -->
@@ -221,7 +223,7 @@
                                 <!-- Remove Button -->
                                 <Button
                                     Grid.Column="5"
-                                    Content="Remove"
+                                    Content="{x:Bind RemoveButtonText, Mode=OneWay}"
                                     Tag="{x:Bind TimerId}"
                                     Style="{StaticResource DangerGhostButtonStyle}"
                                     VerticalAlignment="Center"

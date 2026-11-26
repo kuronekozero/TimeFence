@@ -463,7 +463,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
                             timer.AppName,
                             usage.TotalSeconds,
                             timer.LimitSeconds,
-                            Settings.NotificationsEnabled,
+                            Settings.NotificationsEnabled && (Settings.WarningWidgetEnabled || Settings.SoundEnabled),
                             Settings.NotificationTimesMinutes);
 
                         if (warning is not null)
@@ -619,7 +619,100 @@ public sealed class MonitoringCoordinatorService : IDisposable
             PlayWarningSound();
         }
 
-        RunOnUi(() => WarningTriggered?.Invoke(this, args));
+        if (Settings.WarningWidgetEnabled)
+        {
+            RunOnUi(() => WarningTriggered?.Invoke(this, args));
+        }
+    }
+
+    public string ExportConfigurationJson()
+    {
+        lock (_stateLock)
+        {
+            return _stateRepository.ExportBackupJson(State, Settings);
+        }
+    }
+
+    public bool TryImportConfigurationJson(string json, out string? error)
+    {
+        if (!_stateRepository.TryImportBackupJson(json, out var bundle, out error) || bundle is null)
+        {
+            return false;
+        }
+
+        var importedSettings = bundle.Settings;
+        var watchdogAttempted = false;
+        var watchdogConnected = false;
+
+        lock (_stateLock)
+        {
+            var previousWatchdog = Settings.WatchdogEnabled;
+            // Preserve current password hash if backup didn't include one when password was enabled
+            if (importedSettings.PasswordEnabled && string.IsNullOrWhiteSpace(importedSettings.HashedPassword))
+            {
+                importedSettings.PasswordEnabled = false;
+                importedSettings.HashedPassword = null;
+            }
+
+            Settings = importedSettings;
+            _cryptoSettings.SaveSettings(Settings);
+            _delayManager.Configure(Settings.DelayEnabled, Settings.DelayDurationSeconds);
+            _startupRegistry.SetEnabled(Settings.StartWithWindows);
+
+            State.Timers.Clear();
+            State.TimerUsage.Clear();
+            State.KeywordRulesByTimer.Clear();
+            State.BackgroundConfigsByTimer.Clear();
+            State.Schedules.Clear();
+            State.BlockedForToday.Clear();
+
+            foreach (var (id, timer) in bundle.Timers)
+            {
+                State.Timers[id] = timer;
+                State.TimerUsage[id] = new TimerUsageState
+                {
+                    TotalSeconds = 0,
+                    LastUpdate = DateTimeOffset.UtcNow
+                };
+            }
+
+            foreach (var (id, kw) in bundle.KeywordRulesByTimer)
+            {
+                State.KeywordRulesByTimer[id] = kw;
+            }
+
+            foreach (var (id, bg) in bundle.BackgroundConfigsByTimer)
+            {
+                State.BackgroundConfigsByTimer[id] = bg;
+            }
+
+            State.Schedules.AddRange(bundle.Schedules);
+
+            _delayManager.ClearAll();
+            _notificationTracker.ResetAll();
+            _stateRepository.SaveState(State);
+
+            if (Settings.WatchdogEnabled && (!previousWatchdog || !_watchdogClient.IsRunning))
+            {
+                watchdogAttempted = true;
+                watchdogConnected = _watchdogClient.Start();
+            }
+            else if (!Settings.WatchdogEnabled && previousWatchdog)
+            {
+                _watchdogClient.StopCleanly();
+            }
+        }
+
+        if (watchdogAttempted)
+        {
+            AppendLog(
+                watchdogConnected ? "Protection service connected" : "Watchdog service unavailable; monitoring active",
+                watchdogConnected ? ActivityStatusKind.Active : ActivityStatusKind.System);
+        }
+
+        AppendLog("Configuration imported successfully", ActivityStatusKind.Settings);
+        RaiseStateUpdated();
+        return true;
     }
 
     private void PlayWarningSound()

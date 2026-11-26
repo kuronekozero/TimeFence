@@ -7,28 +7,57 @@ import {
   pickScheduleColor,
 } from '../utils/formatters';
 
+type TranslateFn = (
+  key: string,
+  fallback?: string,
+  params?: Record<string, string | number>
+) => string;
+
 interface SchedulerViewProps {
   schedules: ScheduleEvent[];
   onCreateSlotClick: (date: string, startTime: string, endTime: string) => void;
   onEditScheduleClick: (schedule: ScheduleEvent) => void;
-  t: (key: string, params?: Record<string, string | number>) => string;
+  tc: TranslateFn;
 }
 
 const HOUR_HEIGHT = 36;
-const DAY_ABBRS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-const MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
+const DAY_KEYS = [
+  'day_mon_upper',
+  'day_tue_upper',
+  'day_wed_upper',
+  'day_thu_upper',
+  'day_fri_upper',
+  'day_sat_upper',
+  'day_sun_upper',
+];
+const DAY_FALLBACKS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+const MONTH_FULL_KEYS = [
+  'month_jan_full',
+  'month_feb_full',
+  'month_mar_full',
+  'month_apr_full',
+  'month_may_full',
+  'month_jun_full',
+  'month_jul_full',
+  'month_aug_full',
+  'month_sep_full',
+  'month_oct_full',
+  'month_nov_full',
+  'month_dec_full',
+];
+const MONTH_SHORT_KEYS = [
+  'month_jan_short',
+  'month_feb_short',
+  'month_mar_short',
+  'month_apr_short',
+  'month_may_short',
+  'month_jun_short',
+  'month_jul_short',
+  'month_aug_short',
+  'month_sep_short',
+  'month_oct_short',
+  'month_nov_short',
+  'month_dec_short',
 ];
 
 function parseMinutes(hhmm: string): number {
@@ -40,6 +69,7 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
   schedules,
   onCreateSlotClick,
   onEditScheduleClick,
+  tc,
 }) => {
   const [weekStart, setWeekStart] = useState<Date>(() =>
     getMondayOfWeek(new Date())
@@ -67,8 +97,8 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
   const weekEnd = weekDays[6];
   const weekRangeText =
     weekStart.getMonth() === weekEnd.getMonth()
-      ? `${weekStart.getDate()} – ${weekEnd.getDate()} ${MONTH_NAMES[weekEnd.getMonth()]} ${weekEnd.getFullYear()}`
-      : `${weekStart.getDate()} ${MONTH_NAMES[weekStart.getMonth()].slice(0, 3)} – ${weekEnd.getDate()} ${MONTH_NAMES[weekEnd.getMonth()].slice(0, 3)} ${weekEnd.getFullYear()}`;
+      ? `${weekStart.getDate()} – ${weekEnd.getDate()} ${tc(MONTH_FULL_KEYS[weekEnd.getMonth()], '')} ${weekEnd.getFullYear()}`
+      : `${weekStart.getDate()} ${tc(MONTH_SHORT_KEYS[weekStart.getMonth()], '')} – ${weekEnd.getDate()} ${tc(MONTH_SHORT_KEYS[weekEnd.getMonth()], '')} ${weekEnd.getFullYear()}`;
 
   const todayIso = formatIsoDate(now);
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
@@ -80,10 +110,13 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
       {/* Page Header */}
       <div className="mb-4 shrink-0">
         <h1 className="text-[28px] font-bold text-[#182230] leading-tight">
-          Scheduler
+          {tc('nav_scheduler', 'Scheduler')}
         </h1>
         <p className="text-[14px] text-[#667085] mt-1">
-          Click an empty time slot to create a block. Select a block to edit it.
+          {tc(
+            'scheduler_instructions',
+            'Click an empty time slot to create a block. Select a block to edit it.'
+          )}
         </p>
       </div>
 
@@ -98,7 +131,7 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
           }}
           className="px-4 h-9 rounded-[8px] bg-[#F8FAFC] border border-[#E4E7EC] hover:bg-[#EEF2F6] text-[#344054] font-semibold text-[13px] transition-colors cursor-pointer"
         >
-          ‹ Previous
+          ‹ {tc('scheduler_prev_week', 'Previous')}
         </button>
 
         <div className="text-[16px] font-semibold text-[#182230]">
@@ -114,7 +147,7 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
           }}
           className="px-4 h-9 rounded-[8px] bg-[#F8FAFC] border border-[#E4E7EC] hover:bg-[#EEF2F6] text-[#344054] font-semibold text-[13px] transition-colors cursor-pointer"
         >
-          Next ›
+          {tc('scheduler_next_week', 'Next')} ›
         </button>
       </div>
 
@@ -134,7 +167,7 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
                     className="flex flex-col items-center justify-center border-r border-[#E4E7EC] last:border-r-0"
                   >
                     <span className="text-[11px] font-bold tracking-[0.8px] text-[#667085] leading-tight">
-                      {DAY_ABBRS[idx]}
+                      {tc(DAY_KEYS[idx], DAY_FALLBACKS[idx])}
                     </span>
                     <span
                       className={`text-[14px] font-bold leading-tight mt-0.5 ${
@@ -185,18 +218,20 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
                           ? '23:59'
                           : `${String(endHour).padStart(2, '0')}:00`;
                       return (
-                        <div
+                        <button
                           key={hour}
+                          type="button"
+                          aria-label={`${dateIso} ${startStr}`}
                           style={{ height: `${HOUR_HEIGHT}px` }}
                           onClick={() =>
                             onCreateSlotClick(dateIso, startStr, endStr)
                           }
-                          className="border-b border-[#EEF1F5] hover:bg-[#EFF6FF]/60 transition-colors cursor-pointer"
+                          className="w-full block border-b border-[#EEF1F5] hover:bg-[#EFF6FF]/60 transition-colors cursor-pointer"
                         />
                       );
                     })}
 
-                    {/* Schedule Blocks */}
+                    {/* Schedule Blocks - preserve solid saturated background on hover */}
                     {daySchedules.map((sched) => {
                       const startMin = parseMinutes(sched.start_time);
                       const endMin = Math.max(
@@ -209,7 +244,7 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
                         ((endMin - startMin) / 60) * HOUR_HEIGHT
                       );
                       const firstApp = getDisplayAppTitle(
-                        sched.app_names[0] || 'App'
+                        sched.app_names[0] || tc('blocked_fallback_label', 'Blocked')
                       );
                       const appText =
                         sched.app_names.length > 1
@@ -233,13 +268,13 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
                             height: `${heightPx - 4}px`,
                             backgroundColor: palette.bg,
                           }}
-                          className="absolute left-1.5 right-1.5 z-10 rounded-[6px] text-white px-2.5 py-1 flex flex-col items-start justify-center text-left shadow-xs overflow-hidden cursor-pointer hover:brightness-95 transition-all"
+                          className="schedule-block-btn absolute left-1.5 right-1.5 z-10 rounded-[6px] text-white px-2.5 py-1 flex flex-col items-start justify-center text-left shadow-xs overflow-hidden cursor-pointer hover:brightness-90 active:brightness-85 focus:outline-none focus:ring-2 focus:ring-white/60 transition-[filter,transform]"
                         >
-                          <span className="text-[11px] font-semibold truncate w-full leading-tight">
+                          <span className="text-[11px] font-semibold truncate w-full leading-tight text-white">
                             {appText}
                           </span>
                           {heightPx >= 34 && (
-                            <span className="text-[9.5px] text-white/90 leading-tight mt-0.5">
+                            <span className="text-[9.5px] text-white/95 leading-tight mt-0.5">
                               {sched.start_time} – {sched.end_time}
                             </span>
                           )}
@@ -274,19 +309,16 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
       <div className="pt-3 flex flex-wrap items-center gap-3 shrink-0">
         <button
           type="button"
-          onClick={() =>
-            onCreateSlotClick(
-              todayIso,
-              '18:00',
-              '20:00'
-            )
-          }
+          onClick={() => onCreateSlotClick(todayIso, '18:00', '20:00')}
           className="px-4 h-8 rounded-full bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#2563EB] font-semibold text-[12px] transition-colors cursor-pointer"
         >
-          + New scheduled block
+          {tc('scheduler_new_block', '+ New scheduled block')}
         </button>
         <span className="text-[12px] text-[#667085]">
-          Schedules apply to the selected applications and repeat days.
+          {tc(
+            'scheduler_footer_hint',
+            'Schedules apply to the selected applications and repeat days.'
+          )}
         </span>
       </div>
     </div>

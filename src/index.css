@@ -6,9 +6,130 @@
     background-color: #F2F4F7;
     color: #182230;
   }
+
+  html.dark-theme body {
+    background-color: #0F172A;
+    color: #F1F5F9;
+  }
 }
 
-/* Custom subtle Fluent-style light scrollbar */
+/* Dark Mode palette overrides matching ActivityBlocker.WinUI ThemeService */
+html.dark-theme .bg-white {
+  background-color: #1E293B !important;
+}
+
+html.dark-theme .bg-\[\#F8FAFC\] {
+  background-color: #162032 !important;
+}
+
+html.dark-theme .bg-\[\#FBFCFD\] {
+  background-color: #192436 !important;
+}
+
+html.dark-theme .bg-\[\#EAECF0\] {
+  background-color: #334155 !important;
+}
+
+html.dark-theme .bg-\[\#EDF2F7\] {
+  background-color: #334155 !important;
+}
+
+html.dark-theme .bg-\[\#E9EEF5\] {
+  background-color: #334155 !important;
+}
+
+html.dark-theme .bg-\[\#EFF6FF\] {
+  background-color: #1E3A8A !important;
+}
+
+html.dark-theme .bg-\[\#ECFDF3\] {
+  background-color: #14532D !important;
+}
+
+html.dark-theme .bg-\[\#FEF3F2\] {
+  background-color: #450A0A !important;
+}
+
+html.dark-theme .bg-\[\#FFFAEB\] {
+  background-color: #451A03 !important;
+}
+
+html.dark-theme .hover\:bg-\[\#EEF2F6\]:hover {
+  background-color: #243247 !important;
+}
+
+html.dark-theme .hover\:bg-\[\#F8FAFC\]:hover {
+  background-color: #243247 !important;
+}
+
+html.dark-theme .hover\:bg-\[\#EFF6FF\]:hover {
+  background-color: #1D4ED8 !important;
+  color: #FFFFFF !important;
+}
+
+html.dark-theme .hover\:bg-\[\#DBEAFE\]:hover {
+  background-color: #2563EB !important;
+  color: #FFFFFF !important;
+}
+
+html.dark-theme .hover\:bg-\[\#EFF6FF\]\/60:hover {
+  background-color: rgba(59, 130, 246, 0.14) !important;
+}
+
+html.dark-theme .border-\[\#E4E7EC\],
+html.dark-theme .border-\[\#EEF1F5\],
+html.dark-theme .border-\[\#D0D5DD\] {
+  border-color: #334155 !important;
+}
+
+html.dark-theme .border-\[\#BFD3FF\] {
+  border-color: #3B82F6 !important;
+}
+
+html.dark-theme .border-\[\#FECACA\] {
+  border-color: #991B1B !important;
+}
+
+html.dark-theme .text-\[\#182230\] {
+  color: #F1F5F9 !important;
+}
+
+html.dark-theme .text-\[\#344054\] {
+  color: #CBD5E1 !important;
+}
+
+html.dark-theme .text-\[\#667085\],
+html.dark-theme .text-\[\#98A2B3\] {
+  color: #94A3B8 !important;
+}
+
+html.dark-theme .text-\[\#2563EB\] {
+  color: #60A5FA !important;
+}
+
+html.dark-theme .text-\[\#16865C\] {
+  color: #4ADE80 !important;
+}
+
+html.dark-theme .text-\[\#D92D20\] {
+  color: #F87171 !important;
+}
+
+html.dark-theme .text-\[\#B7791F\] {
+  color: #FBBF24 !important;
+}
+
+html.dark-theme select,
+html.dark-theme input[type="date"] {
+  color-scheme: dark;
+}
+
+html.dark-theme option {
+  background-color: #1E293B;
+  color: #F1F5F9;
+}
+
+/* Custom subtle Fluent-style scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -19,11 +140,23 @@
   border-radius: 8px;
 }
 
+html.dark-theme ::-webkit-scrollbar-track {
+  background: #0F172A;
+}
+
 ::-webkit-scrollbar-thumb {
   background: #CBD5E1;
   border-radius: 8px;
 }
 
+html.dark-theme ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
 ::-webkit-scrollbar-thumb:hover {
   background: #94A3B8;
+}
+
+html.dark-theme ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
 }

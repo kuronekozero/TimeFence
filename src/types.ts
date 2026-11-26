@@ -60,8 +60,10 @@ export interface AppSettings {
   password_enabled: boolean;
   hashed_password: string | null;
   notifications_enabled: boolean;
+  warning_widget_enabled: boolean;
   notification_times: number[];
   sound_enabled: boolean;
+  dark_mode_enabled: boolean;
   delay_enabled: boolean;
   delay_duration: number;
   language: LanguageCode;
@@ -69,6 +71,23 @@ export interface AppSettings {
   autostart_enabled: boolean;
   background_run_enabled: boolean;
   watchdog_enabled: boolean;
+}
+
+export interface ConfigurationBackupBundle {
+  format: 'ActivityBlockerConfig';
+  schema_version: number;
+  exported_at: string;
+  settings: AppSettings;
+  timers: Record<string, TimerData>;
+  keywordConfigs: {
+    apps: Record<string, KeywordConfig>;
+    timers: Record<string, KeywordConfig>;
+  };
+  backgroundConfigs: {
+    apps: Record<string, BackgroundConfig>;
+    timers: Record<string, BackgroundConfig>;
+  };
+  schedules: ScheduleEvent[];
 }
 
 export interface ActivityLogEntry {

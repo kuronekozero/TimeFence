@@ -1,8 +1,230 @@
 import type {
   ActivityStatusKind,
+  AppSettings,
+  AppStatePayload,
   BackgroundConfig,
+  ConfigurationBackupBundle,
   KeywordConfig,
+  LanguageCode,
 } from '../types';
+
+const VALID_LANGUAGES = new Set<LanguageCode>([
+  'en',
+  'ru',
+  'es',
+  'fr',
+  'ge',
+  'pt',
+  'jp',
+  'ch',
+]);
+
+export function cleanUiText(raw: string | null | undefined): string {
+  if (!raw) return '';
+  // Remove leading/inline emoji symbols, variation selectors (U+FE0E/U+FE0F), ZWJ, combining keycap, and U+2139 (ℹ)
+  return raw
+    .replace(/[\u2139\uFE0E\uFE0F\u200D\u20E3\p{Extended_Pictographic}\p{So}]/gu, '')
+    .replace(/^\s+|\s+$/g, '')
+    .replace(/\s{2,}/g, ' ');
+}
+
+export function buildConfigBackupBundle(
+  state: AppStatePayload
+): ConfigurationBackupBundle {
+  return {
+    format: 'ActivityBlockerConfig',
+    schema_version: 1,
+    exported_at: new Date().toISOString(),
+    settings: {
+      ...state.settings,
+      notification_times: [...(state.settings.notification_times || [5])],
+    },
+    timers: structuredClone(state.timers || {}),
+    keywordConfigs: structuredClone(
+      state.keywordConfigs || { apps: {}, timers: {} }
+    ),
+    backgroundConfigs: structuredClone(
+      state.backgroundConfigs || { apps: {}, timers: {} }
+    ),
+    schedules: structuredClone(state.schedules || []),
+  };
+}
+
+export function parseConfigBackupBundle(
+  rawJson: string,
+  fallbackSettings: AppSettings
+): {
+  settings: AppSettings;
+  timers: AppStatePayload['timers'];
+  keywordConfigs: AppStatePayload['keywordConfigs'];
+  backgroundConfigs: AppStatePayload['backgroundConfigs'];
+  schedules: AppStatePayload['schedules'];
+} {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    throw new Error('Selected file is not valid JSON.');
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Invalid configuration bundle structure.');
+  }
+
+  const obj = parsed as Record<string, unknown>;
+  if (obj.format !== 'ActivityBlockerConfig') {
+    throw new Error('Unsupported configuration file format.');
+  }
+
+  const rawSettings = (obj.settings || {}) as Partial<AppSettings>;
+  const lang =
+    typeof rawSettings.language === 'string' &&
+    VALID_LANGUAGES.has(rawSettings.language as LanguageCode)
+      ? (rawSettings.language as LanguageCode)
+      : fallbackSettings.language;
+
+  const times = Array.isArray(rawSettings.notification_times)
+    ? rawSettings.notification_times
+        .map((n) => Number(n))
+        .filter((n) => Number.isInteger(n) && n >= 1 && n <= 1440)
+    : fallbackSettings.notification_times;
+
+  const settings: AppSettings = {
+    afk_enabled:
+      typeof rawSettings.afk_enabled === 'boolean'
+        ? rawSettings.afk_enabled
+        : fallbackSettings.afk_enabled,
+    afk_timeout: clampInt(rawSettings.afk_timeout, 5, 86400, fallbackSettings.afk_timeout),
+    daily_reset_enabled:
+      typeof rawSettings.daily_reset_enabled === 'boolean'
+        ? rawSettings.daily_reset_enabled
+        : fallbackSettings.daily_reset_enabled,
+    daily_reset_hour: clampInt(rawSettings.daily_reset_hour, 0, 23, fallbackSettings.daily_reset_hour),
+    daily_reset_minute: clampInt(rawSettings.daily_reset_minute, 0, 59, fallbackSettings.daily_reset_minute),
+    password_enabled:
+      typeof rawSettings.password_enabled === 'boolean'
+        ? rawSettings.password_enabled && Boolean(rawSettings.hashed_password)
+        : fallbackSettings.password_enabled,
+    hashed_password:
+      typeof rawSettings.hashed_password === 'string' &&
+      rawSettings.hashed_password.length > 0
+        ? rawSettings.hashed_password
+        : rawSettings.password_enabled
+          ? fallbackSettings.hashed_password
+          : null,
+    notifications_enabled:
+      typeof rawSettings.notifications_enabled === 'boolean'
+        ? rawSettings.notifications_enabled
+        : fallbackSettings.notifications_enabled,
+    warning_widget_enabled:
+      typeof rawSettings.warning_widget_enabled === 'boolean'
+        ? rawSettings.warning_widget_enabled
+        : fallbackSettings.warning_widget_enabled,
+    notification_times: times.length > 0 ? times : [5],
+    sound_enabled:
+      typeof rawSettings.sound_enabled === 'boolean'
+        ? rawSettings.sound_enabled
+        : fallbackSettings.sound_enabled,
+    dark_mode_enabled:
+      typeof rawSettings.dark_mode_enabled === 'boolean'
+        ? rawSettings.dark_mode_enabled
+        : fallbackSettings.dark_mode_enabled,
+    delay_enabled:
+      typeof rawSettings.delay_enabled === 'boolean'
+        ? rawSettings.delay_enabled
+        : fallbackSettings.delay_enabled,
+    delay_duration: clampInt(rawSettings.delay_duration, 1, 3600, fallbackSettings.delay_duration),
+    language: lang,
+    include_previous_usage:
+      typeof rawSettings.include_previous_usage === 'boolean'
+        ? rawSettings.include_previous_usage
+        : fallbackSettings.include_previous_usage,
+    autostart_enabled:
+      typeof rawSettings.autostart_enabled === 'boolean'
+        ? rawSettings.autostart_enabled
+        : fallbackSettings.autostart_enabled,
+    background_run_enabled:
+      typeof rawSettings.background_run_enabled === 'boolean'
+        ? rawSettings.background_run_enabled
+        : fallbackSettings.background_run_enabled,
+    watchdog_enabled:
+      typeof rawSettings.watchdog_enabled === 'boolean'
+        ? rawSettings.watchdog_enabled
+        : fallbackSettings.watchdog_enabled,
+  };
+
+  const timers: AppStatePayload['timers'] = {};
+  if (obj.timers && typeof obj.timers === 'object') {
+    for (const [id, entry] of Object.entries(
+      obj.timers as Record<string, unknown>
+    )) {
+      if (!entry || typeof entry !== 'object') continue;
+      const item = entry as Record<string, unknown>;
+      const app = typeof item.app === 'string' ? item.app.trim() : '';
+      const limit = Number(item.limit);
+      if (!app || isProtectedSelfApp(app) || !Number.isFinite(limit) || limit <= 0) {
+        continue;
+      }
+      timers[id] = {
+        id: typeof item.id === 'string' && item.id ? item.id : id,
+        app,
+        limit: Math.floor(limit),
+        usage_offset: Math.max(0, Math.floor(Number(item.usage_offset) || 0)),
+        name:
+          typeof item.name === 'string' && item.name.trim()
+            ? item.name
+            : `${getDisplayAppTitle(app)} tracker`,
+      };
+    }
+  }
+
+  const rawKw = (obj.keywordConfigs || {}) as Partial<AppStatePayload['keywordConfigs']>;
+  const keywordConfigs: AppStatePayload['keywordConfigs'] = {
+    apps:
+      rawKw.apps && typeof rawKw.apps === 'object' ? rawKw.apps : {},
+    timers:
+      rawKw.timers && typeof rawKw.timers === 'object' ? rawKw.timers : {},
+  };
+
+  const rawBg = (obj.backgroundConfigs || {}) as Partial<AppStatePayload['backgroundConfigs']>;
+  const backgroundConfigs: AppStatePayload['backgroundConfigs'] = {
+    apps:
+      rawBg.apps && typeof rawBg.apps === 'object' ? rawBg.apps : {},
+    timers:
+      rawBg.timers && typeof rawBg.timers === 'object' ? rawBg.timers : {},
+  };
+
+  const schedules = Array.isArray(obj.schedules)
+    ? obj.schedules.filter(
+        (s): s is AppStatePayload['schedules'][number] =>
+          Boolean(s) &&
+          typeof s === 'object' &&
+          Array.isArray((s as { app_names?: unknown }).app_names) &&
+          typeof (s as { date?: unknown }).date === 'string' &&
+          typeof (s as { start_time?: unknown }).start_time === 'string' &&
+          typeof (s as { end_time?: unknown }).end_time === 'string'
+      )
+    : [];
+
+  return {
+    settings,
+    timers,
+    keywordConfigs,
+    backgroundConfigs,
+    schedules,
+  };
+}
+
+function clampInt(
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number
+): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
 
 export const BLOCKED_PROGRAM_NAMES = new Set([
   'ActivityBlocker.exe',

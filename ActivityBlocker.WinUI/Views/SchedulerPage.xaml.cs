@@ -1,4 +1,5 @@
 using ActivityBlocker.Core.Models;
+using ActivityBlocker.Core.Services;
 using ActivityBlocker.WinUI.Controls;
 using ActivityBlocker.WinUI.Dialogs;
 using ActivityBlocker.WinUI.Services;
@@ -14,19 +15,24 @@ public sealed partial class SchedulerPage : Page
 {
     private readonly MonitoringCoordinatorService _coordinator;
     private readonly IServiceProvider _services;
+    private readonly ThemeService _themeService;
 
     public SchedulerViewModel ViewModel { get; }
 
     public SchedulerPage(
         SchedulerViewModel viewModel,
         MonitoringCoordinatorService coordinator,
-        IServiceProvider services)
+        IServiceProvider services,
+        LocalizationService localization,
+        ThemeService themeService)
     {
         ViewModel = viewModel;
         _coordinator = coordinator;
         _services = services;
+        _themeService = themeService;
         InitializeComponent();
 
+        ScheduleGrid.ConfigureServices(localization, _themeService);
         ViewModel.WeekScheduleUpdated += (_, _) => RenderCurrentWeek();
         Loaded += (_, _) => RenderCurrentWeek();
     }
@@ -52,6 +58,7 @@ public sealed partial class SchedulerPage : Page
         if (App.MainAppWindow is null) return;
         var dialog = _services.GetRequiredService<ScheduleEditorDialog>();
         dialog.XamlRoot = XamlRoot;
+        dialog.RequestedTheme = _themeService.CurrentElementTheme;
         dialog.AttachHostWindow(WindowNative.GetWindowHandle(App.MainAppWindow));
         dialog.PrepareCreate(date, startTime, _coordinator.GetKnownTrackedAndRunningApps());
         await dialog.ShowAsync();
@@ -67,6 +74,7 @@ public sealed partial class SchedulerPage : Page
         if (App.MainAppWindow is null) return;
         var dialog = _services.GetRequiredService<ScheduleEditorDialog>();
         dialog.XamlRoot = XamlRoot;
+        dialog.RequestedTheme = _themeService.CurrentElementTheme;
         dialog.AttachHostWindow(WindowNative.GetWindowHandle(App.MainAppWindow));
         dialog.PrepareEdit(block, _coordinator.GetKnownTrackedAndRunningApps());
         await dialog.ShowAsync();

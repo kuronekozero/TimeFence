@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using ActivityBlocker.Core.Services;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
@@ -28,20 +29,40 @@ public sealed partial class TimeLimitWarningWindow : Window
 
     private readonly DispatcherTimer _autoCloseTimer;
 
-    public TimeLimitWarningWindow(string appName, int minutesRemaining, string? localizedTitle = null)
+    public TimeLimitWarningWindow(
+        string appName,
+        int minutesRemaining,
+        LocalizationService? localization = null,
+        bool isDarkMode = false)
     {
         InitializeComponent();
 
-        if (!string.IsNullOrWhiteSpace(localizedTitle))
-        {
-            WarningTitleText.Text = localizedTitle;
-        }
+        ToastRootBorder.RequestedTheme = isDarkMode ? ElementTheme.Dark : ElementTheme.Light;
 
         var cleanName = appName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
             ? appName[..^4]
             : appName;
-        var unit = minutesRemaining == 1 ? "minute" : "minutes";
-        WarningHeadlineText.Text = $"{cleanName} will be blocked in {minutesRemaining} {unit}.";
+
+        if (localization is not null)
+        {
+            WarningTitleText.Text = localization.GetClean("warning_window_title", "Time limit warning");
+            var unit = minutesRemaining == 1
+                ? localization.GetClean("minute_singular", "minute")
+                : localization.GetClean("minute_plural", "minutes");
+            WarningHeadlineText.Text = localization.FormatClean(
+                "warning_window_headline_fmt",
+                "{app_name} will be blocked in {minutes} {unit}.",
+                ("app_name", cleanName),
+                ("minutes", minutesRemaining),
+                ("unit", unit));
+            WarningSubtitleText.Text = localization.GetClean("warning_window_subtitle", "Save your session before the limit is reached.");
+            DismissHintText.Text = localization.GetClean("warning_window_dismiss", "Click anywhere to dismiss");
+        }
+        else
+        {
+            var unit = minutesRemaining == 1 ? "minute" : "minutes";
+            WarningHeadlineText.Text = $"{cleanName} will be blocked in {minutesRemaining} {unit}.";
+        }
 
         ConfigureBorderlessBottomRightWindow();
 

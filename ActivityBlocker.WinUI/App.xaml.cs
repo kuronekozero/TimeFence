@@ -58,7 +58,9 @@ public partial class App : Application
 
         var localization = _serviceProvider.GetRequiredService<LocalizationService>();
         var coordinator = _serviceProvider.GetRequiredService<MonitoringCoordinatorService>();
+        var themeService = _serviceProvider.GetRequiredService<ThemeService>();
         localization.SetLanguage(coordinator.Settings.Language);
+        themeService.SetDarkMode(coordinator.Settings.DarkModeEnabled);
 
         MainAppWindow = _serviceProvider.GetRequiredService<MainWindow>();
         StartBringToFrontListener(MainAppWindow);
@@ -106,6 +108,7 @@ public partial class App : Application
         services.AddSingleton<StateRepositoryService>();
 
         // Windows Native & Background Services
+        services.AddSingleton<ThemeService>();
         services.AddSingleton<ProcessMonitorService>();
         services.AddSingleton<GlobalInputHookService>();
         services.AddSingleton<TrayIconService>();

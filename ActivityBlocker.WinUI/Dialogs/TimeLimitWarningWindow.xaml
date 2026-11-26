@@ -8,7 +8,6 @@
         Background="{StaticResource SurfaceWhiteBrush}"
         BorderBrush="{StaticResource BorderDialogBrush}"
         BorderThickness="1"
-        RequestedTheme="Light"
         PointerPressed="RootGrid_PointerPressed">
         <Grid>
             <Grid.ColumnDefinitions>

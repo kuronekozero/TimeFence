@@ -25,7 +25,7 @@
         <Border Grid.Row="1" Style="{StaticResource SurfaceCardStyle}" Padding="18,14">
             <Grid>
                 <Button
-                    Content="‹  Previous"
+                    Content="{x:Bind ViewModel.PreviousButtonText, Mode=OneWay}"
                     Style="{StaticResource SubtleNeutralButtonStyle}"
                     HorizontalAlignment="Left"
                     Command="{x:Bind ViewModel.PreviousWeekCommand}" />
@@ -43,7 +43,7 @@
                 </Button>
 
                 <Button
-                    Content="Next  ›"
+                    Content="{x:Bind ViewModel.NextButtonText, Mode=OneWay}"
                     Style="{StaticResource SubtleNeutralButtonStyle}"
                     HorizontalAlignment="Right"
                     Command="{x:Bind ViewModel.NextWeekCommand}" />
@@ -60,7 +60,7 @@
         <!-- Bottom Action Strip -->
         <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <Button
-                Content="+ New scheduled block"
+                Content="{x:Bind ViewModel.NewBlockButtonText, Mode=OneWay}"
                 Background="{StaticResource SidebarActiveFillBrush}"
                 Foreground="{StaticResource BrandPrimaryBrush}"
                 BorderThickness="0"
@@ -70,7 +70,7 @@
                 FontWeight="SemiBold"
                 Click="NewBlockButton_Click" />
             <TextBlock
-                Text="Schedules apply to the selected applications and repeat days."
+                Text="{x:Bind ViewModel.FooterHintText, Mode=OneWay}"
                 FontSize="12"
                 Foreground="{StaticResource TextMutedBrush}"
                 VerticalAlignment="Center" />

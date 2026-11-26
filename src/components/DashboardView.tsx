@@ -15,6 +15,12 @@ import {
   matchesKeywords,
 } from '../utils/formatters';
 
+type TranslateFn = (
+  key: string,
+  fallback?: string,
+  params?: Record<string, string | number>
+) => string;
+
 interface DashboardViewProps {
   timers: Record<string, TimerData>;
   timerUsage: Record<string, TimerUsageEntry>;
@@ -37,7 +43,7 @@ interface DashboardViewProps {
   onRemoveTimer: (timerId: string) => void;
   onOpenKeywordConfig: (timerId: string) => void;
   onAddCustomApp: (appName: string) => void;
-  t: (key: string, params?: Record<string, string | number>) => string;
+  tc: TranslateFn;
 }
 
 const PROGRESS_PALETTE = ['#3B82F6', '#8B5CF6', '#16865C'];
@@ -58,6 +64,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onRemoveTimer,
   onOpenKeywordConfig,
   onAddCustomApp,
+  tc,
 }) => {
   const sortedTrackedApps = Object.entries(appUsage)
     .sort((a, b) => (b[1].last_used || 0) - (a[1].last_used || 0))
@@ -135,24 +142,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Page Header */}
       <div className="mb-5 shrink-0">
         <h1 className="text-[28px] font-bold text-[#182230] leading-tight">
-          Dashboard
+          {tc('nav_dashboard', 'Dashboard')}
         </h1>
         <p className="text-[14px] text-[#667085] mt-1">
-          Set a daily time budget for each application.
+          {tc('dashboard_subtitle', 'Set a daily time budget for each application.')}
         </p>
       </div>
 
       {/* Add an Application Limit Card */}
       <div className="bg-white border border-[#E4E7EC] rounded-[12px] p-5 mb-6 shrink-0">
         <div className="text-[12px] font-bold uppercase tracking-[1.1px] text-[#667085] mb-3.5">
-          ADD AN APPLICATION LIMIT
+          {tc('control_panel_title', 'ADD AN APPLICATION LIMIT')}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_1.35fr_0.9fr] gap-5 items-start">
           {/* Column 1: Application */}
           <div>
             <div className="text-[13px] font-semibold text-[#344054] mb-1.5">
-              Application
+              {tc('app_section_label', 'Application')}
             </div>
 
             <div className="relative mb-2">
@@ -160,13 +167,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {getAppAvatarLetter(displaySelectApp)}
               </div>
               <select
-                aria-label="Application"
+                aria-label={tc('app_section_label', 'Application')}
                 value={displaySelectApp}
                 onChange={(e) => handleSelectApp(e.target.value)}
                 className="w-full h-[42px] bg-[#F8FAFC] text-[#182230] text-[14px] font-medium rounded-[8px] pl-10 pr-9 appearance-none border border-[#E4E7EC] focus:outline-none focus:border-[#2563EB] cursor-pointer"
               >
                 {sortedTrackedApps.length === 0 && (
-                  <option value="">No tracked apps yet</option>
+                  <option value="">{tc('dropdown_empty', 'No tracked apps yet')}</option>
                 )}
                 {sortedTrackedApps.map((app) => (
                   <option key={app} value={app}>
@@ -199,13 +206,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onClick={() => fileInputRef.current?.click()}
                 className="flex-1 h-8 rounded-[8px] bg-white border border-[#BFD3FF] text-[#2563EB] hover:bg-[#EFF6FF] font-semibold text-[13px] transition-colors cursor-pointer"
               >
-                Browse for .exe
+                {tc('browse_button', 'Browse for .exe')}
               </button>
               <button
                 type="button"
                 onClick={() => setShowCustomAppInput((v) => !v)}
                 className="px-3 h-8 rounded-[8px] bg-[#F8FAFC] border border-[#E4E7EC] text-[#344054] hover:bg-[#EEF2F6] text-[12px] font-semibold transition-colors cursor-pointer"
-                title="Enter process name manually"
+                title={tc('browse_button', 'Browse for .exe')}
               >
                 + .exe
               </button>
@@ -217,14 +224,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   type="text"
                   value={customAppName}
                   onChange={(e) => setCustomAppName(e.target.value)}
-                  placeholder="e.g. notepad.exe"
+                  placeholder="notepad.exe"
                   className="flex-1 h-8 px-3 rounded-[8px] bg-[#F8FAFC] border border-[#E4E7EC] text-[#182230] text-[13px] focus:outline-none focus:border-[#2563EB]"
                 />
                 <button
                   type="submit"
                   className="px-3 h-8 rounded-[8px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[12px] font-semibold cursor-pointer"
                 >
-                  Add
+                  {tc('keyword_add_button', 'Add')}
                 </button>
               </form>
             )}
@@ -233,12 +240,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* Column 2: Daily limit 02 : 00 : 00 */}
           <div>
             <div className="text-[13px] font-semibold text-[#344054] mb-1.5">
-              Daily limit
+              {tc('time_limit_label', 'Daily limit')}
             </div>
             <div className="h-[82px] bg-[#F8FAFC] border border-[#E4E7EC] rounded-[8px] px-4 flex items-center justify-around">
               <div className="flex flex-col items-center w-16">
                 <input
-                  aria-label="Hours"
+                  aria-label={tc('time_hours_label', 'Hours')}
                   type="text"
                   inputMode="numeric"
                   value={hours}
@@ -247,7 +254,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   className="w-full bg-transparent text-center text-[26px] font-bold text-[#182230] leading-none focus:outline-none"
                 />
                 <span className="text-[10px] font-bold tracking-[0.7px] text-[#667085] mt-1.5">
-                  HOURS
+                  {tc('time_hours_upper', 'HOURS')}
                 </span>
               </div>
 
@@ -255,7 +262,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
               <div className="flex flex-col items-center w-16">
                 <input
-                  aria-label="Minutes"
+                  aria-label={tc('time_minutes_label', 'Minutes')}
                   type="text"
                   inputMode="numeric"
                   value={minutes}
@@ -264,7 +271,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   className="w-full bg-transparent text-center text-[26px] font-bold text-[#182230] leading-none focus:outline-none"
                 />
                 <span className="text-[10px] font-bold tracking-[0.7px] text-[#667085] mt-1.5">
-                  MINUTES
+                  {tc('time_minutes_upper', 'MINUTES')}
                 </span>
               </div>
 
@@ -272,7 +279,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
               <div className="flex flex-col items-center w-16">
                 <input
-                  aria-label="Seconds"
+                  aria-label={tc('time_seconds_label', 'Seconds')}
                   type="text"
                   inputMode="numeric"
                   value={seconds}
@@ -281,7 +288,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   className="w-full bg-transparent text-center text-[26px] font-bold text-[#182230] leading-none focus:outline-none"
                 />
                 <span className="text-[10px] font-bold tracking-[0.7px] text-[#667085] mt-1.5">
-                  SECONDS
+                  {tc('time_seconds_upper', 'SECONDS')}
                 </span>
               </div>
             </div>
@@ -294,7 +301,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={handleSetLimitClick}
               className="w-full h-11 rounded-[8px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[15px] transition-colors cursor-pointer mb-2.5"
             >
-              Set limit
+              {tc('set_limit_button', 'Set limit')}
             </button>
             <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
               <input
@@ -304,7 +311,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 className="w-[18px] h-[18px] rounded accent-[#2563EB] border-[#98A2B3] cursor-pointer"
               />
               <span className="text-[13px] text-[#344054]">
-                Include previous usage
+                {tc('keep_usage_checkbox', 'Include previous usage')}
               </span>
             </label>
           </div>
@@ -314,13 +321,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Active Limits Header */}
       <div className="flex items-center justify-between gap-4 mb-3 shrink-0">
         <div className="flex items-center gap-2.5">
-          <h2 className="text-[20px] font-bold text-[#182230]">Active limits</h2>
+          <h2 className="text-[20px] font-bold text-[#182230]">
+            {tc('active_limits_title', 'Active limits')}
+          </h2>
           <span className="px-3 py-0.5 rounded-full bg-white border border-[#E4E7EC] text-[12px] font-semibold text-[#667085]">
-            {timerEntries.length} {timerEntries.length === 1 ? 'app' : 'apps'}
+            {tc(
+              timerEntries.length === 1
+                ? 'apps_count_singular'
+                : 'apps_count_plural',
+              '{count} apps',
+              { count: timerEntries.length }
+            )}
           </span>
         </div>
         <span className="hidden sm:inline text-[12px] text-[#667085]">
-          Manage keyword rules from each app row
+          {tc('active_limits_hint', 'Manage keyword rules from each app row')}
         </span>
       </div>
 
@@ -328,8 +343,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="flex-1 min-h-[180px] overflow-y-auto space-y-2.5 pr-1">
         {timerEntries.length === 0 ? (
           <div className="bg-white border border-[#E4E7EC] rounded-[10px] py-12 px-6 text-center">
-            <p className="text-[14px] text-[#667085]">
-              No application limits set yet. Choose an application and click Set limit above.
+            <p className="text-[14px] text-[#667085] whitespace-pre-line">
+              {tc(
+                'empty_state_text',
+                'No application limits set yet. Choose an application and click Set limit above.'
+              )}
             </p>
           </div>
         ) : (
@@ -371,11 +389,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         {getDisplayAppTitle(timer.app)}
                       </div>
                       <div className="text-[12px] text-[#667085] truncate">
-                        Daily usage
+                        {tc('daily_usage_label', 'Daily usage')}
                         {hasSpecialConfig && kwCount > 0
-                          ? ` · ${kwCount} keyword${kwCount > 1 ? 's' : ''}`
+                          ? ` · ${kwCount} ${tc('keyword_eyebrow', 'KEYWORDS').toLowerCase()}`
                           : ''}
-                        {bgConfig?.enabled ? ' · Background' : ''}
+                        {bgConfig?.enabled
+                          ? ` · ${tc('keyword_background_short', 'Background')}`
+                          : ''}
                       </div>
                     </div>
                   </div>
@@ -395,7 +415,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             : 'bg-[#F8FAFC] border-[#E4E7EC] text-[#667085] hover:text-[#182230]'
                         }`}
                       >
-                        {isSimRunning ? 'Pause sim' : 'Simulate run'}
+                        {isSimRunning
+                          ? tc('pause_sim_button', 'Pause sim')
+                          : tc('simulate_run_button', 'Simulate run')}
                       </button>
                     </div>
                     <div className="w-full h-2 bg-[#EAECF0] rounded-full overflow-hidden">
@@ -418,7 +440,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           : 'bg-[#ECFDF3] text-[#16865C]'
                       }`}
                     >
-                      {isBlocked ? 'Blocked' : 'Active'}
+                      {isBlocked
+                        ? tc('status_blocked_short', 'Blocked')
+                        : tc('status_active_short', 'Active')}
                     </span>
 
                     <button
@@ -426,7 +450,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       onClick={() => onOpenKeywordConfig(timer.id)}
                       className="h-9 px-4 rounded-[8px] bg-white border border-[#BFD3FF] text-[#2563EB] hover:bg-[#EFF6FF] font-semibold text-[13px] transition-colors cursor-pointer"
                     >
-                      Keyword rules
+                      {hasSpecialConfig
+                        ? tc('keyword_rules_active_button', 'Keyword rules • On')
+                        : tc('keyword_rules_button', 'Keyword rules')}
                     </button>
 
                     <button
@@ -434,7 +460,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       onClick={() => onRemoveTimer(timer.id)}
                       className="h-9 px-2.5 rounded-[8px] text-[#D92D20] hover:bg-[#FEF3F2] font-semibold text-[13px] transition-colors cursor-pointer"
                     >
-                      Remove
+                      {tc('remove_button', 'Remove')}
                     </button>
                   </div>
                 </div>
@@ -443,7 +469,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {isSimRunning && (
                   <div className="mt-3 pt-2.5 border-t border-[#EEF1F5] flex flex-wrap items-center gap-2 text-[12px]">
                     <span className="text-[#667085] font-medium">
-                      Simulated window title:
+                      {tc('simulated_title_label', 'Simulated window title:')}
                     </span>
                     <input
                       type="text"
@@ -459,7 +485,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           kwMatchingNow ? 'text-[#16865C]' : 'text-[#667085]'
                         }`}
                       >
-                        {kwMatchingNow ? 'Keyword matched' : 'Waiting for keyword match'}
+                        {kwMatchingNow
+                          ? tc('keyword_matched_label', 'Keyword matched')
+                          : tc('keyword_waiting_label', 'Waiting for keyword match')}
                       </span>
                     )}
                   </div>

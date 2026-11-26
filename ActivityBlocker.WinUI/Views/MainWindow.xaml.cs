@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using ActivityBlocker.Core.Services;
 using ActivityBlocker.WinUI.Dialogs;
 using ActivityBlocker.WinUI.Services;
 using ActivityBlocker.WinUI.ViewModels;
@@ -9,15 +11,27 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
+using Windows.UI;
+using WinRT.Interop;
 
 namespace ActivityBlocker.WinUI.Views;
 
 public sealed partial class MainWindow : Window
 {
+    private const int SwRestore = 9;
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(nint hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(nint hWnd);
+
     private readonly IServiceProvider _services;
     private readonly MonitoringCoordinatorService _coordinator;
     private readonly TrayIconService _trayIconService;
     private readonly GlobalInputHookService _inputHook;
+    private readonly LocalizationService _localization;
+    private readonly ThemeService _themeService;
 
     private bool _allowRealExit;
     private bool _isPromptingAuth;
@@ -29,17 +43,28 @@ public sealed partial class MainWindow : Window
         IServiceProvider services,
         MonitoringCoordinatorService coordinator,
         TrayIconService trayIconService,
-        GlobalInputHookService inputHook)
+        GlobalInputHookService inputHook,
+        LocalizationService localization,
+        ThemeService themeService)
     {
         ViewModel = viewModel;
         _services = services;
         _coordinator = coordinator;
         _trayIconService = trayIconService;
         _inputHook = inputHook;
+        _localization = localization;
+        _themeService = themeService;
 
         InitializeComponent();
 
         ConfigureWindowChrome();
+        ApplyTheme(_themeService.IsDarkMode);
+        _themeService.ThemeChanged += (_, isDark) => DispatcherQueue.TryEnqueue(() => ApplyTheme(isDark));
+        _localization.LanguageChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        {
+            Title = _localization.GetClean("window_title", "ActivityBlocker");
+        });
+
         _trayIconService.Initialize(this);
 
         _trayIconService.ShowRequested += (_, _) => DispatcherQueue.TryEnqueue(async () => await RestoreFromTrayAsync());
@@ -80,7 +105,8 @@ public sealed partial class MainWindow : Window
         if (_coordinator.Settings.PasswordEnabled && !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
         {
             await WaitForXamlRootAsync();
-            var unlocked = await PromptPasswordAsync("Enter your password to access ActivityBlocker.");
+            var unlocked = await PromptPasswordAsync(
+                _localization.GetClean("unlock_prompt_launch", "Enter your password to access ActivityBlocker."));
             if (!unlocked)
             {
                 ExitApplicationCleanly();
@@ -130,6 +156,44 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void ApplyTheme(bool isDark)
+    {
+        RootShellGrid.RequestedTheme = isDark ? ElementTheme.Dark : ElementTheme.Light;
+        ApplyTitleBarColors(isDark);
+        UpdateSidebarVisualState(ViewModel.CurrentPage);
+    }
+
+    private void ApplyTitleBarColors(bool isDark)
+    {
+        if (!AppWindowTitleBar.IsCustomizationSupported())
+        {
+            return;
+        }
+
+        var tb = AppWindow.TitleBar;
+        tb.ButtonBackgroundColor = Colors.Transparent;
+        tb.ButtonInactiveBackgroundColor = Colors.Transparent;
+
+        if (isDark)
+        {
+            tb.ButtonForegroundColor = Color.FromArgb(255, 241, 245, 249);
+            tb.ButtonInactiveForegroundColor = Color.FromArgb(255, 148, 163, 184);
+            tb.ButtonHoverForegroundColor = Colors.White;
+            tb.ButtonHoverBackgroundColor = Color.FromArgb(255, 30, 41, 59);
+            tb.ButtonPressedForegroundColor = Colors.White;
+            tb.ButtonPressedBackgroundColor = Color.FromArgb(255, 51, 65, 85);
+        }
+        else
+        {
+            tb.ButtonForegroundColor = Color.FromArgb(255, 24, 34, 48);
+            tb.ButtonInactiveForegroundColor = Color.FromArgb(255, 102, 112, 133);
+            tb.ButtonHoverForegroundColor = Color.FromArgb(255, 24, 34, 48);
+            tb.ButtonHoverBackgroundColor = Color.FromArgb(255, 226, 232, 240);
+            tb.ButtonPressedForegroundColor = Color.FromArgb(255, 24, 34, 48);
+            tb.ButtonPressedBackgroundColor = Color.FromArgb(255, 203, 213, 225);
+        }
+    }
+
     private async void NavButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button btn || btn.Tag is not string tagStr) return;
@@ -145,7 +209,11 @@ public sealed partial class MainWindow : Window
             var settingsVm = _services.GetRequiredService<SettingsViewModel>();
             if (settingsVm.IsDirty)
             {
-                var confirm = new UnsavedChangesDialog { XamlRoot = Content.XamlRoot };
+                var confirm = new UnsavedChangesDialog(_localization)
+                {
+                    XamlRoot = Content.XamlRoot,
+                    RequestedTheme = _themeService.CurrentElementTheme
+                };
                 await confirm.ShowAsync();
 
                 switch (confirm.Outcome)
@@ -211,12 +279,20 @@ public sealed partial class MainWindow : Window
     public async Task RestoreFromTrayAsync()
     {
         AppWindow.Show();
+        var hwnd = WindowNative.GetWindowHandle(this);
+        if (hwnd != nint.Zero)
+        {
+            _ = ShowWindow(hwnd, SwRestore);
+            _ = SetForegroundWindow(hwnd);
+        }
         Activate();
+        ApplyTitleBarColors(_themeService.IsDarkMode);
 
         if (_coordinator.Settings.PasswordEnabled && !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
         {
             await WaitForXamlRootAsync();
-            var unlocked = await PromptPasswordAsync("Enter your password to restore ActivityBlocker.");
+            var unlocked = await PromptPasswordAsync(
+                _localization.GetClean("unlock_prompt_restore", "Enter your password to restore ActivityBlocker."));
             if (!unlocked)
             {
                 AppWindow.Hide();
@@ -230,8 +306,15 @@ public sealed partial class MainWindow : Window
         _isPromptingAuth = true;
         try
         {
-            var unlock = new UnlockPromptDialog { XamlRoot = Content.XamlRoot };
-            unlock.Configure("Unlock ActivityBlocker", promptMessage, _coordinator.Settings.HashedPassword);
+            var unlock = new UnlockPromptDialog(_localization)
+            {
+                XamlRoot = Content.XamlRoot,
+                RequestedTheme = _themeService.CurrentElementTheme
+            };
+            unlock.Configure(
+                _localization.GetClean("unlock_title_default", "Unlock ActivityBlocker"),
+                promptMessage,
+                _coordinator.Settings.HashedPassword);
             await unlock.ShowAsync();
             return unlock.IsAuthenticated;
         }
@@ -243,7 +326,11 @@ public sealed partial class MainWindow : Window
 
     private void ShowTimeLimitWarningToast(TimeLimitWarningArgs args)
     {
-        var toast = new TimeLimitWarningWindow(args.AppName, args.MinutesRemaining);
+        var toast = new TimeLimitWarningWindow(
+            args.AppName,
+            args.MinutesRemaining,
+            _localization,
+            _themeService.IsDarkMode);
         toast.ShowWithoutStealingFocus();
     }
 
@@ -268,5 +355,6 @@ public sealed partial class MainWindow : Window
         _coordinator.Dispose();
         _trayIconService.Dispose();
         Close();
+        Application.Current.Exit();
     }
 }

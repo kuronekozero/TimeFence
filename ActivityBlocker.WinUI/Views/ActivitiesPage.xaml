@@ -35,7 +35,7 @@
 
             <Border Grid.Column="0" Style="{StaticResource SurfaceCardStyle}" Padding="18,14">
                 <StackPanel Spacing="6">
-                    <TextBlock Text="EVENTS DETECTED" Style="{StaticResource EyebrowLabelStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.EventsDetectedEyebrowText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" />
                     <TextBlock
                         Text="{x:Bind ViewModel.EventsDetectedCount, Mode=OneWay}"
                         FontSize="24"
@@ -46,7 +46,7 @@
 
             <Border Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" Padding="18,14">
                 <StackPanel Spacing="6">
-                    <TextBlock Text="AUTO-SCROLL" Style="{StaticResource EyebrowLabelStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.AutoScrollEyebrowText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" />
                     <TextBlock
                         Text="{x:Bind ViewModel.AutoScrollValueText, Mode=OneWay}"
                         FontSize="24"
@@ -57,7 +57,7 @@
 
             <Border Grid.Column="2" Style="{StaticResource SurfaceCardStyle}" Padding="18,14">
                 <StackPanel Spacing="6">
-                    <TextBlock Text="SESSION STARTED" Style="{StaticResource EyebrowLabelStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.SessionStartedEyebrowText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" />
                     <TextBlock
                         Text="{x:Bind ViewModel.SessionStartedTime, Mode=OneWay}"
                         FontSize="24"
@@ -80,13 +80,13 @@
                 <!-- Card Title & Live Pill -->
                 <Grid Grid.Row="0">
                     <TextBlock
-                        Text="Recent events"
+                        Text="{x:Bind ViewModel.RecentEventsHeadingText, Mode=OneWay}"
                         FontSize="17"
                         FontWeight="Bold"
                         Foreground="{StaticResource TextPrimaryBrush}"
                         VerticalAlignment="Center" />
                     <Border
-                        Background="{StaticResource SuccessBgBrush}"
+                        Background="{x:Bind ViewModel.LiveBadgeBgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
                         CornerRadius="13"
                         Padding="14,5"
                         HorizontalAlignment="Right">
@@ -94,14 +94,14 @@
                             Text="{x:Bind ViewModel.LiveBadgeText, Mode=OneWay}"
                             FontSize="11"
                             FontWeight="SemiBold"
-                            Foreground="{StaticResource SuccessGreenBrush}" />
+                            Foreground="{x:Bind ViewModel.LiveBadgeFgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}" />
                     </Border>
                 </Grid>
 
                 <!-- Action Toolbar -->
                 <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10">
                     <Button
-                        Content="Clear log"
+                        Content="{x:Bind ViewModel.ClearLogButtonText, Mode=OneWay}"
                         Style="{StaticResource SubtleNeutralButtonStyle}"
                         Command="{x:Bind ViewModel.ClearLogCommand}" />
                     <Button
@@ -109,7 +109,7 @@
                         Style="{StaticResource OutlineBlueButtonStyle}"
                         Command="{x:Bind ViewModel.ToggleAutoScrollCommand}" />
                     <Button
-                        Content="Export log"
+                        Content="{x:Bind ViewModel.ExportLogButtonText, Mode=OneWay}"
                         Style="{StaticResource OutlineBlueButtonStyle}"
                         Click="ExportLogButton_Click" />
                 </StackPanel>
@@ -126,9 +126,9 @@
                         <ColumnDefinition Width="140" />
                     </Grid.ColumnDefinitions>
 
-                    <TextBlock Grid.Column="0" Text="TIME" Style="{StaticResource EyebrowLabelStyle}" FontSize="10" />
-                    <TextBlock Grid.Column="1" Text="EVENT" Style="{StaticResource EyebrowLabelStyle}" FontSize="10" />
-                    <TextBlock Grid.Column="2" Text="STATUS" Style="{StaticResource EyebrowLabelStyle}" FontSize="10" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="0" Text="{x:Bind ViewModel.TimeColumnHeaderText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" FontSize="10" />
+                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.EventColumnHeaderText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" FontSize="10" />
+                    <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.StatusColumnHeaderText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" FontSize="10" HorizontalAlignment="Right" />
                 </Grid>
 
                 <!-- Event Rows -->

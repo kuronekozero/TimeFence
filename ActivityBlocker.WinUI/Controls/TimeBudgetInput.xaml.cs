@@ -1,3 +1,4 @@
+using ActivityBlocker.Core.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -24,11 +25,40 @@ public sealed partial class TimeBudgetInput : UserControl
         new PropertyMetadata(0, OnNumericDependencyChanged));
 
     private bool _updatingInternal;
+    private LocalizationService? _localization;
 
     public TimeBudgetInput()
     {
         InitializeComponent();
         SyncTextFromProperties();
+        Unloaded += (_, _) =>
+        {
+            if (_localization is not null)
+            {
+                _localization.LanguageChanged -= OnLanguageChanged;
+            }
+        };
+    }
+
+    public void ConfigureLocalization(LocalizationService localization)
+    {
+        if (_localization is not null)
+        {
+            _localization.LanguageChanged -= OnLanguageChanged;
+        }
+        _localization = localization;
+        _localization.LanguageChanged += OnLanguageChanged;
+        ApplyLocalizedLabels();
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => ApplyLocalizedLabels();
+
+    private void ApplyLocalizedLabels()
+    {
+        if (_localization is null) return;
+        HoursUnitLabel.Text = _localization.GetClean("time_hours_upper", "HOURS");
+        MinutesUnitLabel.Text = _localization.GetClean("time_minutes_upper", "MINUTES");
+        SecondsUnitLabel.Text = _localization.GetClean("time_seconds_upper", "SECONDS");
     }
 
     public int Hours

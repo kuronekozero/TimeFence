@@ -20,10 +20,12 @@ import type {
   BackgroundConfig,
   DialogRequest,
   KeywordConfig,
+  LanguageCode,
   ScheduleEvent,
   SimulatedProcess,
 } from './types';
 import {
+  buildConfigBackupBundle,
   buildTimerDisplayName,
   formatIsoDate,
   formatTimeDisplay,
@@ -32,6 +34,7 @@ import {
   hashPasswordSha256,
   isProtectedSelfApp,
   matchesKeywords,
+  parseConfigBackupBundle,
   pickScheduleColor,
   shouldTimerBlockAppNow,
 } from './utils/formatters';
@@ -60,6 +63,10 @@ export default function App() {
   const [state, setState] = useState<AppStatePayload>(
     () => loadLocalState() || createFallbackInitialState()
   );
+  const [previewSettings, setPreviewSettings] = useState<{
+    language?: LanguageCode;
+    dark_mode_enabled?: boolean;
+  } | null>(null);
   const [currentView, setCurrentView] = useState<AppView>('dashboard');
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
     () => !state.settings.password_enabled || !state.settings.hashed_password
@@ -99,10 +106,31 @@ export default function App() {
     onSuccess: () => void;
   } | null>(null);
   const [warningToasts, setWarningToasts] = useState<
-    { id: string; appName: string; message: string; subtitle: string }[]
+    { id: string; appName: string; minsLeft: number }[]
   >([]);
 
-  const { t } = useTranslations(state.settings.language);
+  const effectiveLanguage =
+    previewSettings?.language ?? state.settings.language;
+  const effectiveDarkMode =
+    previewSettings?.dark_mode_enabled ??
+    (state.settings.dark_mode_enabled ?? false);
+
+  const { tc } = useTranslations(effectiveLanguage);
+
+  // Sync dark mode CSS class onto documentElement immediately
+  useEffect(() => {
+    const root = document.documentElement;
+    if (effectiveDarkMode) {
+      root.classList.add('dark-theme');
+    } else {
+      root.classList.remove('dark-theme');
+    }
+  }, [effectiveDarkMode]);
+
+  // Sync document title cleanly with active localization
+  useEffect(() => {
+    document.title = tc('window_title', 'Activity Blocker');
+  }, [tc]);
 
   // Sync initial state with server on mount (only if no local override)
   useEffect(() => {
@@ -186,16 +214,26 @@ export default function App() {
   );
 
   const pushWarningToast = useCallback(
-    (appName: string, message: string, subtitle = 'Save your session before the limit is reached.') => {
-      const id = `${Date.now()}-${Math.random()}`;
-      setWarningToasts((prev) => [...prev, { id, appName, message, subtitle }]);
+    (appName: string, minsLeft: number) => {
+      const showWidget = state.settings.warning_widget_enabled ?? true;
+      if (showWidget) {
+        const id = `${Date.now()}-${Math.random()}`;
+        setWarningToasts((prev) => [...prev, { id, appName, minsLeft }]);
+        window.setTimeout(() => {
+          setWarningToasts((prev) => prev.filter((item) => item.id !== id));
+        }, 7500);
+      }
       playNotificationSound();
-      appendActivityLog(`${getDisplayAppTitle(appName)} warning: ${message}`, 'warning');
-      window.setTimeout(() => {
-        setWarningToasts((prev) => prev.filter((item) => item.id !== id));
-      }, 7500);
+      appendActivityLog(
+        `${getDisplayAppTitle(appName)} warning: ${minsLeft} min remaining`,
+        'warning'
+      );
     },
-    [appendActivityLog, playNotificationSound]
+    [
+      appendActivityLog,
+      playNotificationSound,
+      state.settings.warning_widget_enabled,
+    ]
   );
 
   // Track browser user activity for AFK detection
@@ -304,8 +342,8 @@ export default function App() {
                 'blocked'
               );
               showAlert(
-                'Application blocked',
-                `${appName} is blocked by schedule (${sched.start_time} - ${sched.end_time}).`,
+                tc('app_blocked_title', 'Application blocked'),
+                `${appName} (${sched.start_time} - ${sched.end_time})`,
                 'warning'
               );
             }
@@ -374,10 +412,7 @@ export default function App() {
               ) {
                 notifiedThresholdsRef.current.add(notifyKey);
                 const minsLeft = Math.max(1, Math.ceil(remainingSec / 60));
-                pushWarningToast(
-                  timer.app,
-                  `${getDisplayAppTitle(timer.app)} will be blocked in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}.`
-                );
+                pushWarningToast(timer.app, minsLeft);
               }
             }
           }
@@ -422,8 +457,12 @@ export default function App() {
           );
           playNotificationSound();
           showAlert(
-            'Application blocked',
-            `${item.app} reached its daily limit of ${limitStr}.`,
+            tc('app_blocked_title', 'Application blocked'),
+            tc(
+              'app_blocked_message',
+              `${item.app} reached its daily limit of ${limitStr}.`,
+              { app_name: item.app, limit: limitStr }
+            ),
             'warning'
           );
         }
@@ -444,6 +483,7 @@ export default function App() {
     playNotificationSound,
     pushWarningToast,
     showAlert,
+    tc,
   ]);
 
   const handleGlobalAuthSubmit = async (password: string) => {
@@ -452,7 +492,9 @@ export default function App() {
       setAuthError(null);
       setIsAuthenticated(true);
     } else {
-      setAuthError('Incorrect password. Please try again.');
+      setAuthError(
+        tc('unlock_incorrect_password', 'Incorrect password. Please try again.')
+      );
     }
   };
 
@@ -461,16 +503,19 @@ export default function App() {
     if (currentView === 'settings' && settingsDirty) {
       setDialog({
         type: 'confirm',
-        title: 'Save your changes?',
-        message:
-          'Settings have changed since the last save.\nWould you like to save them before leaving?',
-        cancelLabel: 'Keep editing',
-        secondaryLabel: 'Discard',
-        confirmLabel: 'Save and leave',
+        title: tc('unsaved_changes_header', 'Save your changes?'),
+        message: tc(
+          'unsaved_changes_body',
+          'Settings have changed since the last save. Would you like to save them before leaving?'
+        ),
+        cancelLabel: tc('unsaved_keep_editing', 'Keep editing'),
+        secondaryLabel: tc('unsaved_discard', 'Discard'),
+        confirmLabel: tc('unsaved_save_leave', 'Save and leave'),
         onCancel: () => {
           // Stay on Settings
         },
         onSecondary: () => {
+          setPreviewSettings(null);
           setSettingsDirty(false);
           setCurrentView(target);
         },
@@ -480,6 +525,7 @@ export default function App() {
               ? await saveSettingsActionRef.current()
               : true;
             if (ok) {
+              setPreviewSettings(null);
               setSettingsDirty(false);
               setCurrentView(target);
             }
@@ -499,11 +545,26 @@ export default function App() {
     keepUsage: boolean
   ): boolean => {
     if (!appName) {
-      showAlert('Select application', 'Choose an application first.', 'error');
+      showAlert(
+        tc('error_title', 'Error'),
+        tc(
+          'dashboard_err_select_app',
+          'Please select or browse for an application first.'
+        ),
+        'error'
+      );
       return false;
     }
     if (isProtectedSelfApp(appName)) {
-      showAlert('Protected application', `Cannot set a limit on ${appName}.`, 'error');
+      showAlert(
+        tc('error_title', 'Error'),
+        tc(
+          'dashboard_err_self_app',
+          `Cannot set time limits on Activity Blocker itself (${appName}).`,
+          { app_name: appName }
+        ),
+        'error'
+      );
       return false;
     }
 
@@ -512,7 +573,14 @@ export default function App() {
       !/^\d+$/.test(minutesStr) ||
       !/^\d+$/.test(secondsStr)
     ) {
-      showAlert('Invalid duration', 'Hours, minutes, and seconds must be numbers.', 'error');
+      showAlert(
+        tc('error_invalid_input_title', 'Invalid duration'),
+        tc(
+          'error_time_limit_format',
+          'Hours, minutes, and seconds must be numbers.'
+        ),
+        'error'
+      );
       return false;
     }
 
@@ -520,8 +588,26 @@ export default function App() {
     const m = parseInt(minutesStr, 10);
     const s = parseInt(secondsStr, 10);
 
-    if (h < 0 || m < 0 || s < 0 || m >= 60 || s >= 60 || h + m + s === 0) {
-      showAlert('Invalid duration', 'Enter a positive time limit (MM & SS < 60).', 'error');
+    if (h < 0 || m < 0 || s < 0 || m >= 60 || s >= 60) {
+      showAlert(
+        tc('error_invalid_input_title', 'Invalid duration'),
+        tc(
+          'dashboard_err_min_sec',
+          'Minutes and seconds must be between 0 and 59.'
+        ),
+        'error'
+      );
+      return false;
+    }
+    if (h + m + s === 0) {
+      showAlert(
+        tc('error_invalid_input_title', 'Invalid duration'),
+        tc(
+          'dashboard_err_positive',
+          'Please set a daily limit of at least 1 second.'
+        ),
+        'error'
+      );
       return false;
     }
 
@@ -784,14 +870,90 @@ export default function App() {
     if (state.activityLog.length === 0) return;
     setDialog({
       type: 'confirm',
-      title: 'Clear activity log?',
-      message: `This will remove ${state.activityLog.length} recorded log entries.`,
-      confirmLabel: 'Clear log',
-      cancelLabel: 'Cancel',
+      title: tc('clear_activities_title', 'Clear activity log?'),
+      message: tc(
+        'clear_activities_prompt',
+        `Are you sure you want to clear all ${state.activityLog.length} entries?`,
+        { activity_count: state.activityLog.length }
+      ),
+      confirmLabel: tc('activities_clear_log', 'Clear log'),
+      cancelLabel: tc('cancel_button', 'Cancel'),
       onConfirm: () => {
         setState((prev) => ({ ...prev, activityLog: [] }));
       },
     });
+  };
+
+  const handleExportConfiguration = () => {
+    const bundle = buildConfigBackupBundle(state);
+    const json = JSON.stringify(bundle, null, 2);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `activityblocker_config_${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    appendActivityLog('Configuration exported to JSON backup.', 'settings');
+    showAlert(
+      tc('backup_card_title', 'Configuration backup & transfer'),
+      tc('backup_export_success', 'Configuration exported successfully.'),
+      'info'
+    );
+  };
+
+  const handleImportConfiguration = (rawJson: string) => {
+    try {
+      const imported = parseConfigBackupBundle(rawJson, state.settings);
+      notifiedThresholdsRef.current.clear();
+      setPreviewSettings(null);
+      setSettingsDirty(false);
+      setState((prev) => {
+        const nowSec = Date.now() / 1000;
+        const nextAppUsage = { ...prev.appUsage };
+        const nextTimerUsage: typeof prev.timerUsage = {};
+        for (const [id, tm] of Object.entries(imported.timers)) {
+          nextTimerUsage[id] = { total_seconds: 0, last_update: nowSec };
+          if (!nextAppUsage[tm.app]) {
+            nextAppUsage[tm.app] = { total_seconds: 0, last_used: nowSec };
+          }
+        }
+        return {
+          ...prev,
+          settings: imported.settings,
+          timers: imported.timers,
+          keywordConfigs: imported.keywordConfigs,
+          backgroundConfigs: imported.backgroundConfigs,
+          schedules: imported.schedules,
+          timerUsage: nextTimerUsage,
+          appUsage: nextAppUsage,
+          blockedForToday: {},
+        };
+      });
+      appendActivityLog('Configuration imported and applied.', 'settings');
+      showAlert(
+        tc('backup_card_title', 'Configuration backup & transfer'),
+        tc(
+          'backup_import_success',
+          'Configuration imported and applied successfully.'
+        ),
+        'info'
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Invalid file';
+      showAlert(
+        tc('error_title', 'Error'),
+        tc(
+          'backup_import_failed',
+          `Could not import configuration: ${msg}`,
+          { error: msg }
+        ),
+        'error'
+      );
+    }
   };
 
   const trackedAppNames = useMemo(
@@ -812,12 +974,15 @@ export default function App() {
       {!isAuthenticated && (
         <PasswordModal
           isOpen={true}
-          title="Unlock ActivityBlocker"
-          prompt="Enter your password to continue."
+          title={tc('unlock_title_default', 'Unlock ActivityBlocker')}
+          prompt={tc(
+            'unlock_prompt_launch',
+            'Enter your password to access ActivityBlocker.'
+          )}
           allowCancel={false}
           errorMessage={authError}
           onSubmit={handleGlobalAuthSubmit}
-          t={t}
+          tc={tc}
         />
       )}
 
@@ -826,7 +991,7 @@ export default function App() {
         currentView={currentView}
         onNavigate={handleNavigate}
         isAfk={isAfk}
-        t={t}
+        tc={tc}
       />
 
       {/* Main Page Workspace */}
@@ -865,7 +1030,7 @@ export default function App() {
                 },
               }));
             }}
-            t={t}
+            tc={tc}
           />
         )}
 
@@ -887,7 +1052,7 @@ export default function App() {
                 existingSchedule: schedule,
               })
             }
-            t={t}
+            tc={tc}
           />
         )}
 
@@ -903,7 +1068,7 @@ export default function App() {
               appendActivityLog('Activity monitor refreshed.', 'monitoring')
             }
             onShowAlert={showAlert}
-            t={t}
+            tc={tc}
           />
         )}
 
@@ -911,12 +1076,16 @@ export default function App() {
           <SettingsView
             settings={state.settings}
             onSaveSettings={(newSettings: Partial<AppSettings>) => {
+              setPreviewSettings(null);
               setState((prev) => ({
                 ...prev,
                 settings: { ...prev.settings, ...newSettings },
               }));
               appendActivityLog('Application settings updated.', 'settings');
             }}
+            onPreviewSettings={(partial) => setPreviewSettings(partial)}
+            onExportConfiguration={handleExportConfiguration}
+            onImportConfiguration={handleImportConfiguration}
             onDirtyChange={setSettingsDirty}
             saveActionRef={saveSettingsActionRef}
             onShowAlert={showAlert}
@@ -929,58 +1098,76 @@ export default function App() {
                 onSuccess,
               })
             }
-            t={t}
+            tc={tc}
           />
         )}
 
-        {currentView === 'about' && <AboutView t={t} />}
+        {currentView === 'about' && <AboutView tc={tc} />}
       </main>
 
-      {/* View 09: Time-Limit Warning Toast (Click anywhere on toast to dismiss) */}
+      {/* Time-Limit Warning Toast (Click anywhere on toast to dismiss) */}
       {warningToasts.length > 0 && (
         <div className="fixed bottom-5 right-5 z-40 space-y-3 w-[380px] max-w-[calc(100vw-2.5rem)]">
-          {warningToasts.map((toast) => (
-            <button
-              key={toast.id}
-              type="button"
-              onClick={() =>
-                setWarningToasts((prev) =>
-                  prev.filter((item) => item.id !== toast.id)
-                )
+          {warningToasts.map((toast) => {
+            const unit =
+              toast.minsLeft === 1
+                ? tc('minute_singular', 'minute')
+                : tc('minute_plural', 'minutes');
+            const headline = tc(
+              'warning_window_headline_fmt',
+              `${getDisplayAppTitle(toast.appName)} will be blocked in ${toast.minsLeft} ${unit}.`,
+              {
+                app_name: getDisplayAppTitle(toast.appName),
+                minutes: toast.minsLeft,
+                unit,
               }
-              className="relative w-full text-left bg-white border border-[#D0D5DD] rounded-[12px] shadow-2xl overflow-hidden cursor-pointer hover:border-[#98A2B3] transition-colors"
-            >
-              <span className="absolute left-0 top-0 bottom-0 w-[7px] bg-[#B7791F]" />
-              <div className="pl-6 pr-5 pt-4 pb-3 flex items-start gap-3.5">
-                <div className="w-[34px] h-[34px] rounded-full bg-[#FFFAEB] text-[#B7791F] text-[18px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-                  !
+            );
+            return (
+              <button
+                key={toast.id}
+                type="button"
+                onClick={() =>
+                  setWarningToasts((prev) =>
+                    prev.filter((item) => item.id !== toast.id)
+                  )
+                }
+                className="relative w-full text-left bg-white border border-[#D0D5DD] rounded-[12px] shadow-2xl overflow-hidden cursor-pointer hover:border-[#98A2B3] transition-colors"
+              >
+                <span className="absolute left-0 top-0 bottom-0 w-[7px] bg-[#B7791F]" />
+                <div className="pl-6 pr-5 pt-4 pb-3 flex items-start gap-3.5">
+                  <div className="w-[34px] h-[34px] rounded-full bg-[#FFFAEB] text-[#B7791F] text-[18px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    !
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[17px] font-bold text-[#182230]">
+                      {tc('warning_window_title', 'Time limit warning')}
+                    </div>
+                    <div className="text-[14px] font-medium text-[#344054] mt-1">
+                      {headline}
+                    </div>
+                    <div className="text-[12px] text-[#667085] mt-1">
+                      {tc(
+                        'warning_window_subtitle',
+                        'Save your session before the limit is reached.'
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <div className="text-[17px] font-bold text-[#182230]">
-                    Time limit warning
-                  </div>
-                  <div className="text-[14px] font-medium text-[#344054] mt-1">
-                    {toast.message}
-                  </div>
-                  <div className="text-[12px] text-[#667085] mt-1">
-                    {toast.subtitle}
-                  </div>
+                <div className="ml-6 mr-5 py-2.5 border-t border-[#E4E7EC] flex items-center justify-between text-[11px]">
+                  <span className="font-medium text-[#98A2B3]">
+                    ActivityBlocker
+                  </span>
+                  <span className="font-medium text-[#667085]">
+                    {tc('warning_window_dismiss', 'Click anywhere to dismiss')}
+                  </span>
                 </div>
-              </div>
-              <div className="ml-6 mr-5 py-2.5 border-t border-[#E4E7EC] flex items-center justify-between text-[11px]">
-                <span className="font-medium text-[#98A2B3]">
-                  ActivityBlocker
-                </span>
-                <span className="font-medium text-[#667085]">
-                  Click anywhere to dismiss
-                </span>
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
       )}
 
-      {/* View 06: Keyword Configuration Modal */}
+      {/* Keyword Configuration Modal */}
       {activeKeywordTimer && (
         <KeywordConfigModal
           isOpen={Boolean(keywordModalTimerId)}
@@ -1004,11 +1191,11 @@ export default function App() {
             handleSaveKeywordConfig(activeKeywordTimer.id, kw, bg)
           }
           onShowAlert={showAlert}
-          t={t}
+          tc={tc}
         />
       )}
 
-      {/* View 07: Schedule Event Modal */}
+      {/* Schedule Event Modal */}
       <ScheduleEventModal
         isOpen={scheduleModalState.isOpen}
         trackedApps={trackedAppNames}
@@ -1020,7 +1207,7 @@ export default function App() {
         onSave={handleSaveSchedule}
         onDelete={handleDeleteSchedule}
         onShowAlert={showAlert}
-        t={t}
+        tc={tc}
       />
 
       {/* Action Password Verification Modal */}
@@ -1040,17 +1227,27 @@ export default function App() {
             } else {
               setPasswordActionModal((prev) =>
                 prev
-                  ? { ...prev, error: 'Incorrect password. Please try again.' }
+                  ? {
+                      ...prev,
+                      error: tc(
+                        'unlock_incorrect_password',
+                        'Incorrect password. Please try again.'
+                      ),
+                    }
                   : null
               );
             }
           }}
-          t={t}
+          tc={tc}
         />
       )}
 
-      {/* View 08 Right / Alert / Confirm Dialog */}
-      <CustomDialogModal dialog={dialog} onClose={() => setDialog(null)} />
+      {/* Alert / Confirm Dialog */}
+      <CustomDialogModal
+        dialog={dialog}
+        onClose={() => setDialog(null)}
+        tc={tc}
+      />
     </div>
   );
 }

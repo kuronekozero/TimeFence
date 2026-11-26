@@ -12,11 +12,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly MonitoringCoordinatorService _coordinator;
     private readonly LocalizationService _localization;
     private readonly WatchdogClientService _watchdogClient;
+    private readonly ThemeService _themeService;
 
     private string _savedSnapshotKey = string.Empty;
+    private bool _isReloading;
 
     [ObservableProperty] private bool _notificationsEnabled;
+    [ObservableProperty] private bool _warningWidgetEnabled;
     [ObservableProperty] private bool _soundEnabled;
+    [ObservableProperty] private bool _darkModeEnabled;
     [ObservableProperty] private bool _afkEnabled;
     [ObservableProperty] private int _afkTimeoutSeconds;
     [ObservableProperty] private bool _dailyResetEnabled;
@@ -40,11 +44,44 @@ public sealed partial class SettingsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(StatusBannerFgHex))]
     private bool _isStatusBannerError;
 
+    // Localized Card & UI Labels
     [ObservableProperty] private string _pageTitleText = "Settings";
     [ObservableProperty] private string _pageSubtitleText = "Configure monitoring, warnings, protection and application behaviour.";
+    [ObservableProperty] private string _notificationsTitleText = "Notifications";
+    [ObservableProperty] private string _notificationsSubtitleText = "Master toggle for time-limit warnings before blocking";
+    [ObservableProperty] private string _warningWidgetTitleText = "Notification warning widget";
+    [ObservableProperty] private string _warningWidgetSubtitleText = "Show the floating warning card on screen before blocking";
+    [ObservableProperty] private string _soundTitleText = "Notification sound";
+    [ObservableProperty] private string _soundSubtitleText = "Play a sound when a warning triggers";
+    [ObservableProperty] private string _darkModeTitleText = "Dark mode";
+    [ObservableProperty] private string _darkModeSubtitleText = "Switch between light and dark interface themes";
+    [ObservableProperty] private string _afkTitleText = "AFK detection";
+    [ObservableProperty] private string _dailyResetTitleText = "Daily reset";
+    [ObservableProperty] private string _passwordTitleText = "Password protection";
+    [ObservableProperty] private string _passwordSubtitleText = "Require a password to open the app";
+    [ObservableProperty] private string _enablePasswordCheckText = "Enable global password protection";
+    [ObservableProperty] private string _newPasswordPlaceholderText = "New password";
+    [ObservableProperty] private string _confirmPasswordPlaceholderText = "Confirm password";
+    [ObservableProperty] private string _languageTitleText = "Language";
+    [ObservableProperty] private string _languageSubtitleText = "Choose the interface language";
+    [ObservableProperty] private string _autostartTitleText = "Start with Windows";
+    [ObservableProperty] private string _autostartSubtitleText = "Launch ActivityBlocker at sign-in";
+    [ObservableProperty] private string _backgroundRunTitleText = "Run in background";
+    [ObservableProperty] private string _backgroundRunSubtitleText = "Keep monitoring when the window is closed";
+    [ObservableProperty] private string _watchdogTitleText = "Watchdog protection";
+    [ObservableProperty] private string _watchdogSubtitleText = "Restart monitoring if it stops unexpectedly";
+    [ObservableProperty] private string _delayTitleText = "Blocking delay";
+    [ObservableProperty] private string _warningTimesLabelText = "Warning times";
+    [ObservableProperty] private string _minUnitShortText = "min";
+    [ObservableProperty] private string _addTimeButtonText = "+ Add time";
+    [ObservableProperty] private string _changesSavedTogetherText = "Changes are saved together.";
+    [ObservableProperty] private string _backupCardTitleText = "Configuration backup & transfer";
+    [ObservableProperty] private string _backupCardSubtitleText = "Export all settings, app limits, keyword rules, and schedules to a file, or import them on another PC.";
+    [ObservableProperty] private string _backupExportButtonText = "Export configuration";
+    [ObservableProperty] private string _backupImportButtonText = "Import configuration";
     [ObservableProperty] private string _saveButtonText = "Save settings";
 
-    public string StatusBannerFgHex => IsStatusBannerError ? "#D92D20" : "#16865C";
+    public string StatusBannerFgHex => IsStatusBannerError ? _themeService.DangerFgHex : _themeService.SuccessFgHex;
 
     public ObservableCollection<int> WarningTimesMinutes { get; } = new();
     public IReadOnlyList<LanguageOption> LanguageOptions => LocalizationService.AvailableLanguages;
@@ -91,24 +128,48 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
-    public string AfkSubtitleText => $"Pause usage when the PC is idle · {Math.Max(5, AfkTimeoutSeconds)} sec";
-    public string DailyResetSubtitleText => $"Reset usage counters every day · {DailyResetTimeText}";
-    public string BlockingDelaySubtitleText => $"Add a short pause before an app is blocked · {Math.Max(1, DelayDurationSeconds)} sec";
-    public string DelayBadgeText => DelayEnabled ? $"{Math.Max(1, DelayDurationSeconds)} sec" : "Off";
+    public string ManagePasswordButtonText => IsPasswordEditorExpanded
+        ? _localization.GetClean("hide_button", "Hide ›")
+        : _localization.GetClean("manage_button", "Manage ›");
+
+    public string AfkSubtitleText => _localization.FormatClean(
+        "afk_subtitle_fmt",
+        "Pause usage when the PC is idle · {sec} sec",
+        ("sec", Math.Max(5, AfkTimeoutSeconds)));
+
+    public string DailyResetSubtitleText => _localization.FormatClean(
+        "daily_reset_subtitle_fmt",
+        "Reset usage counters every day · {time}",
+        ("time", DailyResetTimeText));
+
+    public string BlockingDelaySubtitleText => _localization.FormatClean(
+        "delay_subtitle_fmt",
+        "Add a short pause before an app is blocked · {sec} sec",
+        ("sec", Math.Max(1, DelayDurationSeconds)));
+
+    public string DelayBadgeText => DelayEnabled
+        ? $"{Math.Max(1, DelayDurationSeconds)} {_localization.GetClean("sec_short", "sec")}"
+        : _localization.GetClean("off_short", "Off");
+
     public string WatchdogBadgeText => WatchdogEnabled
-        ? (_watchdogClient.IsRunning ? "Running" : "Enabled")
-        : "Stopped";
-    public string WatchdogBadgeBgHex => WatchdogEnabled ? "#ECFDF3" : "#F8FAFC";
-    public string WatchdogBadgeFgHex => WatchdogEnabled ? "#16865C" : "#667085";
+        ? (_watchdogClient.IsRunning
+            ? _localization.GetClean("watchdog_badge_running", "Running")
+            : _localization.GetClean("watchdog_badge_enabled", "Enabled"))
+        : _localization.GetClean("watchdog_badge_stopped", "Stopped");
+
+    public string WatchdogBadgeBgHex => WatchdogEnabled ? _themeService.SuccessBgHex : _themeService.NeutralBgHex;
+    public string WatchdogBadgeFgHex => WatchdogEnabled ? _themeService.SuccessFgHex : _themeService.NeutralFgHex;
 
     public SettingsViewModel(
         MonitoringCoordinatorService coordinator,
         LocalizationService localization,
-        WatchdogClientService watchdogClient)
+        WatchdogClientService watchdogClient,
+        ThemeService themeService)
     {
         _coordinator = coordinator;
         _localization = localization;
         _watchdogClient = watchdogClient;
+        _themeService = themeService;
 
         _watchdogClient.StateChanged += (_, _) =>
         {
@@ -118,6 +179,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         };
 
         _localization.LanguageChanged += (_, _) => RefreshLocalizedLabels();
+        _themeService.ThemeChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(StatusBannerFgHex));
+            OnPropertyChanged(nameof(WatchdogBadgeBgHex));
+            OnPropertyChanged(nameof(WatchdogBadgeFgHex));
+        };
 
         RefreshLocalizedLabels();
         ReloadFromCoordinator();
@@ -127,43 +194,100 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         PageTitleText = _localization.GetClean("nav_settings", "Settings");
         PageSubtitleText = _localization.GetClean("settings_subtitle", "Configure monitoring, warnings, protection and application behaviour.");
+        NotificationsTitleText = _localization.GetClean("notifications_card_title", "Notifications");
+        NotificationsSubtitleText = _localization.GetClean("notifications_card_subtitle_short", "Master toggle for time-limit warnings before blocking");
+        WarningWidgetTitleText = _localization.GetClean("warning_widget_card_title", "Notification warning widget");
+        WarningWidgetSubtitleText = _localization.GetClean("warning_widget_card_subtitle", "Show the floating warning card on screen before blocking");
+        SoundTitleText = _localization.GetClean("sound_card_title", "Notification sound");
+        SoundSubtitleText = _localization.GetClean("sound_card_subtitle", "Play a sound when a warning triggers");
+        DarkModeTitleText = _localization.GetClean("dark_mode_card_title", "Dark mode");
+        DarkModeSubtitleText = _localization.GetClean("dark_mode_card_subtitle", "Switch between light and dark interface themes");
+        AfkTitleText = _localization.GetClean("afk_card_title", "AFK detection");
+        DailyResetTitleText = _localization.GetClean("daily_reset_card_title", "Daily reset");
+        PasswordTitleText = _localization.GetClean("global_password_card_title", "Password protection");
+        PasswordSubtitleText = _localization.GetClean("password_card_subtitle_short", "Require a password to open the app");
+        EnablePasswordCheckText = _localization.GetClean("enable_password_lock_short", "Enable global password protection");
+        NewPasswordPlaceholderText = _localization.GetClean("new_password_placeholder", "New password");
+        ConfirmPasswordPlaceholderText = _localization.GetClean("confirm_password_placeholder", "Confirm password");
+        LanguageTitleText = _localization.GetClean("language_settings_title", "Language");
+        LanguageSubtitleText = _localization.GetClean("language_settings_subtitle_short", "Choose the interface language");
+        AutostartTitleText = _localization.GetClean("autostart_card_title", "Start with Windows");
+        AutostartSubtitleText = _localization.GetClean("autostart_subtitle_short", "Launch ActivityBlocker at sign-in");
+        BackgroundRunTitleText = _localization.GetClean("background_run_card_title", "Run in background");
+        BackgroundRunSubtitleText = _localization.GetClean("background_run_subtitle_short", "Keep monitoring when the window is closed");
+        WatchdogTitleText = _localization.GetClean("watchdog_card_title", "Watchdog protection");
+        WatchdogSubtitleText = _localization.GetClean("watchdog_subtitle_short", "Restart monitoring if it stops unexpectedly");
+        DelayTitleText = _localization.GetClean("delay_card_title", "Blocking delay");
+        WarningTimesLabelText = _localization.GetClean("warning_times_short", "Warning times");
+        MinUnitShortText = _localization.GetClean("min_short", "min");
+        AddTimeButtonText = _localization.GetClean("add_time_button", "+ Add time");
+        ChangesSavedTogetherText = _localization.GetClean("changes_saved_together", "Changes are saved together.");
+        BackupCardTitleText = _localization.GetClean("backup_card_title", "Configuration backup & transfer");
+        BackupCardSubtitleText = _localization.GetClean("backup_card_subtitle", "Export all settings, app limits, keyword rules, and schedules to a file, or import them on another PC.");
+        BackupExportButtonText = _localization.GetClean("backup_export_button", "Export configuration");
+        BackupImportButtonText = _localization.GetClean("backup_import_button", "Import configuration");
         SaveButtonText = _localization.GetClean("save_settings_button", "Save settings");
+
+        RefreshDerivedProperties();
     }
 
     public void ReloadFromCoordinator()
     {
-        var s = _coordinator.Settings;
-        NotificationsEnabled = s.NotificationsEnabled;
-        SoundEnabled = s.SoundEnabled;
-        AfkEnabled = s.AfkEnabled;
-        AfkTimeoutSeconds = s.AfkTimeoutSeconds;
-        DailyResetEnabled = s.DailyResetEnabled;
-        DailyResetTimeText = $"{s.DailyResetHour:D2}:{s.DailyResetMinute:D2}";
-        PasswordEnabled = s.PasswordEnabled;
-        NewPassword = string.Empty;
-        ConfirmPassword = string.Empty;
-        IsPasswordEditorExpanded = false;
-        SelectedLanguageCode = string.IsNullOrWhiteSpace(s.Language) ? "en" : s.Language;
-        StartWithWindows = s.StartWithWindows;
-        RunInBackground = s.RunInBackground;
-        WatchdogEnabled = s.WatchdogEnabled;
-        DelayEnabled = s.DelayEnabled;
-        DelayDurationSeconds = s.DelayDurationSeconds;
-
-        WarningTimesMinutes.Clear();
-        foreach (var min in s.NotificationTimesMinutes.Distinct().OrderBy(m => m))
+        _isReloading = true;
+        try
         {
-            WarningTimesMinutes.Add(min);
-        }
+            var s = _coordinator.Settings;
+            NotificationsEnabled = s.NotificationsEnabled;
+            WarningWidgetEnabled = s.WarningWidgetEnabled;
+            SoundEnabled = s.SoundEnabled;
+            DarkModeEnabled = s.DarkModeEnabled;
+            AfkEnabled = s.AfkEnabled;
+            AfkTimeoutSeconds = s.AfkTimeoutSeconds;
+            DailyResetEnabled = s.DailyResetEnabled;
+            DailyResetTimeText = $"{s.DailyResetHour:D2}:{s.DailyResetMinute:D2}";
+            PasswordEnabled = s.PasswordEnabled;
+            NewPassword = string.Empty;
+            ConfirmPassword = string.Empty;
+            IsPasswordEditorExpanded = false;
+            SelectedLanguageCode = string.IsNullOrWhiteSpace(s.Language) ? "en" : s.Language;
+            StartWithWindows = s.StartWithWindows;
+            RunInBackground = s.RunInBackground;
+            WatchdogEnabled = s.WatchdogEnabled;
+            DelayEnabled = s.DelayEnabled;
+            DelayDurationSeconds = s.DelayDurationSeconds;
 
-        _savedSnapshotKey = ComputeSnapshotKey();
-        IsDirty = false;
-        StatusBannerMessage = null;
-        RefreshDerivedProperties();
+            WarningTimesMinutes.Clear();
+            foreach (var min in s.NotificationTimesMinutes.Distinct().OrderBy(m => m))
+            {
+                WarningTimesMinutes.Add(min);
+            }
+
+            _localization.SetLanguage(SelectedLanguageCode);
+            _themeService.SetDarkMode(DarkModeEnabled);
+
+            _savedSnapshotKey = ComputeSnapshotKey();
+            IsDirty = false;
+            StatusBannerMessage = null;
+            IsStatusBannerError = false;
+            RefreshDerivedProperties();
+        }
+        finally
+        {
+            _isReloading = false;
+        }
     }
 
     partial void OnNotificationsEnabledChanged(bool value) => MarkDirtyState();
+    partial void OnWarningWidgetEnabledChanged(bool value) => MarkDirtyState();
     partial void OnSoundEnabledChanged(bool value) => MarkDirtyState();
+    partial void OnDarkModeEnabledChanged(bool value)
+    {
+        if (!_isReloading)
+        {
+            _themeService.SetDarkMode(value);
+        }
+        MarkDirtyState();
+    }
     partial void OnAfkEnabledChanged(bool value) => MarkDirtyState();
     partial void OnAfkTimeoutSecondsChanged(int value)
     {
@@ -177,9 +301,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         MarkDirtyState();
     }
     partial void OnPasswordEnabledChanged(bool value) => MarkDirtyState();
+    partial void OnIsPasswordEditorExpandedChanged(bool value) => OnPropertyChanged(nameof(ManagePasswordButtonText));
     partial void OnNewPasswordChanged(string value) => MarkDirtyState();
     partial void OnConfirmPasswordChanged(string value) => MarkDirtyState();
-    partial void OnSelectedLanguageCodeChanged(string value) => MarkDirtyState();
+    partial void OnSelectedLanguageCodeChanged(string value)
+    {
+        if (!_isReloading)
+        {
+            _localization.SetLanguage(value);
+        }
+        MarkDirtyState();
+    }
     partial void OnStartWithWindowsChanged(bool value) => MarkDirtyState();
     partial void OnRunInBackgroundChanged(bool value) => MarkDirtyState();
     partial void OnWatchdogEnabledChanged(bool value)
@@ -212,7 +344,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         if (!int.TryParse(NewWarningMinutesInput?.Trim(), out var minutes) || minutes < 1 || minutes > 1440)
         {
-            StatusBannerMessage = "Warning time must be a whole number between 1 and 1440 minutes.";
+            StatusBannerMessage = _localization.GetClean("settings_err_warning_range", "Warning time must be a whole number between 1 and 1440 minutes.");
             IsStatusBannerError = true;
             return;
         }
@@ -234,13 +366,39 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         if (WarningTimesMinutes.Count <= 1)
         {
-            StatusBannerMessage = "At least one warning time must be specified.";
+            StatusBannerMessage = _localization.GetClean("settings_err_min_one_warning", "At least one warning time must be specified.");
             IsStatusBannerError = true;
             return;
         }
 
         WarningTimesMinutes.Remove(minutes);
         MarkDirtyState();
+    }
+
+    public string ExportConfigurationJson() => _coordinator.ExportConfigurationJson();
+
+    public void NotifyBackupExported()
+    {
+        StatusBannerMessage = _localization.GetClean("backup_export_success", "Configuration exported successfully.");
+        IsStatusBannerError = false;
+    }
+
+    public bool TryImportConfigurationJson(string json)
+    {
+        if (!_coordinator.TryImportConfigurationJson(json, out var error))
+        {
+            StatusBannerMessage = _localization.FormatClean(
+                "backup_import_failed",
+                "Could not import configuration: {error}",
+                ("error", error ?? "Invalid file"));
+            IsStatusBannerError = true;
+            return false;
+        }
+
+        ReloadFromCoordinator();
+        StatusBannerMessage = _localization.GetClean("backup_import_success", "Configuration imported and applied successfully.");
+        IsStatusBannerError = false;
+        return true;
     }
 
     public bool TrySaveSettings()
@@ -255,7 +413,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 System.Globalization.DateTimeStyles.None,
                 out var resetTime))
         {
-            StatusBannerMessage = "Daily reset time must use 24-hour HH:MM format (e.g., 00:00).";
+            StatusBannerMessage = _localization.GetClean("settings_err_reset_format", "Daily reset time must use 24-hour HH:MM format (e.g., 00:00).");
             IsStatusBannerError = true;
             return false;
         }
@@ -264,7 +422,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         if (NotificationsEnabled && WarningTimesMinutes.Count == 0)
         {
-            StatusBannerMessage = "At least one warning time is required when notifications are enabled.";
+            StatusBannerMessage = _localization.GetClean("settings_err_warning_required", "At least one warning time is required when notifications are enabled.");
             IsStatusBannerError = true;
             return false;
         }
@@ -276,7 +434,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             var enteredNew = !string.IsNullOrEmpty(NewPassword) || !string.IsNullOrEmpty(ConfirmPassword);
             if (!hasExistingPassword && string.IsNullOrWhiteSpace(NewPassword))
             {
-                StatusBannerMessage = "Please enter and confirm a password to enable protection.";
+                StatusBannerMessage = _localization.GetClean("settings_err_password_req", "Please enter and confirm a password to enable protection.");
                 IsStatusBannerError = true;
                 IsPasswordEditorExpanded = true;
                 return false;
@@ -286,7 +444,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             {
                 if (NewPassword != ConfirmPassword)
                 {
-                    StatusBannerMessage = "New password and confirmation do not match.";
+                    StatusBannerMessage = _localization.GetClean("settings_err_password_mismatch", "New password and confirmation do not match.");
                     IsStatusBannerError = true;
                     return false;
                 }
@@ -302,7 +460,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         var updated = new AppSettings
         {
             NotificationsEnabled = NotificationsEnabled,
+            WarningWidgetEnabled = WarningWidgetEnabled,
             SoundEnabled = SoundEnabled,
+            DarkModeEnabled = DarkModeEnabled,
             NotificationTimesMinutes = WarningTimesMinutes.ToList(),
             AfkEnabled = AfkEnabled,
             AfkTimeoutSeconds = Math.Clamp(AfkTimeoutSeconds, 5, 3600),
@@ -322,13 +482,14 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         _coordinator.UpdateSettings(updated);
         _localization.SetLanguage(SelectedLanguageCode);
+        _themeService.SetDarkMode(DarkModeEnabled);
 
         NewPassword = string.Empty;
         ConfirmPassword = string.Empty;
         IsPasswordEditorExpanded = false;
         _savedSnapshotKey = ComputeSnapshotKey();
         IsDirty = false;
-        StatusBannerMessage = "Settings saved successfully.";
+        StatusBannerMessage = _localization.GetClean("settings_saved_success", "Settings saved successfully.");
         IsStatusBannerError = false;
         RefreshDerivedProperties();
         return true;
@@ -344,6 +505,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(AfkTimeoutNumber));
         OnPropertyChanged(nameof(DelayDurationNumber));
         OnPropertyChanged(nameof(SelectedLanguageValue));
+        OnPropertyChanged(nameof(ManagePasswordButtonText));
         OnPropertyChanged(nameof(AfkSubtitleText));
         OnPropertyChanged(nameof(DailyResetSubtitleText));
         OnPropertyChanged(nameof(BlockingDelaySubtitleText));
@@ -351,10 +513,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(WatchdogBadgeText));
         OnPropertyChanged(nameof(WatchdogBadgeBgHex));
         OnPropertyChanged(nameof(WatchdogBadgeFgHex));
+        OnPropertyChanged(nameof(StatusBannerFgHex));
     }
 
     private void MarkDirtyState()
     {
+        if (_isReloading) return;
         IsDirty = !string.Equals(ComputeSnapshotKey(), _savedSnapshotKey, StringComparison.Ordinal);
         if (IsDirty && !string.IsNullOrEmpty(StatusBannerMessage))
         {
@@ -368,7 +532,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         var times = string.Join(",", WarningTimesMinutes.OrderBy(m => m));
         return string.Join("|",
             NotificationsEnabled,
+            WarningWidgetEnabled,
             SoundEnabled,
+            DarkModeEnabled,
             AfkEnabled,
             AfkTimeoutSeconds,
             DailyResetEnabled,

@@ -1,6 +1,8 @@
 using System.Drawing;
 using ActivityBlocker.Core.Services;
+using CommunityToolkit.Mvvm.Input;
 using H.NotifyIcon;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -9,6 +11,7 @@ namespace ActivityBlocker.WinUI.Services;
 public sealed class TrayIconService : IDisposable
 {
     private readonly LocalizationService _localization;
+    private DispatcherQueue? _dispatcherQueue;
     private TaskbarIcon? _taskbarIcon;
     private Icon? _nativeIcon;
     private MenuFlyoutItem? _showItem;
@@ -22,11 +25,13 @@ public sealed class TrayIconService : IDisposable
     public TrayIconService(LocalizationService localization)
     {
         _localization = localization;
-        _localization.LanguageChanged += (_, _) => UpdateLocalizedLabels();
+        _localization.LanguageChanged += (_, _) => DispatchToUi(UpdateLocalizedLabels);
     }
 
     public void Initialize(Window hostWindow)
     {
+        _dispatcherQueue = hostWindow.DispatcherQueue;
+
         if (_taskbarIcon is not null)
         {
             return;
@@ -38,14 +43,25 @@ public sealed class TrayIconService : IDisposable
             _nativeIcon = new Icon(iconPath);
         }
 
-        _showItem = new MenuFlyoutItem { Text = _localization.Get("tray_menu_show", "Show Activity Blocker") };
-        _showItem.Click += (_, _) => ShowRequested?.Invoke(this, EventArgs.Empty);
+        // Use Command + ContextMenuMode.PopupMenu so H.NotifyIcon dispatches clicks reliably
+        // even when the WinUI host window is hidden in the background.
+        _showItem = new MenuFlyoutItem
+        {
+            Text = _localization.GetClean("tray_menu_show", "Show Activity Blocker"),
+            Command = new RelayCommand(() => DispatchToUi(() => ShowRequested?.Invoke(this, EventArgs.Empty)))
+        };
 
-        _settingsItem = new MenuFlyoutItem { Text = _localization.Get("tray_menu_settings", "Settings") };
-        _settingsItem.Click += (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty);
+        _settingsItem = new MenuFlyoutItem
+        {
+            Text = _localization.GetClean("tray_menu_settings", "Settings"),
+            Command = new RelayCommand(() => DispatchToUi(() => SettingsRequested?.Invoke(this, EventArgs.Empty)))
+        };
 
-        _exitItem = new MenuFlyoutItem { Text = _localization.Get("tray_menu_exit", "Exit") };
-        _exitItem.Click += (_, _) => ExitRequested?.Invoke(this, EventArgs.Empty);
+        _exitItem = new MenuFlyoutItem
+        {
+            Text = _localization.GetClean("tray_menu_exit", "Exit"),
+            Command = new RelayCommand(() => DispatchToUi(() => ExitRequested?.Invoke(this, EventArgs.Empty)))
+        };
 
         var flyout = new MenuFlyout();
         flyout.Items.Add(_showItem);
@@ -56,14 +72,16 @@ public sealed class TrayIconService : IDisposable
         _taskbarIcon = new TaskbarIcon
         {
             Icon = _nativeIcon,
-            ToolTipText = _localization.Get("tray_tooltip", "Activity Blocker - Running in background"),
-            ContextFlyout = flyout
+            ToolTipText = _localization.GetClean("tray_tooltip", "Activity Blocker - Running in background"),
+            ContextFlyout = flyout,
+            ContextMenuMode = ContextMenuMode.PopupMenu,
+            NoLeftClickDelay = true
         };
 
-        _taskbarIcon.LeftClickCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() =>
-            ShowRequested?.Invoke(this, EventArgs.Empty));
-        _taskbarIcon.DoubleClickCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() =>
-            ShowRequested?.Invoke(this, EventArgs.Empty));
+        _taskbarIcon.LeftClickCommand = new RelayCommand(() =>
+            DispatchToUi(() => ShowRequested?.Invoke(this, EventArgs.Empty)));
+        _taskbarIcon.DoubleClickCommand = new RelayCommand(() =>
+            DispatchToUi(() => ShowRequested?.Invoke(this, EventArgs.Empty)));
 
         _taskbarIcon.ForceCreate(enablesEfficiencyMode: false);
     }
@@ -71,10 +89,22 @@ public sealed class TrayIconService : IDisposable
     public void UpdateLocalizedLabels()
     {
         if (_taskbarIcon is null) return;
-        _taskbarIcon.ToolTipText = _localization.Get("tray_tooltip", "Activity Blocker - Running in background");
-        if (_showItem is not null) _showItem.Text = _localization.Get("tray_menu_show", "Show Activity Blocker");
-        if (_settingsItem is not null) _settingsItem.Text = _localization.Get("tray_menu_settings", "Settings");
-        if (_exitItem is not null) _exitItem.Text = _localization.Get("tray_menu_exit", "Exit");
+        _taskbarIcon.ToolTipText = _localization.GetClean("tray_tooltip", "Activity Blocker - Running in background");
+        if (_showItem is not null) _showItem.Text = _localization.GetClean("tray_menu_show", "Show Activity Blocker");
+        if (_settingsItem is not null) _settingsItem.Text = _localization.GetClean("tray_menu_settings", "Settings");
+        if (_exitItem is not null) _exitItem.Text = _localization.GetClean("tray_menu_exit", "Exit");
+    }
+
+    private void DispatchToUi(Action action)
+    {
+        if (_dispatcherQueue is null || _dispatcherQueue.HasThreadAccess)
+        {
+            action();
+        }
+        else
+        {
+            _dispatcherQueue.TryEnqueue(() => action());
+        }
     }
 
     public void Dispose()

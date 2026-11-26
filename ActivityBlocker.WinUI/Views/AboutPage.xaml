@@ -8,9 +8,9 @@
         <StackPanel Padding="32,24,32,32" Spacing="20">
             <!-- Header -->
             <StackPanel Spacing="4">
-                <TextBlock Text="About ActivityBlocker" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.PageTitleText, Mode=OneWay}" Style="{StaticResource PageTitleStyle}" />
                 <TextBlock
-                    Text="Application information, capabilities and technical details."
+                    Text="{x:Bind ViewModel.PageSubtitleText, Mode=OneWay}"
                     Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
 
@@ -28,15 +28,15 @@
                 <!-- Card 1: ABOUT THE APP -->
                 <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource SurfaceCardStyle}" Padding="22,20">
                     <StackPanel Spacing="12">
-                        <TextBlock Text="ABOUT THE APP" Style="{StaticResource EyebrowLabelStyle}" />
+                        <TextBlock Text="{x:Bind ViewModel.AboutAppEyebrowText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" />
                         <TextBlock
-                            Text="Stay in control of your screen time."
+                            Text="{x:Bind ViewModel.HeadlineText, Mode=OneWay}"
                             FontSize="21"
                             FontWeight="Bold"
                             Foreground="{StaticResource TextPrimaryBrush}"
                             TextWrapping="Wrap" />
                         <TextBlock
-                            Text="ActivityBlocker helps you set limits for selected Windows applications, plan blocking schedules and reduce distractions with transparent monitoring and configurable protection."
+                            Text="{x:Bind ViewModel.AppDescriptionText, Mode=OneWay}"
                             FontSize="13"
                             LineHeight="20"
                             Foreground="{StaticResource TextSecondaryBrush}"
@@ -47,7 +47,7 @@
                 <!-- Card 2: TECHNICAL INFORMATION -->
                 <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" Padding="22,20">
                     <StackPanel Spacing="14">
-                        <TextBlock Text="TECHNICAL INFORMATION" Style="{StaticResource EyebrowLabelStyle}" />
+                        <TextBlock Text="{x:Bind ViewModel.TechnicalEyebrowText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" />
 
                         <Grid RowSpacing="12" ColumnSpacing="24">
                             <Grid.ColumnDefinitions>
@@ -60,14 +60,14 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Version" FontSize="13" FontWeight="Medium" Foreground="{StaticResource TextMutedBrush}" />
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{x:Bind ViewModel.VersionLabelText, Mode=OneWay}" FontSize="13" FontWeight="Medium" Foreground="{StaticResource TextMutedBrush}" />
                             <TextBlock Grid.Row="0" Grid.Column="1" Text="{x:Bind ViewModel.VersionText}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
 
-                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Platform" FontSize="13" FontWeight="Medium" Foreground="{StaticResource TextMutedBrush}" />
-                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.PlatformText}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="{x:Bind ViewModel.PlatformLabelText, Mode=OneWay}" FontSize="13" FontWeight="Medium" Foreground="{StaticResource TextMutedBrush}" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.PlatformText, Mode=OneWay}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
 
-                            <TextBlock Grid.Row="2" Grid.Column="0" Text="UI framework" FontSize="13" FontWeight="Medium" Foreground="{StaticResource TextMutedBrush}" />
-                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{x:Bind ViewModel.UiFrameworkText}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="{x:Bind ViewModel.FrameworkLabelText, Mode=OneWay}" FontSize="13" FontWeight="Medium" Foreground="{StaticResource TextMutedBrush}" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{x:Bind ViewModel.UiFrameworkText, Mode=OneWay}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -76,7 +76,7 @@
                 <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource SurfaceCardStyle}" Padding="22,20">
                     <StackPanel Spacing="12">
                         <TextBlock
-                            Text="FEATURES"
+                            Text="{x:Bind ViewModel.FeaturesEyebrowText, Mode=OneWay}"
                             FontSize="17"
                             FontWeight="Bold"
                             Foreground="{StaticResource TextPrimaryBrush}" />
@@ -119,25 +119,25 @@
                 <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" Padding="22,20">
                     <StackPanel Spacing="12">
                         <TextBlock
-                            Text="DEVELOPER &amp; SUPPORT"
+                            Text="{x:Bind ViewModel.DeveloperEyebrowText, Mode=OneWay}"
                             FontSize="17"
                             FontWeight="Bold"
                             Foreground="{StaticResource TextPrimaryBrush}" />
 
-                        <TextBlock Text="Project information" FontSize="13" FontWeight="Medium" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{x:Bind ViewModel.ProjectInfoLabelText, Mode=OneWay}" FontSize="13" FontWeight="Medium" Foreground="{StaticResource TextMutedBrush}" />
                         <TextBlock
-                            Text="ActivityBlocker is maintained as an independent Windows utility."
+                            Text="{x:Bind ViewModel.DeveloperDescriptionText, Mode=OneWay}"
                             FontSize="13"
                             FontWeight="Medium"
                             Foreground="{StaticResource TextSecondaryBrush}"
                             TextWrapping="Wrap" />
 
-                        <TextBlock Text="Repository" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" Margin="0,6,0,0" />
-                        <TextBlock Text="{x:Bind ViewModel.RepositoryText}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource BrandPrimaryBrush}" />
+                        <TextBlock Text="{x:Bind ViewModel.ReleaseLabelText, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" Margin="0,6,0,0" />
+                        <TextBlock Text="{x:Bind ViewModel.ReleaseValueText, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
 
                         <Border Height="1" Background="{StaticResource BorderHairlineBrush}" Margin="0,6" />
 
-                        <TextBlock Text="Contact &amp; feedback" FontSize="12" FontWeight="Medium" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{x:Bind ViewModel.SupportLabelText, Mode=OneWay}" FontSize="12" FontWeight="Medium" Foreground="{StaticResource TextMutedBrush}" />
                         <TextBlock Text="{x:Bind ViewModel.ContactEmail}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
                     </StackPanel>
                 </Border>

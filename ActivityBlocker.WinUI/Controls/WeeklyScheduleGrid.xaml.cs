@@ -1,5 +1,7 @@
 using ActivityBlocker.Core.Models;
+using ActivityBlocker.Core.Services;
 using ActivityBlocker.WinUI.Converters;
+using ActivityBlocker.WinUI.Services;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -14,12 +16,24 @@ public sealed record TimeSlotClickedArgs(DateOnly Date, TimeOnly StartTime);
 public sealed partial class WeeklyScheduleGrid : UserControl
 {
     private const double HourRowHeight = 40.0;
-    private static readonly string[] DayCodes = { "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN" };
+    private static readonly (string Key, string Fallback)[] DayHeaderKeys =
+    {
+        ("day_mon_upper", "MON"),
+        ("day_tue_upper", "TUE"),
+        ("day_wed_upper", "WED"),
+        ("day_thu_upper", "THU"),
+        ("day_fri_upper", "FRI"),
+        ("day_sat_upper", "SAT"),
+        ("day_sun_upper", "SUN")
+    };
 
+    private LocalizationService? _localization;
+    private ThemeService? _themeService;
     private DateOnly _weekStartMonday;
     private IReadOnlyList<ScheduleBlock> _blocks = Array.Empty<ScheduleBlock>();
     private DispatcherTimer? _nowLineTimer;
     private bool _initialScrollApplied;
+    private bool _eventsSubscribed;
 
     public event EventHandler<TimeSlotClickedArgs>? SlotClicked;
     public event EventHandler<ScheduleBlock>? BlockClicked;
@@ -35,11 +49,59 @@ public sealed partial class WeeklyScheduleGrid : UserControl
                 GridScrollViewer.ChangeView(null, 8 * HourRowHeight, null, disableAnimation: true);
             }
 
+            SubscribeServices();
             StartNowLineTimer();
             UpdateCurrentTimeIndicator();
         };
 
-        Unloaded += (_, _) => _nowLineTimer?.Stop();
+        Unloaded += (_, _) =>
+        {
+            _nowLineTimer?.Stop();
+            UnsubscribeServices();
+        };
+    }
+
+    public void ConfigureServices(LocalizationService localization, ThemeService themeService)
+    {
+        UnsubscribeServices();
+        _localization = localization;
+        _themeService = themeService;
+        if (IsLoaded)
+        {
+            SubscribeServices();
+        }
+    }
+
+    private void SubscribeServices()
+    {
+        if (_eventsSubscribed) return;
+        if (_localization is not null) _localization.LanguageChanged += OnExternalChanged;
+        if (_themeService is not null) _themeService.ThemeChanged += OnThemeChanged;
+        _eventsSubscribed = true;
+    }
+
+    private void UnsubscribeServices()
+    {
+        if (!_eventsSubscribed) return;
+        if (_localization is not null) _localization.LanguageChanged -= OnExternalChanged;
+        if (_themeService is not null) _themeService.ThemeChanged -= OnThemeChanged;
+        _eventsSubscribed = false;
+    }
+
+    private void OnExternalChanged(object? sender, EventArgs e)
+    {
+        if (_weekStartMonday != default)
+        {
+            RenderWeek(_weekStartMonday, _blocks);
+        }
+    }
+
+    private void OnThemeChanged(object? sender, bool isDark)
+    {
+        if (_weekStartMonday != default)
+        {
+            RenderWeek(_weekStartMonday, _blocks);
+        }
     }
 
     public void RenderWeek(DateOnly weekStartMonday, IReadOnlyList<ScheduleBlock> blocks)
@@ -54,7 +116,6 @@ public sealed partial class WeeklyScheduleGrid : UserControl
 
     private void BuildHeader()
     {
-        // Keep column 0 empty header cell, replace columns 1..7
         HeaderGrid.Children.Clear();
         var today = DateOnly.FromDateTime(DateTime.Now);
 
@@ -77,9 +138,10 @@ public sealed partial class WeeklyScheduleGrid : UserControl
                 Spacing = 1
             };
 
+            var (dayKey, dayFallback) = DayHeaderKeys[i];
             stack.Children.Add(new TextBlock
             {
-                Text = DayCodes[i],
+                Text = _localization?.GetClean(dayKey, dayFallback) ?? dayFallback,
                 FontSize = 11,
                 FontWeight = FontWeights.Bold,
                 CharacterSpacing = 70,
@@ -106,7 +168,7 @@ public sealed partial class WeeklyScheduleGrid : UserControl
 
     private void BuildHourLabels()
     {
-        if (HourLabelsCanvas.Children.Count > 0) return;
+        HourLabelsCanvas.Children.Clear();
 
         for (var hour = 0; hour < 24; hour++)
         {
@@ -130,6 +192,9 @@ public sealed partial class WeeklyScheduleGrid : UserControl
         DayColumnsHost.Children.Clear();
         var gridLineBrush = (Brush)Application.Current.Resources["GridLineSubtleBrush"];
         var verticalBorderBrush = (Brush)Application.Current.Resources["BorderHairlineBrush"];
+        var blockStyle = Resources.TryGetValue("ScheduleBlockButtonStyle", out var bs) ? bs as Style : null;
+        var slotStyle = Resources.TryGetValue("ScheduleSlotButtonStyle", out var ss) ? ss as Style : null;
+        var blockedFallback = _localization?.GetClean("blocked_fallback_label", "Blocked") ?? "Blocked";
 
         for (var dayIdx = 0; dayIdx < 7; dayIdx++)
         {
@@ -148,6 +213,7 @@ public sealed partial class WeeklyScheduleGrid : UserControl
                 var capturedHour = hour;
                 var slotButton = new Button
                 {
+                    Style = slotStyle,
                     Height = HourRowHeight,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -184,17 +250,19 @@ public sealed partial class WeeklyScheduleGrid : UserControl
 
                     var appSummary = block.AppNames.Count switch
                     {
-                        0 => "Blocked",
+                        0 => blockedFallback,
                         1 => TrimExe(block.AppNames[0]),
                         _ => $"{TrimExe(block.AppNames[0])} +{block.AppNames.Count - 1}"
                     };
 
                     var blockBtn = new Button
                     {
+                        Style = blockStyle,
                         Height = height,
                         Width = 136,
                         Background = new SolidColorBrush(bgColor),
-                        BorderThickness = new Thickness(0),
+                        BorderBrush = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)),
+                        BorderThickness = new Thickness(1),
                         CornerRadius = new CornerRadius(6),
                         Padding = new Thickness(8, 4, 8, 4),
                         HorizontalContentAlignment = HorizontalAlignment.Left,

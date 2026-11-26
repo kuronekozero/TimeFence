@@ -17,21 +17,14 @@ public sealed partial class ActiveLimitRowViewModel : ObservableObject
     [ObservableProperty] private string _usageText = string.Empty;
     [ObservableProperty] private double _progressRatio;
     [ObservableProperty] private string _progressFillHex = "#3B82F6";
+    [ObservableProperty] private bool _isBlocked;
+    [ObservableProperty] private bool _hasConfiguredRules;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusBadgeText))]
-    [NotifyPropertyChangedFor(nameof(StatusBadgeBgHex))]
-    [NotifyPropertyChangedFor(nameof(StatusBadgeFgHex))]
-    private bool _isBlocked;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KeywordButtonLabel))]
-    private bool _hasConfiguredRules;
-
-    public string StatusBadgeText => IsBlocked ? "Blocked" : "Active";
-    public string StatusBadgeBgHex => IsBlocked ? "#FEF3F2" : "#ECFDF3";
-    public string StatusBadgeFgHex => IsBlocked ? "#D92D20" : "#16865C";
-    public string KeywordButtonLabel => HasConfiguredRules ? "Keyword rules • On" : "Keyword rules";
+    [ObservableProperty] private string _statusBadgeText = "Active";
+    [ObservableProperty] private string _statusBadgeBgHex = "#ECFDF3";
+    [ObservableProperty] private string _statusBadgeFgHex = "#16865C";
+    [ObservableProperty] private string _keywordButtonLabel = "Keyword rules";
+    [ObservableProperty] private string _removeButtonText = "Remove";
 }
 
 public sealed partial class DashboardViewModel : ObservableObject
@@ -41,6 +34,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     private readonly MonitoringCoordinatorService _coordinator;
     private readonly KeywordMatcherService _keywordMatcher;
     private readonly LocalizationService _localization;
+    private readonly ThemeService _themeService;
 
     public ObservableCollection<string> AvailableApps { get; } = new();
     public ObservableCollection<ActiveLimitRowViewModel> ActiveLimits { get; } = new();
@@ -55,25 +49,38 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     [ObservableProperty] private string _pageTitleText = "Dashboard";
     [ObservableProperty] private string _pageSubtitleText = "Set a daily time budget for each application.";
+    [ObservableProperty] private string _addLimitEyebrowText = "ADD AN APPLICATION LIMIT";
+    [ObservableProperty] private string _applicationLabelText = "Application";
+    [ObservableProperty] private string _selectAppPlaceholderText = "Select an application...";
     [ObservableProperty] private string _browseButtonText = "Browse for .exe";
+    [ObservableProperty] private string _dailyLimitLabelText = "Daily limit";
     [ObservableProperty] private string _setLimitButtonText = "Set limit";
     [ObservableProperty] private string _includePreviousUsageText = "Include previous usage";
     [ObservableProperty] private string _activeLimitsHeadingText = "Active limits";
+    [ObservableProperty] private string _manageRulesHintText = "Manage keyword rules from each app row";
+    [ObservableProperty] private string _emptyLimitsText = "No application limits set yet. Choose an application above and click 'Set limit' to start monitoring.";
 
     public bool HasNoActiveLimits => ActiveLimits.Count == 0;
 
     public DashboardViewModel(
         MonitoringCoordinatorService coordinator,
         KeywordMatcherService keywordMatcher,
-        LocalizationService localization)
+        LocalizationService localization,
+        ThemeService themeService)
     {
         _coordinator = coordinator;
         _keywordMatcher = keywordMatcher;
         _localization = localization;
+        _themeService = themeService;
         _includePreviousUsage = coordinator.Settings.IncludePreviousUsage;
 
         _coordinator.StateUpdated += (_, _) => Refresh();
-        _localization.LanguageChanged += (_, _) => RefreshLocalizedLabels();
+        _localization.LanguageChanged += (_, _) =>
+        {
+            RefreshLocalizedLabels();
+            Refresh();
+        };
+        _themeService.ThemeChanged += (_, _) => Refresh();
 
         RefreshLocalizedLabels();
         Refresh();
@@ -88,10 +95,16 @@ public sealed partial class DashboardViewModel : ObservableObject
     {
         PageTitleText = _localization.GetClean("nav_dashboard", "Dashboard");
         PageSubtitleText = _localization.GetClean("dashboard_subtitle", "Set a daily time budget for each application.");
+        AddLimitEyebrowText = _localization.GetClean("control_panel_title", "ADD AN APPLICATION LIMIT");
+        ApplicationLabelText = _localization.GetClean("app_section_label", "Application");
+        SelectAppPlaceholderText = _localization.GetClean("dropdown_placeholder", "Select an application...");
         BrowseButtonText = _localization.GetClean("browse_button", "Browse for .exe");
+        DailyLimitLabelText = _localization.GetClean("time_limit_label", "Daily limit");
         SetLimitButtonText = _localization.GetClean("set_limit_button", "Set limit");
         IncludePreviousUsageText = _localization.GetClean("keep_usage_checkbox", "Include previous usage");
         ActiveLimitsHeadingText = _localization.GetClean("active_limits_title", "Active limits");
+        ManageRulesHintText = _localization.GetClean("active_limits_hint", "Manage keyword rules from each app row");
+        EmptyLimitsText = _localization.GetClean("empty_state_text", "No application limits set yet. Choose an application above and click Set limit to start monitoring.");
     }
 
     public void Refresh()
@@ -150,7 +163,9 @@ public sealed partial class DashboardViewModel : ObservableObject
             }
         }
 
-        AppsCountBadgeText = orderedTimers.Count == 1 ? "1 app" : $"{orderedTimers.Count} apps";
+        AppsCountBadgeText = orderedTimers.Count == 1
+            ? _localization.FormatClean("apps_count_singular", "{count} app", ("count", orderedTimers.Count))
+            : _localization.FormatClean("apps_count_plural", "{count} apps", ("count", orderedTimers.Count));
         OnPropertyChanged(nameof(HasNoActiveLimits));
     }
 
@@ -166,12 +181,23 @@ public sealed partial class DashboardViewModel : ObservableObject
         _coordinator.State.BackgroundConfigsByTimer.TryGetValue(timer.Id, out var bgRule);
         var hasRules = (kwRule?.Enabled == true && kwRule.Keywords.Count > 0) || bgRule?.Enabled == true;
 
-        row.SubtitleText = hasRules ? timer.DisplayName : "Daily usage";
+        row.SubtitleText = hasRules
+            ? timer.DisplayName
+            : _localization.GetClean("daily_usage_label", "Daily usage");
         row.UsageText = $"{KeywordMatcherService.FormatBudgetDuration(usedSec)}  /  {KeywordMatcherService.FormatBudgetDuration(limitSec)}";
         row.ProgressRatio = ratio;
         row.ProgressFillHex = isBlocked ? "#D92D20" : ProgressColors[index % ProgressColors.Length];
         row.IsBlocked = isBlocked;
         row.HasConfiguredRules = hasRules;
+        row.StatusBadgeText = isBlocked
+            ? _localization.GetClean("status_badge_blocked", "Blocked")
+            : _localization.GetClean("status_badge_active", "Active");
+        row.StatusBadgeBgHex = isBlocked ? _themeService.DangerBgHex : _themeService.SuccessBgHex;
+        row.StatusBadgeFgHex = isBlocked ? _themeService.DangerFgHex : _themeService.SuccessFgHex;
+        row.KeywordButtonLabel = hasRules
+            ? _localization.GetClean("keyword_rules_active_button", "Keyword rules • On")
+            : _localization.GetClean("keyword_rules_button", "Keyword rules");
+        row.RemoveButtonText = _localization.GetClean("remove_button", "Remove");
     }
 
     public void SelectBrowsedExecutable(string filePath)
@@ -193,26 +219,29 @@ public sealed partial class DashboardViewModel : ObservableObject
         ValidationError = null;
         if (string.IsNullOrWhiteSpace(SelectedApp))
         {
-            ValidationError = "Please select or browse for an application first.";
+            ValidationError = _localization.GetClean("dashboard_err_select_app", "Please select or browse for an application first.");
             return;
         }
 
         if (_keywordMatcher.IsProtectedSelfProgram(SelectedApp))
         {
-            ValidationError = $"Cannot set time limits on Activity Blocker itself ({SelectedApp}).";
+            ValidationError = _localization.FormatClean(
+                "dashboard_err_self_app",
+                "Cannot set time limits on Activity Blocker itself ({app_name}).",
+                ("app_name", SelectedApp));
             return;
         }
 
         if (Hours < 0 || Minutes is < 0 or > 59 || Seconds is < 0 or > 59)
         {
-            ValidationError = "Minutes and seconds must be between 0 and 59.";
+            ValidationError = _localization.GetClean("dashboard_err_min_sec", "Minutes and seconds must be between 0 and 59.");
             return;
         }
 
         var totalSeconds = (Hours * 3600) + (Minutes * 60) + Seconds;
         if (totalSeconds <= 0)
         {
-            ValidationError = "Please set a daily limit of at least 1 second.";
+            ValidationError = _localization.GetClean("dashboard_err_positive", "Please set a daily limit of at least 1 second.");
             return;
         }
 
@@ -226,7 +255,6 @@ public sealed partial class DashboardViewModel : ObservableObject
             return;
         }
 
-        // Remove stale entries without clearing the whole ComboBox source
         for (var i = target.Count - 1; i >= 0; i--)
         {
             if (!source.Contains(target[i], StringComparer.OrdinalIgnoreCase))
@@ -235,7 +263,6 @@ public sealed partial class DashboardViewModel : ObservableObject
             }
         }
 
-        // Insert missing items in sorted order
         for (var i = 0; i < source.Count; i++)
         {
             if (i >= target.Count)

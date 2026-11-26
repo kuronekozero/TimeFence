@@ -1,10 +1,22 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppSettings, LanguageCode } from '../types';
 import { hashPasswordSha256 } from '../utils/formatters';
+
+type TranslateFn = (
+  key: string,
+  fallback?: string,
+  params?: Record<string, string | number>
+) => string;
 
 interface SettingsViewProps {
   settings: AppSettings;
   onSaveSettings: (newSettings: Partial<AppSettings>) => Promise<void> | void;
+  onPreviewSettings: (partial: {
+    language?: LanguageCode;
+    dark_mode_enabled?: boolean;
+  }) => void;
+  onExportConfiguration: () => void;
+  onImportConfiguration: (rawJson: string) => void;
   onDirtyChange: (isDirty: boolean) => void;
   saveActionRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
   onShowAlert: (
@@ -17,7 +29,7 @@ interface SettingsViewProps {
     prompt: string,
     onSuccess: () => void
   ) => void;
-  t: (key: string, params?: Record<string, string | number>) => string;
+  tc: TranslateFn;
 }
 
 const LANGUAGE_OPTIONS: { code: LanguageCode; label: string }[] = [
@@ -43,7 +55,7 @@ const FluentSwitch: React.FC<{
     aria-label={ariaLabel}
     onClick={() => onChange(!checked)}
     className={`relative w-[38px] h-[20px] rounded-full transition-colors shrink-0 cursor-pointer ${
-      checked ? 'bg-[#2563EB]' : 'bg-[#D0D5DD]'
+      checked ? 'bg-[#2563EB]' : 'bg-[#CBD5E1]'
     }`}
   >
     <span
@@ -57,16 +69,25 @@ const FluentSwitch: React.FC<{
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   onSaveSettings,
+  onPreviewSettings,
+  onExportConfiguration,
+  onImportConfiguration,
   onDirtyChange,
   saveActionRef,
   onShowAlert,
   onRequestPassword,
-  t,
+  tc,
 }) => {
   const [notificationsEnabled, setNotificationsEnabled] = useState(
     settings.notifications_enabled
   );
+  const [warningWidgetEnabled, setWarningWidgetEnabled] = useState(
+    settings.warning_widget_enabled ?? true
+  );
   const [soundEnabled, setSoundEnabled] = useState(settings.sound_enabled);
+  const [darkModeEnabled, setDarkModeEnabled] = useState(
+    settings.dark_mode_enabled ?? false
+  );
   const [notificationTimes, setNotificationTimes] = useState<string[]>(
     settings.notification_times.map(String)
   );
@@ -109,10 +130,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const [addingTime, setAddingTime] = useState(false);
   const [newTimeInput, setNewTimeInput] = useState('1');
+  const importFileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setNotificationsEnabled(settings.notifications_enabled);
+    setWarningWidgetEnabled(settings.warning_widget_enabled ?? true);
     setSoundEnabled(settings.sound_enabled);
+    setDarkModeEnabled(settings.dark_mode_enabled ?? false);
     setNotificationTimes(
       (settings.notification_times.length > 0
         ? settings.notification_times
@@ -142,9 +166,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     async (overrideHash?: string | null, silent = false): Promise<boolean> => {
       if (notificationTimes.length === 0) {
         onShowAlert(
-          'Invalid input',
-          t('error_notification_time_required') ||
-            'At least one warning time is required.',
+          tc('error_invalid_input_title', 'Invalid input'),
+          tc(
+            'settings_err_min_one_warning',
+            'At least one warning time must be specified.'
+          ),
           'error'
         );
         return false;
@@ -154,17 +180,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       for (const raw of notificationTimes) {
         if (!/^\d+$/.test(raw.trim())) {
           onShowAlert(
-            'Invalid input',
-            'Warning times must be whole positive numbers.',
+            tc('error_invalid_input_title', 'Invalid input'),
+            tc(
+              'settings_err_warning_range',
+              'Warning time must be a whole number between 1 and 1440 minutes.'
+            ),
             'error'
           );
           return false;
         }
         const n = parseInt(raw.trim(), 10);
-        if (n < 1) {
+        if (n < 1 || n > 1440) {
           onShowAlert(
-            'Invalid input',
-            'Warning times must be at least 1 minute.',
+            tc('error_invalid_input_title', 'Invalid input'),
+            tc(
+              'settings_err_warning_range',
+              'Warning time must be a whole number between 1 and 1440 minutes.'
+            ),
             'error'
           );
           return false;
@@ -178,14 +210,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         !/^\d+$/.test(dailyResetMinute.trim()) ||
         !/^\d+$/.test(delayDuration.trim())
       ) {
-        onShowAlert('Invalid input', 'Timeout and time fields must be numeric.', 'error');
+        onShowAlert(
+          tc('error_invalid_input_title', 'Invalid input'),
+          tc(
+            'error_numbers_only',
+            'Timeout, hour, and minute must be whole numbers.'
+          ),
+          'error'
+        );
         return false;
       }
 
       const resetH = parseInt(dailyResetHour.trim(), 10);
       const resetM = parseInt(dailyResetMinute.trim(), 10);
       if (resetH < 0 || resetH > 23 || resetM < 0 || resetM > 59) {
-        onShowAlert('Invalid time', 'Daily reset must be between 00:00 and 23:59.', 'error');
+        onShowAlert(
+          tc('error_invalid_time_title', 'Invalid time'),
+          tc(
+            'settings_err_reset_format',
+            'Daily reset time must use 24-hour HH:MM format (e.g., 00:00).'
+          ),
+          'error'
+        );
         return false;
       }
 
@@ -200,8 +246,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         if (wantsNewPassword) {
           if (!newPassword || !confirmPassword) {
             onShowAlert(
-              'Password required',
-              'Please enter and confirm a password to enable protection.',
+              tc('error_password_title', 'Password error'),
+              tc(
+                'settings_err_password_req',
+                'Please enter and confirm a password to enable protection.'
+              ),
               'error'
             );
             setShowPasswordDrawer(true);
@@ -209,8 +258,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           }
           if (newPassword !== confirmPassword) {
             onShowAlert(
-              'Password mismatch',
-              'Entered passwords do not match.',
+              tc('error_password_title', 'Password error'),
+              tc(
+                'settings_err_password_mismatch',
+                'New password and confirmation do not match.'
+              ),
               'error'
             );
             setShowPasswordDrawer(true);
@@ -224,7 +276,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       await onSaveSettings({
         notifications_enabled: notificationsEnabled,
+        warning_widget_enabled: warningWidgetEnabled,
         sound_enabled: soundEnabled,
+        dark_mode_enabled: darkModeEnabled,
         notification_times: parsedTimes,
         afk_enabled: afkEnabled,
         afk_timeout: Math.max(5, parseInt(afkTimeout.trim(), 10)),
@@ -243,7 +297,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       onDirtyChange(false);
       if (!silent) {
-        onShowAlert('Settings saved', 'Your configuration has been updated.', 'info');
+        onShowAlert(
+          tc('configuration_saved', 'Settings saved'),
+          tc('settings_saved_success', 'Settings saved successfully.'),
+          'info'
+        );
       }
       return true;
     },
@@ -256,6 +314,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       dailyResetEnabled,
       dailyResetHour,
       dailyResetMinute,
+      darkModeEnabled,
       delayDuration,
       delayEnabled,
       language,
@@ -269,7 +328,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       settings.hashed_password,
       settings.password_enabled,
       soundEnabled,
-      t,
+      tc,
+      warningWidgetEnabled,
       watchdogEnabled,
     ]
   );
@@ -288,8 +348,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleSaveClick = () => {
     if (settings.password_enabled && !passwordEnabled) {
       onRequestPassword(
-        'Unlock ActivityBlocker',
-        'Enter your current password to disable password protection.',
+        tc('unlock_title_default', 'Unlock ActivityBlocker'),
+        tc(
+          'unlock_prompt_disable_pw',
+          'Enter your current password to disable protection.'
+        ),
         () => {
           void performSave(null);
         }
@@ -301,7 +364,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleConfirmAddTime = () => {
     const parsed = parseInt(newTimeInput.trim(), 10);
-    if (!Number.isNaN(parsed) && parsed >= 1) {
+    if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 1440) {
       if (!notificationTimes.includes(String(parsed))) {
         setNotificationTimes((prev) => [...prev, String(parsed)]);
         markDirty();
@@ -311,29 +374,52 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setNewTimeInput('1');
   };
 
+  const handleImportFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onImportConfiguration(reader.result);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const minShort = tc('min_short', 'min');
+  const secShort = tc('sec_short', 'sec');
+  const formattedResetTime = `${dailyResetHour.padStart(2, '0')}:${dailyResetMinute.padStart(2, '0')}`;
+
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* Page Header */}
       <div className="mb-5 shrink-0">
         <h1 className="text-[28px] font-bold text-[#182230] leading-tight">
-          Settings
+          {tc('nav_settings', 'Settings')}
         </h1>
         <p className="text-[14px] text-[#667085] mt-1">
-          Configure monitoring, warnings, protection and application behaviour.
+          {tc(
+            'settings_subtitle',
+            'Configure monitoring, warnings, protection and application behaviour.'
+          )}
         </p>
       </div>
 
       {/* Scrollable 2-Column Card Grid */}
       <div className="flex-1 overflow-y-auto pr-1 space-y-4">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-          {/* 1. Notifications */}
+          {/* 1. Notifications Master Switch */}
           <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
             <div>
               <div className="text-[14px] font-semibold text-[#182230]">
-                Notifications
+                {tc('notifications_card_title', 'Notifications')}
               </div>
               <div className="text-[11px] text-[#667085] mt-0.5">
-                Warnings before a limit is reached
+                {tc(
+                  'notifications_card_subtitle_short',
+                  'Master toggle for time-limit warnings before blocking'
+                )}
               </div>
             </div>
             <FluentSwitch
@@ -342,7 +428,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 setNotificationsEnabled(next);
                 markDirty();
               }}
-              ariaLabel="Notifications"
+              ariaLabel={tc('notifications_card_title', 'Notifications')}
             />
           </div>
 
@@ -350,16 +436,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="text-[14px] font-semibold text-[#182230]">
-                AFK detection
+                {tc('afk_card_title', 'AFK detection')}
               </div>
               <div className="text-[11px] text-[#667085] mt-0.5">
-                Pause usage when the PC is idle · {afkTimeout || '60'} sec
+                {tc(
+                  'afk_subtitle_fmt',
+                  `Pause usage when the PC is idle · ${afkTimeout || '60'} sec`,
+                  { sec: afkTimeout || '60' }
+                )}
               </div>
             </div>
             <div className="flex items-center gap-2.5 shrink-0">
               <div className="flex items-center bg-[#F8FAFC] border border-[#E4E7EC] rounded-full px-2.5 h-6 text-[11px] font-semibold text-[#344054]">
                 <input
-                  aria-label="AFK timeout seconds"
+                  aria-label={tc('afk_card_title', 'AFK timeout seconds')}
                   type="text"
                   inputMode="numeric"
                   value={afkTimeout}
@@ -369,7 +459,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }}
                   className="w-8 bg-transparent text-center focus:outline-none"
                 />
-                <span>sec</span>
+                <span>{secShort}</span>
               </div>
               <FluentSwitch
                 checked={afkEnabled}
@@ -377,155 +467,108 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   setAfkEnabled(next);
                   markDirty();
                 }}
-                ariaLabel="AFK detection"
+                ariaLabel={tc('afk_card_title', 'AFK detection')}
               />
             </div>
           </div>
 
-          {/* 3. Daily reset */}
-          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[14px] font-semibold text-[#182230]">
-                Daily reset
-              </div>
-              <div className="text-[11px] text-[#667085] mt-0.5">
-                Reset usage counters every day ·{' '}
-                {dailyResetHour.padStart(2, '0')}:
-                {dailyResetMinute.padStart(2, '0')}
-              </div>
-            </div>
-            <div className="flex items-center gap-2.5 shrink-0">
-              <div className="flex items-center bg-[#F8FAFC] border border-[#E4E7EC] rounded-full px-2.5 h-6 text-[11px] font-semibold text-[#344054]">
-                <input
-                  aria-label="Daily reset hour"
-                  type="text"
-                  inputMode="numeric"
-                  value={dailyResetHour}
-                  onChange={(e) => {
-                    setDailyResetHour(e.target.value);
-                    markDirty();
-                  }}
-                  className="w-5 bg-transparent text-center focus:outline-none"
-                />
-                <span>:</span>
-                <input
-                  aria-label="Daily reset minute"
-                  type="text"
-                  inputMode="numeric"
-                  value={dailyResetMinute}
-                  onChange={(e) => {
-                    setDailyResetMinute(e.target.value);
-                    markDirty();
-                  }}
-                  className="w-5 bg-transparent text-center focus:outline-none"
-                />
-              </div>
-              <FluentSwitch
-                checked={dailyResetEnabled}
-                onChange={(next) => {
-                  setDailyResetEnabled(next);
-                  markDirty();
-                }}
-                ariaLabel="Daily reset"
-              />
-            </div>
-          </div>
-
-          {/* 4. Password protection */}
-          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[14px] font-semibold text-[#182230]">
-                  Password protection
-                </div>
-                <div className="text-[11px] text-[#667085] mt-0.5">
-                  Require a password to open the app
-                  {passwordEnabled ? ' · Enabled' : ''}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowPasswordDrawer((v) => !v)}
-                className="text-[12px] font-semibold text-[#2563EB] hover:underline cursor-pointer shrink-0"
-              >
-                {showPasswordDrawer ? 'Hide ›' : 'Manage ›'}
-              </button>
-            </div>
-
-            {showPasswordDrawer && (
-              <div className="mt-3 pt-3 border-t border-[#EEF1F5] space-y-2.5">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={passwordEnabled}
-                    onChange={(e) => {
-                      setPasswordEnabled(e.target.checked);
-                      markDirty();
-                    }}
-                    className="w-4 h-4 rounded accent-[#2563EB] cursor-pointer"
-                  />
-                  <span className="text-[12px] font-medium text-[#344054]">
-                    Enable password lock on launch & disable
-                  </span>
-                </label>
-
-                {passwordEnabled && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div className="flex items-center bg-[#F8FAFC] border border-[#E4E7EC] rounded-[6px] px-2.5 h-8">
-                      <input
-                        type={showNewPw ? 'text' : 'password'}
-                        value={newPassword}
-                        onChange={(e) => {
-                          setNewPassword(e.target.value);
-                          markDirty();
-                        }}
-                        placeholder={
-                          settings.password_enabled
-                            ? 'New password (optional)'
-                            : 'New password'
-                        }
-                        className="w-full bg-transparent text-[12px] text-[#182230] focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowNewPw((v) => !v)}
-                        className="text-[11px] text-[#667085] ml-1 cursor-pointer"
-                      >
-                        {showNewPw ? 'Hide' : 'Show'}
-                      </button>
-                    </div>
-                    <input
-                      type={showNewPw ? 'text' : 'password'}
-                      value={confirmPassword}
-                      onChange={(e) => {
-                        setConfirmPassword(e.target.value);
-                        markDirty();
-                      }}
-                      placeholder="Confirm password"
-                      className="bg-[#F8FAFC] border border-[#E4E7EC] rounded-[6px] px-2.5 h-8 text-[12px] text-[#182230] focus:outline-none"
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* 5. Language */}
+          {/* 3. Notification warning widget (independent toggle) */}
           <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
             <div>
               <div className="text-[14px] font-semibold text-[#182230]">
-                Language
+                {tc('warning_widget_card_title', 'Notification warning widget')}
               </div>
               <div className="text-[11px] text-[#667085] mt-0.5">
-                Choose the interface language
+                {tc(
+                  'warning_widget_card_subtitle',
+                  'Show the floating warning card on screen before blocking'
+                )}
+              </div>
+            </div>
+            <FluentSwitch
+              checked={warningWidgetEnabled}
+              onChange={(next) => {
+                setWarningWidgetEnabled(next);
+                markDirty();
+              }}
+              ariaLabel={tc(
+                'warning_widget_card_title',
+                'Notification warning widget'
+              )}
+            />
+          </div>
+
+          {/* 4. Notification sound (independent toggle) */}
+          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[14px] font-semibold text-[#182230]">
+                {tc('sound_card_title', 'Notification sound')}
+              </div>
+              <div className="text-[11px] text-[#667085] mt-0.5">
+                {tc(
+                  'sound_card_subtitle',
+                  'Play a sound when a warning triggers'
+                )}
+              </div>
+            </div>
+            <FluentSwitch
+              checked={soundEnabled}
+              onChange={(next) => {
+                setSoundEnabled(next);
+                markDirty();
+              }}
+              ariaLabel={tc('sound_card_title', 'Notification sound')}
+            />
+          </div>
+
+          {/* 5. Dark mode (instant conversion) */}
+          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[14px] font-semibold text-[#182230]">
+                {tc('dark_mode_card_title', 'Dark mode')}
+              </div>
+              <div className="text-[11px] text-[#667085] mt-0.5">
+                {tc(
+                  'dark_mode_card_subtitle',
+                  'Switch between light and dark interface themes'
+                )}
+              </div>
+            </div>
+            <FluentSwitch
+              checked={darkModeEnabled}
+              onChange={(next) => {
+                setDarkModeEnabled(next);
+                onPreviewSettings({ language, dark_mode_enabled: next });
+                markDirty();
+              }}
+              ariaLabel={tc('dark_mode_card_title', 'Dark mode')}
+            />
+          </div>
+
+          {/* 6. Language (instant conversion) */}
+          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[14px] font-semibold text-[#182230]">
+                {tc('language_settings_title', 'Language')}
+              </div>
+              <div className="text-[11px] text-[#667085] mt-0.5">
+                {tc(
+                  'language_settings_subtitle_short',
+                  'Choose the interface language'
+                )}
               </div>
             </div>
             <div className="relative">
               <select
-                aria-label="Interface language"
+                aria-label={tc('language_settings_title', 'Language')}
                 value={language}
                 onChange={(e) => {
-                  setLanguage(e.target.value as LanguageCode);
+                  const nextLang = e.target.value as LanguageCode;
+                  setLanguage(nextLang);
+                  onPreviewSettings({
+                    language: nextLang,
+                    dark_mode_enabled: darkModeEnabled,
+                  });
                   markDirty();
                 }}
                 className="h-8 pl-3 pr-7 rounded-[6px] bg-[#F8FAFC] border border-[#E4E7EC] text-[12px] font-medium text-[#344054] appearance-none cursor-pointer focus:outline-none focus:border-[#2563EB]"
@@ -542,14 +585,161 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          {/* 6. Start with Windows */}
+          {/* 7. Daily reset */}
+          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[14px] font-semibold text-[#182230]">
+                {tc('daily_reset_card_title', 'Daily reset')}
+              </div>
+              <div className="text-[11px] text-[#667085] mt-0.5">
+                {tc(
+                  'daily_reset_subtitle_fmt',
+                  `Reset usage counters every day · ${formattedResetTime}`,
+                  { time: formattedResetTime }
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex items-center bg-[#F8FAFC] border border-[#E4E7EC] rounded-full px-2.5 h-6 text-[11px] font-semibold text-[#344054]">
+                <input
+                  aria-label={tc('daily_reset_time_label', 'Daily reset hour')}
+                  type="text"
+                  inputMode="numeric"
+                  value={dailyResetHour}
+                  onChange={(e) => {
+                    setDailyResetHour(e.target.value);
+                    markDirty();
+                  }}
+                  className="w-5 bg-transparent text-center focus:outline-none"
+                />
+                <span>:</span>
+                <input
+                  aria-label={tc('daily_reset_time_label', 'Daily reset minute')}
+                  type="text"
+                  inputMode="numeric"
+                  value={dailyResetMinute}
+                  onChange={(e) => {
+                    setDailyResetMinute(e.target.value);
+                    markDirty();
+                  }}
+                  className="w-5 bg-transparent text-center focus:outline-none"
+                />
+              </div>
+              <FluentSwitch
+                checked={dailyResetEnabled}
+                onChange={(next) => {
+                  setDailyResetEnabled(next);
+                  markDirty();
+                }}
+                ariaLabel={tc('daily_reset_card_title', 'Daily reset')}
+              />
+            </div>
+          </div>
+
+          {/* 8. Password protection */}
+          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-[14px] font-semibold text-[#182230]">
+                  {tc('global_password_card_title', 'Password protection')}
+                </div>
+                <div className="text-[11px] text-[#667085] mt-0.5">
+                  {tc(
+                    'password_card_subtitle_short',
+                    'Require a password to open the app'
+                  )}
+                  {passwordEnabled
+                    ? ` · ${tc('watchdog_badge_enabled', 'Enabled')}`
+                    : ''}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPasswordDrawer((v) => !v)}
+                className="text-[12px] font-semibold text-[#2563EB] hover:underline cursor-pointer shrink-0"
+              >
+                {showPasswordDrawer
+                  ? tc('hide_button', 'Hide')
+                  : tc('manage_button', 'Manage')}
+              </button>
+            </div>
+
+            {showPasswordDrawer && (
+              <div className="mt-3 pt-3 border-t border-[#EEF1F5] space-y-2.5">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={passwordEnabled}
+                    onChange={(e) => {
+                      setPasswordEnabled(e.target.checked);
+                      markDirty();
+                    }}
+                    className="w-4 h-4 rounded accent-[#2563EB] cursor-pointer"
+                  />
+                  <span className="text-[12px] font-medium text-[#344054]">
+                    {tc(
+                      'enable_password_lock_short',
+                      'Enable global password protection'
+                    )}
+                  </span>
+                </label>
+
+                {passwordEnabled && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="flex items-center bg-[#F8FAFC] border border-[#E4E7EC] rounded-[6px] px-2.5 h-8">
+                      <input
+                        type={showNewPw ? 'text' : 'password'}
+                        value={newPassword}
+                        onChange={(e) => {
+                          setNewPassword(e.target.value);
+                          markDirty();
+                        }}
+                        placeholder={tc(
+                          'new_password_placeholder',
+                          'Enter new password'
+                        )}
+                        className="w-full bg-transparent text-[12px] text-[#182230] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPw((v) => !v)}
+                        className="text-[11px] text-[#667085] ml-1 cursor-pointer"
+                      >
+                        {showNewPw
+                          ? tc('hide_button', 'Hide')
+                          : tc('show_button', 'Show')}
+                      </button>
+                    </div>
+                    <input
+                      type={showNewPw ? 'text' : 'password'}
+                      value={confirmPassword}
+                      onChange={(e) => {
+                        setConfirmPassword(e.target.value);
+                        markDirty();
+                      }}
+                      placeholder={tc(
+                        'confirm_password_placeholder',
+                        'Confirm new password'
+                      )}
+                      className="bg-[#F8FAFC] border border-[#E4E7EC] rounded-[6px] px-2.5 h-8 text-[12px] text-[#182230] focus:outline-none"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* 9. Start with Windows */}
           <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
             <div>
               <div className="text-[14px] font-semibold text-[#182230]">
-                Start with Windows
+                {tc('autostart_card_title', 'Start with Windows')}
               </div>
               <div className="text-[11px] text-[#667085] mt-0.5">
-                Launch ActivityBlocker at sign-in
+                {tc(
+                  'autostart_subtitle_short',
+                  'Launch ActivityBlocker at sign-in'
+                )}
               </div>
             </div>
             <FluentSwitch
@@ -558,18 +748,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 setAutostartEnabled(next);
                 markDirty();
               }}
-              ariaLabel="Start with Windows"
+              ariaLabel={tc('autostart_card_title', 'Start with Windows')}
             />
           </div>
 
-          {/* 7. Run in background */}
+          {/* 10. Run in background */}
           <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
             <div>
               <div className="text-[14px] font-semibold text-[#182230]">
-                Run in background
+                {tc('background_run_card_title', 'Run in background')}
               </div>
               <div className="text-[11px] text-[#667085] mt-0.5">
-                Keep monitoring when the window is closed
+                {tc(
+                  'background_run_subtitle_short',
+                  'Keep monitoring when the window is closed'
+                )}
               </div>
             </div>
             <FluentSwitch
@@ -578,18 +771,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 setBackgroundRunEnabled(next);
                 markDirty();
               }}
-              ariaLabel="Run in background"
+              ariaLabel={tc('background_run_card_title', 'Run in background')}
             />
           </div>
 
-          {/* 8. Watchdog protection */}
+          {/* 11. Watchdog protection */}
           <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
             <div>
               <div className="text-[14px] font-semibold text-[#182230]">
-                Watchdog protection
+                {tc('watchdog_card_title', 'Watchdog protection')}
               </div>
               <div className="text-[11px] text-[#667085] mt-0.5">
-                Restart monitoring if it stops unexpectedly
+                {tc(
+                  'watchdog_subtitle_short',
+                  'Restart monitoring if it stops unexpectedly'
+                )}
               </div>
             </div>
             <div className="flex items-center gap-2.5 shrink-0">
@@ -600,7 +796,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     : 'bg-[#F8FAFC] text-[#667085] border border-[#E4E7EC]'
                 }`}
               >
-                {watchdogEnabled ? 'Running' : 'Stopped'}
+                {watchdogEnabled
+                  ? tc('watchdog_badge_running', 'Running')
+                  : tc('watchdog_badge_stopped', 'Stopped')}
               </span>
               <FluentSwitch
                 checked={watchdogEnabled}
@@ -608,26 +806,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   setWatchdogEnabled(next);
                   markDirty();
                 }}
-                ariaLabel="Watchdog protection"
+                ariaLabel={tc('watchdog_card_title', 'Watchdog protection')}
               />
             </div>
           </div>
 
-          {/* 9. Blocking delay */}
+          {/* 12. Blocking delay */}
           <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="text-[14px] font-semibold text-[#182230]">
-                Blocking delay
+                {tc('delay_card_title', 'Blocking delay')}
               </div>
               <div className="text-[11px] text-[#667085] mt-0.5">
-                Add a short pause before an app is blocked ·{' '}
-                {delayDuration || '60'} sec
+                {tc(
+                  'delay_subtitle_fmt',
+                  `Add a short pause before an app is blocked · ${delayDuration || '60'} sec`,
+                  { sec: delayDuration || '60' }
+                )}
               </div>
             </div>
             <div className="flex items-center gap-2.5 shrink-0">
               <div className="flex items-center bg-[#F8FAFC] border border-[#E4E7EC] rounded-full px-2.5 h-6 text-[11px] font-semibold text-[#344054]">
                 <input
-                  aria-label="Blocking delay seconds"
+                  aria-label={tc('delay_card_title', 'Blocking delay seconds')}
                   type="text"
                   inputMode="numeric"
                   value={delayDuration}
@@ -637,7 +838,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }}
                   className="w-8 bg-transparent text-center focus:outline-none"
                 />
-                <span>sec</span>
+                <span>{secShort}</span>
               </div>
               <FluentSwitch
                 checked={delayEnabled}
@@ -645,29 +846,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   setDelayEnabled(next);
                   markDirty();
                 }}
-                ariaLabel="Blocking delay"
+                ariaLabel={tc('delay_card_title', 'Blocking delay')}
               />
             </div>
-          </div>
-
-          {/* 10. Notification sound */}
-          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
-            <div>
-              <div className="text-[14px] font-semibold text-[#182230]">
-                Notification sound
-              </div>
-              <div className="text-[11px] text-[#667085] mt-0.5">
-                Play a sound with warning notifications
-              </div>
-            </div>
-            <FluentSwitch
-              checked={soundEnabled}
-              onChange={(next) => {
-                setSoundEnabled(next);
-                markDirty();
-              }}
-              ariaLabel="Notification sound"
-            />
           </div>
         </div>
 
@@ -679,7 +860,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         >
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="text-[12px] font-semibold text-[#344054] mr-1">
-              Warning times
+              {tc('warning_times_short', 'Warning times')}
             </span>
 
             {notificationTimes.map((val, idx) => (
@@ -687,7 +868,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 key={`${val}-${idx}`}
                 className="inline-flex items-center gap-1.5 bg-white border border-[#E4E7EC] rounded-full px-3 h-[26px] text-[11px] font-semibold text-[#344054]"
               >
-                <span>{val} min</span>
+                <span>
+                  {val} {minShort}
+                </span>
                 {notificationTimes.length > 1 && (
                   <button
                     type="button"
@@ -698,7 +881,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       markDirty();
                     }}
                     className="text-[#667085] hover:text-[#D92D20] cursor-pointer"
-                    title="Remove warning time"
+                    aria-label={`${tc('remove_button', 'Remove')} ${val} ${minShort}`}
                   >
                     ×
                   </button>
@@ -720,14 +903,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onClick={handleConfirmAddTime}
                   className="px-2.5 h-7 rounded-[6px] bg-[#2563EB] text-white text-[11px] font-semibold cursor-pointer"
                 >
-                  Add
+                  {tc('keyword_add_button', 'Add')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setAddingTime(false)}
                   className="px-2 h-7 text-[11px] text-[#667085] cursor-pointer"
                 >
-                  Cancel
+                  {tc('cancel_button', 'Cancel')}
                 </button>
               </div>
             ) : (
@@ -736,27 +919,67 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onClick={() => setAddingTime(true)}
                 className="px-3 h-7 rounded-[8px] bg-white border border-[#BFD3FF] text-[#2563EB] hover:bg-[#EFF6FF] font-semibold text-[11px] transition-colors cursor-pointer"
               >
-                + Add time
+                {tc('add_time_button', '+ Add time')}
               </button>
             )}
           </div>
 
           <span className="text-[11px] text-[#667085]">
-            Changes are saved together.
+            {tc('changes_saved_together', 'Changes are saved together.')}
           </span>
+        </div>
+
+        {/* Full-Width Export & Import Configuration Card */}
+        <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <div className="text-[14px] font-semibold text-[#182230]">
+              {tc('backup_card_title', 'Configuration backup & transfer')}
+            </div>
+            <div className="text-[11px] text-[#667085] mt-0.5">
+              {tc(
+                'backup_card_subtitle',
+                'Export all settings, app limits, keyword rules, and schedules to a file, or import them on another PC.'
+              )}
+            </div>
+          </div>
+
+          <input
+            ref={importFileRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={handleImportFileChange}
+          />
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={onExportConfiguration}
+              className="px-4 h-9 rounded-[8px] bg-white border border-[#BFD3FF] text-[#2563EB] hover:bg-[#EFF6FF] font-semibold text-[12px] transition-colors cursor-pointer"
+            >
+              {tc('backup_export_button', 'Export configuration')}
+            </button>
+            <button
+              type="button"
+              onClick={() => importFileRef.current?.click()}
+              className="px-4 h-9 rounded-[8px] bg-[#F8FAFC] border border-[#E4E7EC] hover:bg-[#EEF2F6] text-[#344054] font-semibold text-[12px] transition-colors cursor-pointer"
+            >
+              {tc('backup_import_button', 'Import configuration')}
+            </button>
+          </div>
         </div>
 
         {/* Footer Save Row */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1 pb-2">
           <span className="text-[11px] text-[#98A2B3]">
-            Settings page scrolls vertically on smaller window sizes.
+            {tc('changes_saved_together', 'Changes are saved together.')}
           </span>
           <button
             type="button"
             onClick={handleSaveClick}
             className="px-8 h-[38px] rounded-[8px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[13px] transition-colors cursor-pointer"
           >
-            Save settings
+            {tc('save_settings_button', 'Save settings')}
           </button>
         </div>
       </div>

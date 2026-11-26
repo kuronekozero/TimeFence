@@ -1,33 +1,33 @@
 import React from 'react';
 import type { AppView } from '../types';
 
+type TranslateFn = (
+  key: string,
+  fallback?: string,
+  params?: Record<string, string | number>
+) => string;
+
 interface SidebarProps {
   currentView: AppView;
   onNavigate: (view: AppView) => void;
   isAfk: boolean;
-  t: (key: string, params?: Record<string, string | number>) => string;
+  tc: TranslateFn;
 }
 
-const NAV_ITEMS: { view: AppView; badge: string; label: string; key: string }[] = [
-  { view: 'dashboard', badge: 'D', label: 'Dashboard', key: 'nav_dashboard' },
-  { view: 'scheduler', badge: 'S', label: 'Scheduler', key: 'nav_scheduler' },
-  { view: 'activities', badge: 'A', label: 'Activities', key: 'nav_activities' },
-  { view: 'settings', badge: '⚙', label: 'Settings', key: 'nav_settings' },
-  { view: 'about', badge: 'i', label: 'About', key: 'nav_about' },
+const NAV_ITEMS: { view: AppView; badge: string; fallback: string; key: string }[] = [
+  { view: 'dashboard', badge: 'D', fallback: 'Dashboard', key: 'nav_dashboard' },
+  { view: 'scheduler', badge: 'S', fallback: 'Scheduler', key: 'nav_scheduler' },
+  { view: 'activities', badge: 'A', fallback: 'Activities', key: 'nav_activities' },
+  { view: 'settings', badge: '⚙', fallback: 'Settings', key: 'nav_settings' },
+  { view: 'about', badge: 'i', fallback: 'About', key: 'nav_about' },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
   currentView,
   onNavigate,
   isAfk,
-  t,
+  tc,
 }) => {
-  const resolveLabel = (item: (typeof NAV_ITEMS)[number]) => {
-    const translated = t(item.key);
-    const cleaned = translated.replace(/^[\p{Emoji}\p{So}\s]+/gu, '').trim();
-    return cleaned || item.label;
-  };
-
   return (
     <aside className="w-[248px] shrink-0 bg-[#F8FAFC] border-r border-[#E4E7EC] flex flex-col justify-between select-none">
       <div>
@@ -48,7 +48,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Workspace Header */}
         <div className="px-6 pt-2 pb-2.5 text-[11px] font-bold uppercase tracking-[1.4px] text-[#98A2B3]">
-          WORKSPACE
+          {tc('nav_workspace_header', 'WORKSPACE')}
         </div>
 
         {/* Nav Links */}
@@ -70,6 +70,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <span className="absolute left-0 top-[7px] bottom-[7px] w-[3px] rounded-full bg-[#2563EB]" />
                 )}
                 <span
+                  aria-hidden="true"
                   className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${
                     active
                       ? 'bg-[#2563EB] text-white'
@@ -78,7 +79,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 >
                   {item.badge}
                 </span>
-                <span className="truncate">{resolveLabel(item)}</span>
+                <span className="truncate">{tc(item.key, item.fallback)}</span>
               </button>
             );
           })}
@@ -95,14 +96,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }`}
             />
             <span className="text-[11px] font-bold uppercase tracking-[0.8px] text-[#667085]">
-              PROTECTION
+              {tc('status_header', 'PROTECTION')}
             </span>
           </div>
           <div className="text-[14px] font-semibold text-[#182230]">
-            {isAfk ? 'AFK paused' : 'Monitoring active'}
+            {isAfk
+              ? tc('status_afk_paused', 'AFK paused')
+              : tc('status_monitoring', 'Monitoring active')}
           </div>
         </div>
-        <div className="px-1 text-[11px] text-[#98A2B3]">Windows desktop</div>
+        <div className="px-1 text-[11px] text-[#98A2B3]">
+          {tc('footer_platform_label', 'Windows desktop')}
+        </div>
       </div>
     </aside>
   );

@@ -9,7 +9,11 @@ namespace ActivityBlocker.WinUI.ViewModels;
 public sealed partial class DayToggleViewModel : ObservableObject
 {
     public DayOfWeek Day { get; init; }
-    public string ShortLetter { get; init; } = string.Empty;
+    public string LocalizationKey { get; init; } = string.Empty;
+    public string FallbackLetter { get; init; } = string.Empty;
+
+    [ObservableProperty]
+    private string _shortLetter = string.Empty;
 
     [ObservableProperty]
     private bool _isSelected;
@@ -18,6 +22,7 @@ public sealed partial class DayToggleViewModel : ObservableObject
 public sealed partial class ScheduleEditorViewModel : ObservableObject
 {
     private readonly ScheduleEvaluatorService _evaluator;
+    private readonly LocalizationService _localization;
 
     [ObservableProperty] private bool _isEditMode;
     [ObservableProperty] private string _editingId = string.Empty;
@@ -32,22 +37,72 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
     [ObservableProperty] private string? _selectedCandidateApp;
     [ObservableProperty] private string? _validationError;
 
+    [ObservableProperty] private string _appsToBlockEyebrowText = "APPLICATIONS TO BLOCK";
+    [ObservableProperty] private string _selectAppPlaceholderText = "Select an application...";
+    [ObservableProperty] private string _addAppButtonText = "+ Add app";
+    [ObservableProperty] private string _browseExeButtonText = "Browse .exe";
+    [ObservableProperty] private string _dateTimeEyebrowText = "DATE & TIME";
+    [ObservableProperty] private string _dateLabelText = "Date";
+    [ObservableProperty] private string _startLabelText = "Start";
+    [ObservableProperty] private string _endLabelText = "End";
+    [ObservableProperty] private string _repeatBlockCheckText = "Repeat this block";
+    [ObservableProperty] private string _everyDayCheckText = "Every day";
+    [ObservableProperty] private string _repeatOnLabelText = "Repeat on";
+    [ObservableProperty] private string _deleteBlockButtonText = "Delete block";
+    [ObservableProperty] private string _deleteSeriesButtonText = "Delete series";
+    [ObservableProperty] private string _cancelButtonText = "Cancel";
+    [ObservableProperty] private string _saveButtonText = "Save changes";
+
     public ObservableCollection<string> SelectedApps { get; } = new();
     public ObservableCollection<string> CandidateApps { get; } = new();
     public ObservableCollection<DayToggleViewModel> WeekDays { get; } = new()
     {
-        new DayToggleViewModel { Day = DayOfWeek.Monday, ShortLetter = "M" },
-        new DayToggleViewModel { Day = DayOfWeek.Tuesday, ShortLetter = "T" },
-        new DayToggleViewModel { Day = DayOfWeek.Wednesday, ShortLetter = "W" },
-        new DayToggleViewModel { Day = DayOfWeek.Thursday, ShortLetter = "T" },
-        new DayToggleViewModel { Day = DayOfWeek.Friday, ShortLetter = "F" },
-        new DayToggleViewModel { Day = DayOfWeek.Saturday, ShortLetter = "S" },
-        new DayToggleViewModel { Day = DayOfWeek.Sunday, ShortLetter = "S" }
+        new DayToggleViewModel { Day = DayOfWeek.Monday, LocalizationKey = "day_letter_mon", FallbackLetter = "M", ShortLetter = "M" },
+        new DayToggleViewModel { Day = DayOfWeek.Tuesday, LocalizationKey = "day_letter_tue", FallbackLetter = "T", ShortLetter = "T" },
+        new DayToggleViewModel { Day = DayOfWeek.Wednesday, LocalizationKey = "day_letter_wed", FallbackLetter = "W", ShortLetter = "W" },
+        new DayToggleViewModel { Day = DayOfWeek.Thursday, LocalizationKey = "day_letter_thu", FallbackLetter = "T", ShortLetter = "T" },
+        new DayToggleViewModel { Day = DayOfWeek.Friday, LocalizationKey = "day_letter_fri", FallbackLetter = "F", ShortLetter = "F" },
+        new DayToggleViewModel { Day = DayOfWeek.Saturday, LocalizationKey = "day_letter_sat", FallbackLetter = "S", ShortLetter = "S" },
+        new DayToggleViewModel { Day = DayOfWeek.Sunday, LocalizationKey = "day_letter_sun", FallbackLetter = "S", ShortLetter = "S" }
     };
 
-    public ScheduleEditorViewModel(ScheduleEvaluatorService evaluator)
+    public ScheduleEditorViewModel(
+        ScheduleEvaluatorService evaluator,
+        LocalizationService localization)
     {
         _evaluator = evaluator;
+        _localization = localization;
+        _localization.LanguageChanged += (_, _) => RefreshLocalizedLabels();
+        RefreshLocalizedLabels();
+    }
+
+    public void RefreshLocalizedLabels()
+    {
+        DialogTitle = IsEditMode
+            ? _localization.GetClean("schedule_dialog_edit_header", "Edit scheduled block")
+            : _localization.GetClean("schedule_dialog_create_header", "Create scheduled block");
+        AppsToBlockEyebrowText = _localization.GetClean("apps_to_block_eyebrow", "APPLICATIONS TO BLOCK");
+        SelectAppPlaceholderText = _localization.GetClean("dropdown_placeholder", "Select an application...");
+        AddAppButtonText = _localization.GetClean("add_app_short", "+ Add app");
+        BrowseExeButtonText = _localization.GetClean("browse_exe_short", "Browse .exe");
+        DateTimeEyebrowText = _localization.GetClean("schedule_date_time_eyebrow", "DATE & TIME");
+        DateLabelText = _localization.GetClean("schedule_date_label", "Date");
+        StartLabelText = _localization.GetClean("schedule_start_label", "Start");
+        EndLabelText = _localization.GetClean("schedule_end_label", "End");
+        RepeatBlockCheckText = _localization.GetClean("schedule_repeat_checkbox", "Repeat this block");
+        EveryDayCheckText = _localization.GetClean("repeat_every_day_short", "Every day");
+        RepeatOnLabelText = _localization.GetClean("repeat_on_label", "Repeat on");
+        DeleteBlockButtonText = _localization.GetClean("delete_block_button", "Delete block");
+        DeleteSeriesButtonText = _localization.GetClean("delete_series_button", "Delete series");
+        CancelButtonText = _localization.GetClean("keyword_dialog_cancel_button", "Cancel");
+        SaveButtonText = IsEditMode
+            ? _localization.GetClean("save_changes_button", "Save changes")
+            : _localization.GetClean("create_block_button", "Create block");
+
+        foreach (var wd in WeekDays)
+        {
+            wd.ShortLetter = _localization.GetClean(wd.LocalizationKey, wd.FallbackLetter);
+        }
     }
 
     public void InitializeForCreate(DateOnly date, TimeOnly startTime, IReadOnlyList<string> knownApps)
@@ -56,7 +111,6 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         EditingId = Guid.NewGuid().ToString();
         IsOriginalRecurring = false;
         RecurringGroupId = null;
-        DialogTitle = "Create scheduled block";
         DateText = date.ToString("yyyy-MM-dd");
         StartTimeText = startTime.ToString("HH:mm");
         EndTimeText = startTime.AddHours(1).ToString("HH:mm");
@@ -73,6 +127,8 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         {
             wd.IsSelected = wd.Day == date.DayOfWeek;
         }
+
+        RefreshLocalizedLabels();
     }
 
     public void InitializeForEdit(ScheduleBlock block, IReadOnlyList<string> knownApps)
@@ -81,7 +137,6 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         EditingId = block.Id;
         IsOriginalRecurring = block.IsRecurring;
         RecurringGroupId = block.RecurringGroupId;
-        DialogTitle = "Edit scheduled block";
         DateText = block.Date.ToString("yyyy-MM-dd");
         StartTimeText = block.StartTime.ToString("HH:mm");
         EndTimeText = block.EndTime.ToString("HH:mm");
@@ -100,6 +155,8 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         {
             wd.IsSelected = wd.Day == block.Date.DayOfWeek;
         }
+
+        RefreshLocalizedLabels();
     }
 
     [RelayCommand]
@@ -143,13 +200,13 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
 
         if (SelectedApps.Count == 0)
         {
-            ValidationError = "Please select at least one application to block.";
+            ValidationError = _localization.GetClean("select_one_app_error", "Please select at least one application.");
             return false;
         }
 
         if (!DateOnly.TryParse(DateText.Trim(), out var date))
         {
-            ValidationError = "Please enter a valid date in YYYY-MM-DD format.";
+            ValidationError = _localization.GetClean("invalid_date_error", "Please enter a valid date in YYYY-MM-DD format.");
             return false;
         }
 
@@ -160,15 +217,15 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
             startTime = _evaluator.NormalizeTimeInput(StartTimeText);
             endTime = _evaluator.NormalizeTimeInput(EndTimeText);
         }
-        catch (FormatException ex)
+        catch (FormatException)
         {
-            ValidationError = ex.Message;
+            ValidationError = _localization.GetClean("time_format_error", "Please enter time in HH:MM format (e.g., 09:00 or 17:30).");
             return false;
         }
 
         if (startTime >= endTime)
         {
-            ValidationError = "Start time must be earlier than end time.";
+            ValidationError = _localization.GetClean("start_before_end_error", "Start time must be before end time.");
             return false;
         }
 
@@ -194,7 +251,7 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
             var repeatDays = WeekDays.Where(d => d.IsSelected).Select(d => d.Day).ToList();
             if (!RepeatEveryDay && repeatDays.Count == 0)
             {
-                ValidationError = "Please select at least one day to repeat on, or check 'Every day'.";
+                ValidationError = _localization.GetClean("select_one_day_error", "Please select at least one day to repeat on, or check Every day.");
                 return false;
             }
 

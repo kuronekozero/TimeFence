@@ -2,7 +2,6 @@
     x:Class="ActivityBlocker.WinUI.Dialogs.UnlockPromptDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    RequestedTheme="Light"
     Background="{StaticResource SurfaceWhiteBrush}"
     BorderBrush="{StaticResource BorderDialogBrush}"
     CornerRadius="12">
@@ -45,7 +44,7 @@
             TextWrapping="Wrap" />
 
         <StackPanel Spacing="6">
-            <TextBlock Text="PASSWORD" Style="{StaticResource EyebrowLabelStyle}" />
+            <TextBlock x:Name="PasswordEyebrowText" Text="PASSWORD" Style="{StaticResource EyebrowLabelStyle}" />
             <PasswordBox
                 x:Name="PasswordInput"
                 PlaceholderText="Enter your password"
@@ -63,11 +62,13 @@
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12" Margin="0,4,0,0">
             <Button
+                x:Name="CancelButton"
                 Content="Cancel"
                 Style="{StaticResource SubtleNeutralButtonStyle}"
                 MinWidth="110"
                 Click="CancelButton_Click" />
             <Button
+                x:Name="ContinueButton"
                 Content="Continue"
                 Style="{StaticResource PrimaryBlueButtonStyle}"
                 MinWidth="130"
@@ -75,6 +76,7 @@
         </StackPanel>
 
         <TextBlock
+            x:Name="FooterNoteText"
             Text="Used for app unlock and password verification."
             FontSize="11"
             Foreground="{StaticResource TextCaptionBrush}" />

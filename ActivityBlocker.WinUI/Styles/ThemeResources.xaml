@@ -72,7 +72,7 @@
     <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMutedColor}" />
     <SolidColorBrush x:Key="TextCaptionBrush" Color="{StaticResource TextCaptionColor}" />
 
-    <!-- WinUI 3 System Accent & Control Overrides (Light Mode) -->
+    <!-- WinUI 3 System Accent & Control Overrides -->
     <SolidColorBrush x:Key="SystemAccentColorBrush" Color="{StaticResource BrandPrimaryColor}" />
     <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="{StaticResource BrandPrimaryColor}" />
     <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="{StaticResource BrandPrimaryHoverColor}" />
@@ -81,6 +81,29 @@
     <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="#FFFFFF" />
     <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="{StaticResource BrandPrimaryColor}" />
     <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="{StaticResource BrandPrimaryHoverColor}" />
+
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="ComboBoxBackground" Color="#F8FAFC" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#EFF6FF" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="TextControlBackground" Color="#F8FAFC" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="TextControlForeground" Color="#182230" />
+            <SolidColorBrush x:Key="ContentDialogBackground" Color="#FFFFFF" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="ComboBoxBackground" Color="#162032" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#1E293B" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#111827" />
+            <SolidColorBrush x:Key="TextControlBackground" Color="#162032" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#1E293B" />
+            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#1E293B" />
+            <SolidColorBrush x:Key="TextControlForeground" Color="#F1F5F9" />
+            <SolidColorBrush x:Key="ContentDialogBackground" Color="#111827" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
 
     <!-- ==================== Typography Styles ==================== -->
     <Style x:Key="PageTitleStyle" TargetType="TextBlock">

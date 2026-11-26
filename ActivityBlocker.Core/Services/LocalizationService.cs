@@ -83,21 +83,28 @@ public sealed class LocalizationService
             return englishDefault ?? Get(key, englishDefault);
         }
 
-        // Strip leading emoji/pictographs/variation selectors preserved in legacy Python locale JSON files
+        // Strip leading emoji/pictographs, variation selectors, ZWJ, and U+2139 ('ℹ' classified as Ll in Unicode)
         var trimmed = raw.Trim();
         var idx = 0;
         while (idx < trimmed.Length)
         {
             var rune = System.Text.Rune.GetRuneAt(trimmed, idx);
             var cat = System.Text.Rune.GetUnicodeCategory(rune);
+            var cp = rune.Value;
             var isSymbolOrSpace =
                 cat == System.Globalization.UnicodeCategory.OtherSymbol ||
                 cat == System.Globalization.UnicodeCategory.ModifierSymbol ||
+                cat == System.Globalization.UnicodeCategory.MathSymbol ||
                 cat == System.Globalization.UnicodeCategory.Format ||
                 cat == System.Globalization.UnicodeCategory.NonSpacingMark ||
+                cat == System.Globalization.UnicodeCategory.EnclosingMark ||
                 cat == System.Globalization.UnicodeCategory.SpaceSeparator ||
-                rune.Value == 0xFE0F ||
-                rune.Value == 0x200D;
+                cp == 0x2139 || // INFORMATION SOURCE ('ℹ' inside 'ℹ️')
+                cp == 0xFE0E ||
+                cp == 0xFE0F ||
+                cp == 0x200D ||
+                cp == 0x20E3 ||
+                (cp >= 0x2300 && cp <= 0x27BF);
 
             if (!isSymbolOrSpace)
             {
@@ -114,6 +121,16 @@ public sealed class LocalizationService
     public string Format(string key, params (string Name, object? Value)[] parameters)
     {
         var text = Get(key);
+        foreach (var (name, value) in parameters)
+        {
+            text = text.Replace($"{{{name}}}", value?.ToString() ?? string.Empty, StringComparison.Ordinal);
+        }
+        return text;
+    }
+
+    public string FormatClean(string key, string? englishTemplate, params (string Name, object? Value)[] parameters)
+    {
+        var text = GetClean(key, englishTemplate);
         foreach (var (name, value) in parameters)
         {
             text = text.Replace($"{{{name}}}", value?.ToString() ?? string.Empty, StringComparison.Ordinal);

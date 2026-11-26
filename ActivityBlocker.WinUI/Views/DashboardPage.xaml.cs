@@ -1,3 +1,4 @@
+using ActivityBlocker.Core.Services;
 using ActivityBlocker.WinUI.Dialogs;
 using ActivityBlocker.WinUI.Services;
 using ActivityBlocker.WinUI.ViewModels;
@@ -13,18 +14,26 @@ public sealed partial class DashboardPage : Page
 {
     private readonly MonitoringCoordinatorService _coordinator;
     private readonly IServiceProvider _services;
+    private readonly LocalizationService _localization;
+    private readonly ThemeService _themeService;
 
     public DashboardViewModel ViewModel { get; }
 
     public DashboardPage(
         DashboardViewModel viewModel,
         MonitoringCoordinatorService coordinator,
-        IServiceProvider services)
+        IServiceProvider services,
+        LocalizationService localization,
+        ThemeService themeService)
     {
         ViewModel = viewModel;
         _coordinator = coordinator;
         _services = services;
+        _localization = localization;
+        _themeService = themeService;
         InitializeComponent();
+
+        BudgetInput.ConfigureLocalization(_localization);
     }
 
     private async void BrowseExeButton_Click(object sender, RoutedEventArgs e)
@@ -53,6 +62,7 @@ public sealed partial class DashboardPage : Page
 
         var dialog = _services.GetRequiredService<KeywordRulesDialog>();
         dialog.XamlRoot = XamlRoot;
+        dialog.RequestedTheme = _themeService.CurrentElementTheme;
         dialog.Prepare(timer.AppName, kwCfg, bgCfg);
         await dialog.ShowAsync();
 
@@ -69,10 +79,14 @@ public sealed partial class DashboardPage : Page
 
         if (_coordinator.Settings.PasswordEnabled && !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
         {
-            var unlock = new UnlockPromptDialog { XamlRoot = XamlRoot };
+            var unlock = new UnlockPromptDialog(_localization)
+            {
+                XamlRoot = XamlRoot,
+                RequestedTheme = _themeService.CurrentElementTheme
+            };
             unlock.Configure(
-                "Password Required",
-                "Enter your password to remove this application limit.",
+                _localization.GetClean("password_required_title", "Password Required"),
+                _localization.GetClean("unlock_prompt_remove_limit", "Enter your password to remove this application limit."),
                 _coordinator.Settings.HashedPassword);
             await unlock.ShowAsync();
             if (!unlock.IsAuthenticated)

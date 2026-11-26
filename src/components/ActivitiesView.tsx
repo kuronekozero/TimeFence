@@ -6,6 +6,12 @@ import type {
 } from '../types';
 import { inferActivityStatus } from '../utils/formatters';
 
+type TranslateFn = (
+  key: string,
+  fallback?: string,
+  params?: Record<string, string | number>
+) => string;
+
 interface ActivitiesViewProps {
   activityLog: ActivityLogEntry[];
   sessionStartTime: string;
@@ -19,7 +25,7 @@ interface ActivitiesViewProps {
     message: string,
     type?: 'info' | 'warning' | 'error'
   ) => void;
-  t: (key: string, params?: Record<string, string | number>) => string;
+  tc: TranslateFn;
 }
 
 const STATUS_PILL_STYLES: Record<ActivityStatusKind, string> = {
@@ -31,6 +37,15 @@ const STATUS_PILL_STYLES: Record<ActivityStatusKind, string> = {
   blocked: 'bg-[#FEF3F2] text-[#D92D20]',
 };
 
+const STATUS_KEYS: Record<ActivityStatusKind, string> = {
+  warning: 'status_badge_warning',
+  monitoring: 'status_badge_monitoring',
+  settings: 'status_badge_settings',
+  system: 'status_badge_system',
+  active: 'status_badge_active',
+  blocked: 'status_badge_blocked',
+};
+
 export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
   activityLog,
   sessionStartTime,
@@ -39,7 +54,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
   onToggleSimulateProcess,
   onClearAll,
   onShowAlert,
-  t,
+  tc,
 }) => {
   const [autoScroll, setAutoScroll] = useState(true);
   const [simApp, setSimApp] = useState(trackedApps[0] || 'Steam.exe');
@@ -54,7 +69,11 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
 
   const handleExportLog = () => {
     if (activityLog.length === 0) {
-      onShowAlert('Export log', 'No activities to export.', 'info');
+      onShowAlert(
+        tc('export_title', 'Export'),
+        tc('export_no_activities', 'No activities to export!'),
+        'info'
+      );
       return;
     }
     const content = [
@@ -63,7 +82,8 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
       '',
       ...activityLog.map((e) => {
         const badge = inferActivityStatus(e.message, e.status);
-        return `[${e.timestamp}] [${badge.label}] ${e.message}`;
+        const label = tc(STATUS_KEYS[badge.kind], badge.label);
+        return `[${e.timestamp}] [${label}] ${e.message}`;
       }),
     ].join('\n');
 
@@ -79,9 +99,8 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
     URL.revokeObjectURL(url);
 
     onShowAlert(
-      'Export complete',
-      t('export_complete_message', { filename }) ||
-        `Exported ${activityLog.length} events to ${filename}.`,
+      tc('export_complete_title', 'Export Complete'),
+      tc('export_complete_message', `Exported log to ${filename}.`, { filename }),
       'info'
     );
   };
@@ -91,10 +110,13 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
       {/* Page Header */}
       <div className="mb-5 shrink-0">
         <h1 className="text-[28px] font-bold text-[#182230] leading-tight">
-          Activity log
+          {tc('activities_title', 'Activity log')}
         </h1>
         <p className="text-[14px] text-[#667085] mt-1">
-          A chronological record of detected activity and blocking events.
+          {tc(
+            'activities_subtitle',
+            'A chronological record of detected activity and blocking events.'
+          )}
         </p>
       </div>
 
@@ -102,7 +124,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5 shrink-0">
         <div className="bg-white border border-[#E4E7EC] rounded-[10px] px-5 py-4">
           <div className="text-[11px] font-bold uppercase tracking-[0.7px] text-[#667085] mb-1.5">
-            EVENTS DETECTED
+            {tc('activities_detected_stat', 'EVENTS DETECTED')}
           </div>
           <div className="text-[24px] font-bold text-[#16865C]">
             {activityLog.length}
@@ -111,16 +133,18 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
 
         <div className="bg-white border border-[#E4E7EC] rounded-[10px] px-5 py-4">
           <div className="text-[11px] font-bold uppercase tracking-[0.7px] text-[#667085] mb-1.5">
-            AUTO-SCROLL
+            {tc('autoscroll_stat', 'AUTO-SCROLL')}
           </div>
           <div className="text-[24px] font-bold text-[#2563EB]">
-            {autoScroll ? 'On' : 'Off'}
+            {autoScroll
+              ? tc('autoscroll_on_short', 'On')
+              : tc('autoscroll_off_short', 'Off')}
           </div>
         </div>
 
         <div className="bg-white border border-[#E4E7EC] rounded-[10px] px-5 py-4">
           <div className="text-[11px] font-bold uppercase tracking-[0.7px] text-[#667085] mb-1.5">
-            SESSION STARTED
+            {tc('session_started_stat', 'SESSION STARTED')}
           </div>
           <div className="text-[24px] font-bold text-[#7356C5]">
             {sessionStartTime}
@@ -133,7 +157,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
         {/* Card Header + Status Pill */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3 shrink-0">
           <h2 className="text-[17px] font-bold text-[#182230]">
-            Recent events
+            {tc('activities_recent_events', 'Recent events')}
           </h2>
           <span
             className={`px-3.5 py-1 rounded-full text-[11px] font-semibold tracking-wide ${
@@ -142,7 +166,9 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                 : 'bg-[#F8FAFC] text-[#667085]'
             }`}
           >
-            {autoScroll ? 'LIVE · AUTO-SCROLL ON' : 'PAUSED · AUTO-SCROLL OFF'}
+            {autoScroll
+              ? tc('activities_live_on', 'LIVE · AUTO-SCROLL ON')
+              : tc('activities_live_off', 'PAUSED · AUTO-SCROLL OFF')}
           </span>
         </div>
 
@@ -154,27 +180,29 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
               onClick={onClearAll}
               className="px-4 h-8 rounded-[8px] bg-[#F8FAFC] border border-[#E4E7EC] hover:bg-[#EEF2F6] text-[#344054] font-semibold text-[12px] transition-colors cursor-pointer"
             >
-              Clear log
+              {tc('activities_clear_log', 'Clear log')}
             </button>
             <button
               type="button"
               onClick={() => setAutoScroll((v) => !v)}
               className="px-4 h-8 rounded-[8px] bg-white border border-[#BFD3FF] hover:bg-[#EFF6FF] text-[#2563EB] font-semibold text-[12px] transition-colors cursor-pointer"
             >
-              {autoScroll ? 'Pause auto-scroll' : 'Resume auto-scroll'}
+              {autoScroll
+                ? tc('activities_pause_autoscroll', 'Pause auto-scroll')
+                : tc('activities_resume_autoscroll', 'Resume auto-scroll')}
             </button>
             <button
               type="button"
               onClick={handleExportLog}
               className="px-4 h-8 rounded-[8px] bg-white border border-[#BFD3FF] hover:bg-[#EFF6FF] text-[#2563EB] font-semibold text-[12px] transition-colors cursor-pointer"
             >
-              Export log
+              {tc('export_log_button', 'Export log')}
             </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="Simulated process"
+              aria-label={tc('app_section_label', 'Application')}
               value={simApp}
               onChange={(e) => setSimApp(e.target.value)}
               className="h-8 px-2.5 rounded-[8px] bg-[#F8FAFC] border border-[#E4E7EC] text-[#182230] text-[12px] focus:outline-none focus:border-[#2563EB]"
@@ -186,11 +214,10 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
               ))}
             </select>
             <input
-              aria-label="Simulated window title"
+              aria-label={tc('simulated_title_label', 'Simulated window title')}
               type="text"
               value={simTitle}
               onChange={(e) => setSimTitle(e.target.value)}
-              placeholder="Window title..."
               className="w-40 h-8 px-2.5 rounded-[8px] bg-[#F8FAFC] border border-[#E4E7EC] text-[#182230] text-[12px] focus:outline-none focus:border-[#2563EB]"
             />
             <button
@@ -202,27 +229,30 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                   : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white'
               }`}
             >
-              {simulatedProcesses[simApp] ? 'Stop app' : 'Launch app'}
+              {simulatedProcesses[simApp]
+                ? tc('activities_sim_stop', 'Stop app')
+                : tc('activities_sim_launch', 'Launch app')}
             </button>
           </div>
         </div>
 
         {/* Table Column Headers */}
         <div className="grid grid-cols-[96px_1fr_132px] gap-3 px-2 pt-3 pb-2 text-[10px] font-bold uppercase tracking-[0.8px] text-[#667085] shrink-0">
-          <div>TIME</div>
-          <div>EVENT</div>
-          <div className="text-right pr-2">STATUS</div>
+          <div>{tc('activities_col_time', 'TIME')}</div>
+          <div>{tc('activities_col_event', 'EVENT')}</div>
+          <div className="text-right pr-2">{tc('activities_col_status', 'STATUS')}</div>
         </div>
 
         {/* Scrollable Rows */}
         <div ref={logContainerRef} className="flex-1 overflow-y-auto space-y-0.5">
           {activityLog.length === 0 ? (
             <div className="py-12 text-center text-[13px] text-[#667085]">
-              No activity events recorded yet.
+              {tc('activities_empty', 'No activity events recorded yet.')}
             </div>
           ) : (
             activityLog.map((entry, idx) => {
               const statusInfo = inferActivityStatus(entry.message, entry.status);
+              const badgeLabel = tc(STATUS_KEYS[statusInfo.kind], statusInfo.label);
               return (
                 <div
                   key={entry.id}
@@ -240,7 +270,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                     <span
                       className={`px-3 py-1 rounded-full text-[11px] font-semibold ${STATUS_PILL_STYLES[statusInfo.kind]}`}
                     >
-                      {statusInfo.label}
+                      {badgeLabel}
                     </span>
                   </div>
                 </div>
