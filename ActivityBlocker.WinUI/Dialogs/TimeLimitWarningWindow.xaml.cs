@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using ActivityBlocker.Core.Services;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
@@ -32,34 +31,40 @@ public sealed partial class TimeLimitWarningWindow : Window
     public TimeLimitWarningWindow(
         string appName,
         int minutesRemaining,
-        LocalizationService? localization = null,
-        bool isDarkMode = false)
+        ElementTheme theme = ElementTheme.Light,
+        string? localizedTitle = null,
+        string? localizedHeadline = null,
+        string? localizedSubtitle = null,
+        string? localizedDismiss = null)
     {
         InitializeComponent();
 
-        ToastRootBorder.RequestedTheme = isDarkMode ? ElementTheme.Dark : ElementTheme.Light;
+        ToastRootBorder.RequestedTheme = theme;
 
-        var cleanName = appName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-            ? appName[..^4]
-            : appName;
-
-        if (localization is not null)
+        if (!string.IsNullOrWhiteSpace(localizedTitle))
         {
-            WarningTitleText.Text = localization.GetClean("warning_window_title", "Time limit warning");
-            var unit = minutesRemaining == 1
-                ? localization.GetClean("minute_singular", "minute")
-                : localization.GetClean("minute_plural", "minutes");
-            WarningHeadlineText.Text = localization.FormatClean(
-                "warning_window_headline_fmt",
-                "{app_name} will be blocked in {minutes} {unit}.",
-                ("app_name", cleanName),
-                ("minutes", minutesRemaining),
-                ("unit", unit));
-            WarningSubtitleText.Text = localization.GetClean("warning_window_subtitle", "Save your session before the limit is reached.");
-            DismissHintText.Text = localization.GetClean("warning_window_dismiss", "Click anywhere to dismiss");
+            WarningTitleText.Text = localizedTitle;
+        }
+
+        if (!string.IsNullOrWhiteSpace(localizedSubtitle))
+        {
+            WarningSubtitleText.Text = localizedSubtitle;
+        }
+
+        if (!string.IsNullOrWhiteSpace(localizedDismiss))
+        {
+            DismissHintText.Text = localizedDismiss;
+        }
+
+        if (!string.IsNullOrWhiteSpace(localizedHeadline))
+        {
+            WarningHeadlineText.Text = localizedHeadline;
         }
         else
         {
+            var cleanName = appName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                ? appName[..^4]
+                : appName;
             var unit = minutesRemaining == 1 ? "minute" : "minutes";
             WarningHeadlineText.Text = $"{cleanName} will be blocked in {minutesRemaining} {unit}.";
         }

@@ -1,31 +1,23 @@
 import React from 'react';
 import type { DialogRequest } from '../types';
 
-type TranslateFn = (
-  key: string,
-  fallback?: string,
-  params?: Record<string, string | number>
-) => string;
-
 interface CustomDialogModalProps {
   dialog: DialogRequest | null;
   onClose: () => void;
-  tc: TranslateFn;
 }
 
 export const CustomDialogModal: React.FC<CustomDialogModalProps> = ({
   dialog,
   onClose,
-  tc,
 }) => {
   if (!dialog) return null;
 
   const badgeStyles =
     dialog.type === 'error'
-      ? 'bg-[#FEF3F2] text-[#D92D20]'
+      ? 'bg-[#FEF3F2] dark:bg-[#450A0A] text-[#D92D20] dark:text-[#FCA5A5]'
       : dialog.type === 'warning' || dialog.type === 'confirm'
-        ? 'bg-[#FFFAEB] text-[#B7791F]'
-        : 'bg-[#EFF6FF] text-[#2563EB]';
+        ? 'bg-[#FFFAEB] dark:bg-[#451A03] text-[#B7791F] dark:text-[#FBBF24]'
+        : 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/60 text-[#2563EB] dark:text-[#93C5FD]';
 
   const badgeSymbol =
     dialog.type === 'error'
@@ -50,29 +42,31 @@ export const CustomDialogModal: React.FC<CustomDialogModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#172033]/35 backdrop-blur-[2px] p-4">
-      <div className="w-full max-w-[500px] bg-white border border-[#D0D5DD] rounded-[12px] shadow-2xl p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#172033]/50 backdrop-blur-[2px] p-4">
+      <div className="w-full max-w-[500px] bg-white dark:bg-[#1E293B] border border-[#D0D5DD] dark:border-[#334155] rounded-[12px] shadow-2xl p-6">
         <div className="flex items-center gap-3 mb-4">
           <div
             className={`w-[34px] h-[34px] rounded-full flex items-center justify-center text-[17px] font-bold shrink-0 ${badgeStyles}`}
           >
             {badgeSymbol}
           </div>
-          <h3 className="text-[18px] font-bold text-[#182230]">{dialog.title}</h3>
+          <h3 className="text-[18px] font-bold text-[#182230] dark:text-[#F1F5F9]">
+            {dialog.title}
+          </h3>
         </div>
 
-        <p className="text-[13px] text-[#667085] whitespace-pre-line leading-relaxed mb-5">
+        <p className="text-[13px] text-[#667085] dark:text-[#CBD5E1] whitespace-pre-line leading-relaxed mb-5">
           {dialog.message}
         </p>
 
-        <div className="pt-4 border-t border-[#E4E7EC] flex flex-wrap items-center justify-end gap-2.5">
+        <div className="pt-4 border-t border-[#E4E7EC] dark:border-[#334155] flex flex-wrap items-center justify-end gap-2.5">
           {(dialog.type === 'confirm' || dialog.cancelLabel) && (
             <button
               type="button"
               onClick={handleCancel}
-              className="px-4 h-9 rounded-[8px] bg-[#F8FAFC] border border-[#E4E7EC] hover:bg-[#EEF2F6] text-[#344054] font-semibold text-[12px] transition-colors cursor-pointer"
+              className="px-4 h-9 rounded-[8px] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] hover:bg-[#EEF2F6] dark:hover:bg-[#334155] text-[#344054] dark:text-[#E2E8F0] font-semibold text-[12px] transition-colors cursor-pointer"
             >
-              {dialog.cancelLabel || tc('cancel_button', 'Cancel')}
+              {dialog.cancelLabel || 'Cancel'}
             </button>
           )}
 
@@ -80,7 +74,7 @@ export const CustomDialogModal: React.FC<CustomDialogModalProps> = ({
             <button
               type="button"
               onClick={handleSecondary}
-              className="px-4 h-9 rounded-[8px] bg-white border border-[#E4E7EC] hover:bg-[#FEF3F2] hover:text-[#D92D20] text-[#667085] font-semibold text-[12px] transition-colors cursor-pointer"
+              className="px-4 h-9 rounded-[8px] bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] hover:bg-[#FEF3F2] dark:hover:bg-[#450A0A] hover:text-[#D92D20] text-[#667085] dark:text-[#CBD5E1] font-semibold text-[12px] transition-colors cursor-pointer"
             >
               {dialog.secondaryLabel}
             </button>

@@ -1,5 +1,18 @@
 namespace ActivityBlocker.Core.Models;
 
+public enum TimerScheduleType
+{
+    EveryDay,
+    DaysOfWeek,
+    SpecificDate
+}
+
+public enum ScheduleRuleMode
+{
+    FullBlock,
+    TimeLimit
+}
+
 public sealed class AppTimer
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
@@ -7,6 +20,9 @@ public sealed class AppTimer
     public int LimitSeconds { get; set; }
     public double UsageOffsetSeconds { get; set; }
     public string DisplayName { get; set; } = string.Empty;
+    public TimerScheduleType ScheduleType { get; set; } = TimerScheduleType.EveryDay;
+    public List<DayOfWeek> ActiveDays { get; set; } = new();
+    public DateOnly? SpecificDate { get; set; }
 }
 
 public sealed class TimerUsageState
@@ -51,6 +67,8 @@ public sealed class ScheduleBlock
     public bool IsRecurring { get; set; }
     public string? RecurringGroupId { get; set; }
     public string ColorHex { get; set; } = "#356FE3";
+    public ScheduleRuleMode RuleMode { get; set; } = ScheduleRuleMode.FullBlock;
+    public int TimeLimitSeconds { get; set; }
 }
 
 public sealed class AppSettings
@@ -94,25 +112,58 @@ public sealed class ActivityLogEntry
     public ActivityStatusKind Status { get; set; } = ActivityStatusKind.Monitoring;
 }
 
+public enum AppCategory
+{
+    Work,
+    Browser,
+    Games,
+    Social,
+    Media,
+    Other
+}
+
+public enum StatsRangeMode
+{
+    Day,
+    Week,
+    Month
+}
+
+public sealed class DailyAppStat
+{
+    public string App { get; set; } = string.Empty;
+    public AppCategory Category { get; set; } = AppCategory.Other;
+    public double Seconds { get; set; }
+    public string? LastTitle { get; set; }
+}
+
+public sealed class DailyWebsiteStat
+{
+    public string Site { get; set; } = string.Empty;
+    public string Browser { get; set; } = string.Empty;
+    public double Seconds { get; set; }
+    public string? LastTitle { get; set; }
+}
+
+public sealed class DailyUsageSnapshot
+{
+    public string Date { get; set; } = string.Empty;
+    public double TotalSeconds { get; set; }
+    public double[] HourlySeconds { get; set; } = new double[24];
+    public Dictionary<string, DailyAppStat> Apps { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, DailyWebsiteStat> Websites { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+}
+
 public sealed class PersistedAppState
 {
     public Dictionary<string, AppTimer> Timers { get; set; } = new();
     public Dictionary<string, TimerUsageState> TimerUsage { get; set; } = new();
+    public Dictionary<string, TimerUsageState> ScheduleLimitUsage { get; set; } = new();
     public Dictionary<string, AppUsageRecord> AppUsage { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, string> BlockedForToday { get; set; } = new();
     public Dictionary<string, KeywordRuleConfig> KeywordRulesByTimer { get; set; } = new();
     public Dictionary<string, BackgroundDetectionConfig> BackgroundConfigsByTimer { get; set; } = new();
     public List<ScheduleBlock> Schedules { get; set; } = new();
+    public Dictionary<string, DailyUsageSnapshot> DailyHistory { get; set; } = new(StringComparer.Ordinal);
     public string? LastDailyResetDate { get; set; }
-}
-
-public sealed class ConfigurationBackupBundle
-{
-    public int SchemaVersion { get; set; } = 1;
-    public DateTimeOffset ExportedAtUtc { get; set; } = DateTimeOffset.UtcNow;
-    public AppSettings Settings { get; set; } = new();
-    public Dictionary<string, AppTimer> Timers { get; set; } = new();
-    public Dictionary<string, KeywordRuleConfig> KeywordRulesByTimer { get; set; } = new();
-    public Dictionary<string, BackgroundDetectionConfig> BackgroundConfigsByTimer { get; set; } = new();
-    public List<ScheduleBlock> Schedules { get; set; } = new();
 }

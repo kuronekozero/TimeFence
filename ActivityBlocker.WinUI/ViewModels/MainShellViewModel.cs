@@ -7,6 +7,7 @@ namespace ActivityBlocker.WinUI.ViewModels;
 public enum AppPageKey
 {
     Dashboard,
+    Statistics,
     Scheduler,
     Activities,
     Settings,
@@ -27,15 +28,19 @@ public sealed partial class MainShellViewModel : ObservableObject
     [ObservableProperty]
     private bool _isProtectionHealthy = true;
 
-    [ObservableProperty] private string _windowTitleText = "ActivityBlocker";
+    public string BrandNameLabel => "TimeFence";
+    public string BrandSubtitleLabel => "APP & WEBSITE CONTROL";
+
+    [ObservableProperty] private string _windowTitleText = "TimeFence";
     [ObservableProperty] private string _workspaceEyebrowLabel = "WORKSPACE";
+    [ObservableProperty] private string _desktopFooterLabel = "Windows desktop";
     [ObservableProperty] private string _navDashboardLabel = "Dashboard";
+    [ObservableProperty] private string _navStatisticsLabel = "Statistics";
     [ObservableProperty] private string _navSchedulerLabel = "Scheduler";
     [ObservableProperty] private string _navActivitiesLabel = "Activities";
     [ObservableProperty] private string _navSettingsLabel = "Settings";
     [ObservableProperty] private string _navAboutLabel = "About";
     [ObservableProperty] private string _protectionEyebrowLabel = "PROTECTION";
-    [ObservableProperty] private string _footerPlatformLabel = "Windows desktop";
 
     public MainShellViewModel(
         MonitoringCoordinatorService coordinator,
@@ -57,15 +62,16 @@ public sealed partial class MainShellViewModel : ObservableObject
 
     private void RefreshLocalizedLabels()
     {
-        WindowTitleText = _localization.GetClean("window_title", "ActivityBlocker");
-        WorkspaceEyebrowLabel = _localization.GetClean("nav_workspace_header", "WORKSPACE");
+        WindowTitleText = _localization.GetClean("window_title", "TimeFence");
+        WorkspaceEyebrowLabel = _localization.GetClean("shell_workspace", "WORKSPACE");
+        DesktopFooterLabel = _localization.GetClean("shell_desktop_label", "Windows desktop");
         NavDashboardLabel = _localization.GetClean("nav_dashboard", "Dashboard");
+        NavStatisticsLabel = _localization.GetClean("nav_statistics", "Statistics");
         NavSchedulerLabel = _localization.GetClean("nav_scheduler", "Scheduler");
         NavActivitiesLabel = _localization.GetClean("nav_activities", "Activities");
         NavSettingsLabel = _localization.GetClean("nav_settings", "Settings");
         NavAboutLabel = _localization.GetClean("nav_about", "About");
         ProtectionEyebrowLabel = _localization.GetClean("status_header", "PROTECTION");
-        FooterPlatformLabel = _localization.GetClean("footer_platform_label", "Windows desktop");
     }
 
     private void RefreshProtectionStatus()

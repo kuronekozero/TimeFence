@@ -14,6 +14,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
     private readonly StateRepositoryService _stateRepository;
     private readonly CryptoSettingsService _cryptoSettings;
     private readonly ProcessMonitorService _processMonitor;
+    private readonly BrowserInspectorService _browserInspector;
     private readonly KeywordMatcherService _keywordMatcher;
     private readonly ScheduleEvaluatorService _scheduleEvaluator;
     private readonly DelayManagerService _delayManager;
@@ -21,6 +22,9 @@ public sealed class MonitoringCoordinatorService : IDisposable
     private readonly GlobalInputHookService _inputHook;
     private readonly StartupRegistryService _startupRegistry;
     private readonly WatchdogClientService _watchdogClient;
+    private readonly ConfigBackupService _backupService;
+    private readonly LocalizationService _localization;
+    private readonly ThemeService _themeService;
 
     private DispatcherQueue? _uiDispatcher;
     private PeriodicTimer? _monitorTimer;
@@ -47,17 +51,22 @@ public sealed class MonitoringCoordinatorService : IDisposable
         StateRepositoryService stateRepository,
         CryptoSettingsService cryptoSettings,
         ProcessMonitorService processMonitor,
+        BrowserInspectorService browserInspector,
         KeywordMatcherService keywordMatcher,
         ScheduleEvaluatorService scheduleEvaluator,
         DelayManagerService delayManager,
         NotificationTrackerService notificationTracker,
         GlobalInputHookService inputHook,
         StartupRegistryService startupRegistry,
-        WatchdogClientService watchdogClient)
+        WatchdogClientService watchdogClient,
+        ConfigBackupService backupService,
+        LocalizationService localization,
+        ThemeService themeService)
     {
         _stateRepository = stateRepository;
         _cryptoSettings = cryptoSettings;
         _processMonitor = processMonitor;
+        _browserInspector = browserInspector;
         _keywordMatcher = keywordMatcher;
         _scheduleEvaluator = scheduleEvaluator;
         _delayManager = delayManager;
@@ -65,6 +74,9 @@ public sealed class MonitoringCoordinatorService : IDisposable
         _inputHook = inputHook;
         _startupRegistry = startupRegistry;
         _watchdogClient = watchdogClient;
+        _backupService = backupService;
+        _localization = localization;
+        _themeService = themeService;
 
         State = _stateRepository.LoadState();
         Settings = _cryptoSettings.LoadSettings();
@@ -102,7 +114,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
                 ok ? ActivityStatusKind.Active : ActivityStatusKind.System);
         }
 
-        AppendLog("ActivityBlocker started successfully", ActivityStatusKind.System);
+        AppendLog("TimeFence started successfully", ActivityStatusKind.System);
         IsMonitoringActive = true;
 
         _cts = new CancellationTokenSource();
@@ -122,6 +134,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
             _cryptoSettings.SaveSettings(Settings);
             _delayManager.Configure(Settings.DelayEnabled, Settings.DelayDurationSeconds);
             _startupRegistry.SetEnabled(Settings.StartWithWindows);
+            _themeService.SetDarkMode(Settings.DarkModeEnabled);
 
             if (Settings.WatchdogEnabled && (!previousWatchdog || !_watchdogClient.IsRunning))
             {
@@ -145,6 +158,24 @@ public sealed class MonitoringCoordinatorService : IDisposable
         RaiseStateUpdated();
     }
 
+    public void SetDarkMode(bool enabled)
+    {
+        lock (_stateLock)
+        {
+            if (Settings.DarkModeEnabled == enabled)
+            {
+                _themeService.SetDarkMode(enabled);
+                return;
+            }
+
+            Settings.DarkModeEnabled = enabled;
+            _cryptoSettings.SaveSettings(Settings);
+        }
+
+        _themeService.SetDarkMode(enabled);
+        RaiseStateUpdated();
+    }
+
     public void SetIncludePreviousUsage(bool includePreviousUsage)
     {
         lock (_stateLock)
@@ -159,13 +190,145 @@ public sealed class MonitoringCoordinatorService : IDisposable
         }
     }
 
-    public string AddOrUpdateTimer(string appName, int limitSeconds, bool includePreviousUsage)
+    public string ExportConfigurationJson()
+    {
+        lock (_stateLock)
+        {
+            return _backupService.ExportJson(Settings, State);
+        }
+    }
+
+    public bool TryImportConfigurationJson(string json, out string? error)
+    {
+        if (!_backupService.TryImportJson(json, out var package, out error) || package is null)
+        {
+            return false;
+        }
+
+        lock (_stateLock)
+        {
+            Settings = package.Settings;
+            State = new PersistedAppState
+            {
+                Timers = package.Timers,
+                KeywordRulesByTimer = package.KeywordRulesByTimer,
+                BackgroundConfigsByTimer = package.BackgroundConfigsByTimer,
+                Schedules = package.Schedules,
+                AppUsage = State.AppUsage,
+                DailyHistory = State.DailyHistory,
+                LastDailyResetDate = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd")
+            };
+
+            _delayManager.ClearAll();
+            _delayManager.Configure(Settings.DelayEnabled, Settings.DelayDurationSeconds);
+            _notificationTracker.ResetAll();
+            _startupRegistry.SetEnabled(Settings.StartWithWindows);
+
+            if (Settings.WatchdogEnabled && !_watchdogClient.IsRunning)
+            {
+                _watchdogClient.Start();
+            }
+            else if (!Settings.WatchdogEnabled && _watchdogClient.IsRunning)
+            {
+                _watchdogClient.StopCleanly();
+            }
+
+            _cryptoSettings.SaveSettings(Settings);
+            _stateRepository.SaveState(State);
+        }
+
+        _localization.SetLanguage(Settings.Language);
+        _themeService.SetDarkMode(Settings.DarkModeEnabled);
+        AppendLog("Configuration imported from backup", ActivityStatusKind.Settings);
+        RaiseStateUpdated();
+        return true;
+    }
+
+    public Dictionary<string, DailyUsageSnapshot> GetDailyHistorySnapshot()
+    {
+        lock (_stateLock)
+        {
+            return new Dictionary<string, DailyUsageSnapshot>(State.DailyHistory, StringComparer.Ordinal);
+        }
+    }
+
+    public string QuickAddSiteKeywordLimit(string browserApp, string site, int limitSeconds = 1800)
+    {
+        var normalizedApp = string.IsNullOrWhiteSpace(browserApp) ? "chrome.exe" : browserApp.Trim();
+        var cleanSite = site.Trim().ToLowerInvariant();
+        var baseName = System.Text.RegularExpressions.Regex.Replace(cleanSite, @"\.[a-z.]+$", string.Empty);
+        var keywords = new List<string> { cleanSite };
+        if (!string.IsNullOrWhiteSpace(baseName) && !string.Equals(baseName, cleanSite, StringComparison.OrdinalIgnoreCase))
+        {
+            keywords.Add(baseName);
+        }
+
+        var kwConfig = new KeywordRuleConfig
+        {
+            Enabled = true,
+            ReverseMatching = false,
+            CaseSensitive = false,
+            BlockMode = KeywordBlockMode.KeywordOnly,
+            Keywords = keywords
+        };
+        var bgConfig = new BackgroundDetectionConfig { Enabled = false };
+        var timerId = Guid.NewGuid().ToString();
+
+        lock (_stateLock)
+        {
+            var timer = new AppTimer
+            {
+                Id = timerId,
+                AppName = normalizedApp,
+                LimitSeconds = Math.Max(60, limitSeconds),
+                UsageOffsetSeconds = 0,
+                DisplayName = _keywordMatcher.BuildTimerDisplayName(normalizedApp, kwConfig, bgConfig),
+                ScheduleType = TimerScheduleType.EveryDay,
+                ActiveDays = new List<DayOfWeek>
+                {
+                    DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday,
+                    DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday
+                }
+            };
+
+            State.Timers[timerId] = timer;
+            State.TimerUsage[timerId] = new TimerUsageState
+            {
+                TotalSeconds = 0,
+                LastUpdate = DateTimeOffset.UtcNow
+            };
+            State.KeywordRulesByTimer[timerId] = kwConfig;
+            State.BackgroundConfigsByTimer[timerId] = bgConfig;
+            _stateRepository.SaveState(State);
+        }
+
+        AppendLog($"Site limit set for {cleanSite} ({normalizedApp})", ActivityStatusKind.Settings);
+        RaiseStateUpdated();
+        return timerId;
+    }
+
+    public string AddOrUpdateTimer(
+        string appName,
+        int limitSeconds,
+        bool includePreviousUsage,
+        TimerScheduleType scheduleType = TimerScheduleType.EveryDay,
+        IReadOnlyCollection<DayOfWeek>? activeDays = null,
+        DateOnly? specificDate = null)
     {
         var normalizedApp = appName.Trim();
+        var normalizedDays = scheduleType == TimerScheduleType.DaysOfWeek
+            ? (activeDays ?? Array.Empty<DayOfWeek>()).Distinct().OrderBy(d => d == DayOfWeek.Sunday ? 7 : (int)d).ToList()
+            : new List<DayOfWeek>();
+        var normalizedDate = scheduleType == TimerScheduleType.SpecificDate ? specificDate : null;
+
         lock (_stateLock)
         {
             var existingEntry = State.Timers.Values.FirstOrDefault(t =>
-                string.Equals(t.AppName, normalizedApp, StringComparison.OrdinalIgnoreCase));
+                string.Equals(t.AppName, normalizedApp, StringComparison.OrdinalIgnoreCase) &&
+                t.ScheduleType == scheduleType &&
+                (scheduleType != TimerScheduleType.SpecificDate || t.SpecificDate == normalizedDate) &&
+                (scheduleType != TimerScheduleType.DaysOfWeek ||
+                    (t.ActiveDays ?? new List<DayOfWeek>()).OrderBy(x => x).SequenceEqual(normalizedDays.OrderBy(x => x))));
 
             var timerId = existingEntry?.Id ?? Guid.NewGuid().ToString();
             var previousSeconds = includePreviousUsage &&
@@ -182,7 +345,10 @@ public sealed class MonitoringCoordinatorService : IDisposable
                 AppName = normalizedApp,
                 LimitSeconds = limitSeconds,
                 UsageOffsetSeconds = 0,
-                DisplayName = _keywordMatcher.BuildTimerDisplayName(normalizedApp, kwCfg, bgCfg)
+                DisplayName = _keywordMatcher.BuildTimerDisplayName(normalizedApp, kwCfg, bgCfg),
+                ScheduleType = scheduleType,
+                ActiveDays = normalizedDays,
+                SpecificDate = normalizedDate
             };
 
             State.Timers[timerId] = timer;
@@ -194,6 +360,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
 
             if (previousSeconds < limitSeconds)
             {
+                State.BlockedForToday.Remove(timerId);
                 State.BlockedForToday.Remove(normalizedApp);
                 _delayManager.ClearApp(normalizedApp);
             }
@@ -201,7 +368,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
             _notificationTracker.ResetForTimer(timerId);
             _stateRepository.SaveState(State);
             AppendLog(
-                $"{normalizedApp} daily limit updated to {KeywordMatcherService.FormatBudgetDuration(limitSeconds)}",
+                $"{normalizedApp} limit updated to {KeywordMatcherService.FormatBudgetDuration(limitSeconds)}",
                 ActivityStatusKind.Settings);
             RaiseStateUpdated();
             return timerId;
@@ -220,8 +387,12 @@ public sealed class MonitoringCoordinatorService : IDisposable
                 State.TimerUsage.Remove(timerId);
                 State.KeywordRulesByTimer.Remove(timerId);
                 State.BackgroundConfigsByTimer.Remove(timerId);
-                State.BlockedForToday.Remove(timer.AppName);
-                _delayManager.ClearApp(timer.AppName);
+                State.BlockedForToday.Remove(timerId);
+                if (!State.Timers.Values.Any(t => string.Equals(t.AppName, timer.AppName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    State.BlockedForToday.Remove(timer.AppName);
+                    _delayManager.ClearApp(timer.AppName);
+                }
                 _notificationTracker.ResetForTimer(timerId);
                 _stateRepository.SaveState(State);
             }
@@ -272,7 +443,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
             _stateRepository.SaveState(State);
         }
 
-        AppendLog("New blocking schedule created", ActivityStatusKind.Settings);
+        AppendLog("New schedule rule created", ActivityStatusKind.Settings);
         RaiseStateUpdated();
     }
 
@@ -284,11 +455,16 @@ public sealed class MonitoringCoordinatorService : IDisposable
             if (idx >= 0)
             {
                 State.Schedules[idx] = updated;
+                foreach (var app in updated.AppNames)
+                {
+                    var key = BuildScheduleUsageKey(updated.Id, app);
+                    _notificationTracker.ResetForTimer($"sched:{key}");
+                }
                 _stateRepository.SaveState(State);
             }
         }
 
-        AppendLog("Blocking schedule updated", ActivityStatusKind.Settings);
+        AppendLog("Schedule rule updated", ActivityStatusKind.Settings);
         RaiseStateUpdated();
     }
 
@@ -301,19 +477,37 @@ public sealed class MonitoringCoordinatorService : IDisposable
 
             if (deleteEntireRecurringSeries && !string.IsNullOrWhiteSpace(target.RecurringGroupId))
             {
-                State.Schedules.RemoveAll(s =>
-                    string.Equals(s.RecurringGroupId, target.RecurringGroupId, StringComparison.Ordinal));
+                var idsToRemove = State.Schedules
+                    .Where(s => string.Equals(s.RecurringGroupId, target.RecurringGroupId, StringComparison.Ordinal))
+                    .Select(s => s.Id)
+                    .ToHashSet(StringComparer.Ordinal);
+                State.Schedules.RemoveAll(s => idsToRemove.Contains(s.Id));
+                foreach (var schedId in idsToRemove)
+                {
+                    CleanupScheduleUsage(schedId);
+                }
             }
             else
             {
                 State.Schedules.RemoveAll(s => s.Id == id);
+                CleanupScheduleUsage(id);
             }
 
             _stateRepository.SaveState(State);
         }
 
-        AppendLog("Blocking schedule deleted", ActivityStatusKind.Settings);
+        AppendLog("Schedule rule deleted", ActivityStatusKind.Settings);
         RaiseStateUpdated();
+    }
+
+    private void CleanupScheduleUsage(string scheduleId)
+    {
+        var prefix = $"{scheduleId}:";
+        foreach (var k in State.ScheduleLimitUsage.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList())
+        {
+            State.ScheduleLimitUsage.Remove(k);
+            _notificationTracker.ResetForTimer($"sched:{k}");
+        }
     }
 
     public void ClearActivityLogs()
@@ -373,6 +567,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
     private async Task TickAsync(CancellationToken ct)
     {
         var now = DateTime.Now;
+        var today = DateOnly.FromDateTime(now);
         CheckDailyReset(now);
 
         // 1. Check AFK
@@ -394,13 +589,59 @@ public sealed class MonitoringCoordinatorService : IDisposable
             AppendLog($"{foreground.ProcessName} focused", ActivityStatusKind.Monitoring);
         }
 
-        var scheduledBlockedApps = _scheduleEvaluator.GetAppsBlockedAt(State.Schedules, now);
+        // Snapshot which browser apps currently need deep UI Automation inspection (outside _stateLock)
+        var browserInspectionTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var browsersWithBgOrKeywordRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        lock (_stateLock)
+        {
+            foreach (var timer in State.Timers.Values)
+            {
+                if (!UsageStatisticsService.IsBrowserProcess(timer.AppName)) continue;
+                State.KeywordRulesByTimer.TryGetValue(timer.Id, out var kwCfg);
+                State.BackgroundConfigsByTimer.TryGetValue(timer.Id, out var bgCfg);
+                if (bgCfg?.Enabled == true || kwCfg?.Enabled == true)
+                {
+                    browsersWithBgOrKeywordRules.Add(timer.AppName);
+                }
+                browserInspectionTargets.Add(timer.AppName);
+            }
+        }
+
+        // Perform native UI Automation inspection outside _stateLock so busy browsers never block UI/state
+        var browserInspections = new Dictionary<nint, BrowserInspectionResult>();
+        if (!isAfk && foreground is not null && foreground.Hwnd != nint.Zero &&
+            UsageStatisticsService.IsBrowserProcess(foreground.ProcessName))
+        {
+            var includeTabs = browsersWithBgOrKeywordRules.Contains(foreground.ProcessName);
+            browserInspections[foreground.Hwnd] = _browserInspector.InspectBrowserWindow(
+                foreground.ProcessName,
+                foreground.Hwnd,
+                includeOpenTabs: includeTabs);
+        }
+
+        foreach (var win in allWindows)
+        {
+            if (win.Hwnd == nint.Zero || browserInspections.ContainsKey(win.Hwnd)) continue;
+            if (!browsersWithBgOrKeywordRules.Contains(win.ProcessName)) continue;
+
+            browserInspections[win.Hwnd] = _browserInspector.InspectBrowserWindow(
+                win.ProcessName,
+                win.Hwnd,
+                includeOpenTabs: true);
+        }
+
+        _browserInspector.PruneStaleHandles(
+            allWindows.Where(w => w.Hwnd != nint.Zero).Select(w => w.Hwnd));
+
+        var scheduledFullBlockedApps = _scheduleEvaluator.GetAppsBlockedAt(State.Schedules, now);
+        var activeTimeLimitBlocks = _scheduleEvaluator.GetActiveTimeLimitBlocksAt(State.Schedules, now);
         var warningsToRaise = new List<TimeLimitWarningArgs>();
         var enforceTargets = new List<(RunningWindowInfo Target, bool CloseWholeProcess)>();
+        var enforcedAppsByTimer = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         lock (_stateLock)
         {
-            // Track raw per-app usage if foreground & not AFK
+            // Track raw per-app & per-website usage if foreground & not AFK
             if (!isAfk && foreground is not null && !_keywordMatcher.IsProtectedSelfProgram(foreground.ProcessName))
             {
                 if (!State.AppUsage.TryGetValue(foreground.ProcessName, out var appRec))
@@ -411,11 +652,82 @@ public sealed class MonitoringCoordinatorService : IDisposable
 
                 appRec.TotalSeconds += 1;
                 appRec.LastUsed = DateTimeOffset.UtcNow;
+
+                browserInspections.TryGetValue(foreground.Hwnd, out var fgInspection);
+                UsageStatisticsService.RecordUsageTick(
+                    State,
+                    foreground.ProcessName,
+                    foreground.WindowTitle,
+                    now,
+                    1.0,
+                    fgInspection?.ActiveUrl);
             }
 
-            // Evaluate each active timer
+            // Evaluate scheduled time-limit windows first to determine which apps exceeded a window budget
+            var scheduledLimitExceededApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var sched in activeTimeLimitBlocks)
+            {
+                foreach (var appName in sched.AppNames)
+                {
+                    if (_keywordMatcher.IsProtectedSelfProgram(appName)) continue;
+
+                    var running = allWindows
+                        .Where(w => string.Equals(w.ProcessName, appName, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+                    if (running.Count == 0) continue;
+
+                    var key = BuildScheduleUsageKey(sched.Id, appName);
+                    if (!State.ScheduleLimitUsage.TryGetValue(key, out var schedUsage))
+                    {
+                        schedUsage = new TimerUsageState { TotalSeconds = 0 };
+                        State.ScheduleLimitUsage[key] = schedUsage;
+                    }
+
+                    var isForegroundTarget = !isAfk && foreground is not null &&
+                        string.Equals(foreground.ProcessName, appName, StringComparison.OrdinalIgnoreCase);
+
+                    if (isForegroundTarget && !scheduledFullBlockedApps.Contains(appName) && schedUsage.TotalSeconds < sched.TimeLimitSeconds)
+                    {
+                        schedUsage.TotalSeconds += 1;
+                        schedUsage.LastUpdate = DateTimeOffset.UtcNow;
+
+                        var warn = _notificationTracker.CheckThreshold(
+                            $"sched:{key}",
+                            appName,
+                            schedUsage.TotalSeconds,
+                            sched.TimeLimitSeconds,
+                            Settings.NotificationsEnabled,
+                            Settings.NotificationTimesMinutes);
+
+                        if (warn is not null)
+                        {
+                            warningsToRaise.Add(new TimeLimitWarningArgs(appName, warn.MinutesRemaining));
+                            AppendLog(
+                                $"{appName} reached scheduled warning threshold ({warn.MinutesRemaining} min left)",
+                                ActivityStatusKind.WarningShown);
+                        }
+
+                        if (schedUsage.TotalSeconds >= sched.TimeLimitSeconds)
+                        {
+                            AppendLog($"{appName} blocked (scheduled time limit reached)", ActivityStatusKind.Blocked);
+                        }
+                    }
+
+                    if (schedUsage.TotalSeconds >= sched.TimeLimitSeconds)
+                    {
+                        scheduledLimitExceededApps.Add(appName);
+                    }
+                }
+            }
+
+            // Evaluate each active dashboard timer whose schedule applies today
             foreach (var timer in State.Timers.Values.ToList())
             {
+                if (!_scheduleEvaluator.IsTimerActiveOnDate(timer, today))
+                {
+                    continue;
+                }
+
                 State.KeywordRulesByTimer.TryGetValue(timer.Id, out var kwRule);
                 State.BackgroundConfigsByTimer.TryGetValue(timer.Id, out var bgRule);
 
@@ -425,13 +737,14 @@ public sealed class MonitoringCoordinatorService : IDisposable
 
                 if (matchingWindows.Count == 0)
                 {
-                    // Reset reopen delay once user closes app completely
                     _delayManager.ClearApp(timer.AppName);
                     continue;
                 }
 
-                var isScheduledBlock = scheduledBlockedApps.Contains(timer.AppName);
-                var isLimitExceeded = State.BlockedForToday.ContainsKey(timer.AppName);
+                var isScheduledBlock = scheduledFullBlockedApps.Contains(timer.AppName) ||
+                                       scheduledLimitExceededApps.Contains(timer.AppName);
+                var isLimitExceeded = State.BlockedForToday.ContainsKey(timer.Id) ||
+                                      State.BlockedForToday.ContainsKey(timer.AppName);
 
                 if (!isAfk && !isLimitExceeded && !isScheduledBlock)
                 {
@@ -439,12 +752,24 @@ public sealed class MonitoringCoordinatorService : IDisposable
                     if (bgRule?.Enabled == true)
                     {
                         shouldCount = matchingWindows.Any(w =>
-                            _keywordMatcher.ShouldTrackTimer(kwRule, w.WindowTitle));
+                        {
+                            browserInspections.TryGetValue(w.Hwnd, out var info);
+                            return _keywordMatcher.ShouldTrackTimer(
+                                kwRule,
+                                w.WindowTitle,
+                                info?.ActiveUrl,
+                                info?.OpenTabTitles);
+                        });
                     }
                     else if (foreground is not null &&
                              string.Equals(foreground.ProcessName, timer.AppName, StringComparison.OrdinalIgnoreCase))
                     {
-                        shouldCount = _keywordMatcher.ShouldTrackTimer(kwRule, foreground.WindowTitle);
+                        browserInspections.TryGetValue(foreground.Hwnd, out var fgInfo);
+                        shouldCount = _keywordMatcher.ShouldTrackTimer(
+                            kwRule,
+                            foreground.WindowTitle,
+                            fgInfo?.ActiveUrl,
+                            fgInfo?.OpenTabTitles);
                     }
 
                     if (shouldCount)
@@ -463,7 +788,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
                             timer.AppName,
                             usage.TotalSeconds,
                             timer.LimitSeconds,
-                            Settings.NotificationsEnabled && (Settings.WarningWidgetEnabled || Settings.SoundEnabled),
+                            Settings.NotificationsEnabled,
                             Settings.NotificationTimesMinutes);
 
                         if (warning is not null)
@@ -476,15 +801,16 @@ public sealed class MonitoringCoordinatorService : IDisposable
 
                         if (usage.TotalSeconds >= timer.LimitSeconds)
                         {
-                            State.BlockedForToday[timer.AppName] = DateTime.Now.ToString("O");
+                            State.BlockedForToday[timer.Id] = DateTime.Now.ToString("O");
                             isLimitExceeded = true;
-                            AppendLog($"{timer.AppName} blocked (daily limit reached)", ActivityStatusKind.Blocked);
+                            AppendLog($"{timer.AppName} blocked (time limit reached)", ActivityStatusKind.Blocked);
                         }
                     }
                 }
 
                 if (isLimitExceeded || isScheduledBlock)
                 {
+                    enforcedAppsByTimer.Add(timer.AppName);
                     if (_delayManager.TryAllowDuringGracePeriod(timer.AppName, out _))
                     {
                         continue;
@@ -499,8 +825,16 @@ public sealed class MonitoringCoordinatorService : IDisposable
                     }
                     else
                     {
+                        var includeTabsForBlock = bgRule?.Enabled == true;
                         foreach (var w in matchingWindows.Where(win =>
-                                     _keywordMatcher.ShouldBlockApplicationNow(kwRule, win.WindowTitle)))
+                                 {
+                                     browserInspections.TryGetValue(win.Hwnd, out var info);
+                                     return _keywordMatcher.ShouldBlockApplicationNow(
+                                         kwRule,
+                                         win.WindowTitle,
+                                         info?.ActiveUrl,
+                                         includeTabsForBlock ? info?.OpenTabTitles : null);
+                                 }))
                         {
                             enforceTargets.Add((w, CloseWholeProcess: false));
                         }
@@ -508,10 +842,13 @@ public sealed class MonitoringCoordinatorService : IDisposable
                 }
             }
 
-            // Enforce scheduled-only apps that do not have a timer row
-            foreach (var appName in scheduledBlockedApps)
+            // Enforce scheduled full-block or exceeded scheduled-time-limit apps not already enforced above
+            var remainingScheduledApps = new HashSet<string>(scheduledFullBlockedApps, StringComparer.OrdinalIgnoreCase);
+            foreach (var app in scheduledLimitExceededApps) remainingScheduledApps.Add(app);
+
+            foreach (var appName in remainingScheduledApps)
             {
-                if (State.Timers.Values.Any(t => string.Equals(t.AppName, appName, StringComparison.OrdinalIgnoreCase)))
+                if (enforcedAppsByTimer.Contains(appName))
                 {
                     continue;
                 }
@@ -578,6 +915,9 @@ public sealed class MonitoringCoordinatorService : IDisposable
         RaiseStateUpdated();
     }
 
+    private static string BuildScheduleUsageKey(string scheduleId, string appName) =>
+        $"{scheduleId}:{appName.Trim().ToLowerInvariant()}";
+
     private void CheckDailyReset(DateTime localNow)
     {
         if (!Settings.DailyResetEnabled) return;
@@ -600,6 +940,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
                     State.TimerUsage[key].LastUpdate = DateTimeOffset.UtcNow;
                 }
 
+                State.ScheduleLimitUsage.Clear();
                 State.BlockedForToday.Clear();
                 _delayManager.ClearAll();
                 _notificationTracker.ResetAll();
@@ -623,96 +964,6 @@ public sealed class MonitoringCoordinatorService : IDisposable
         {
             RunOnUi(() => WarningTriggered?.Invoke(this, args));
         }
-    }
-
-    public string ExportConfigurationJson()
-    {
-        lock (_stateLock)
-        {
-            return _stateRepository.ExportBackupJson(State, Settings);
-        }
-    }
-
-    public bool TryImportConfigurationJson(string json, out string? error)
-    {
-        if (!_stateRepository.TryImportBackupJson(json, out var bundle, out error) || bundle is null)
-        {
-            return false;
-        }
-
-        var importedSettings = bundle.Settings;
-        var watchdogAttempted = false;
-        var watchdogConnected = false;
-
-        lock (_stateLock)
-        {
-            var previousWatchdog = Settings.WatchdogEnabled;
-            // Preserve current password hash if backup didn't include one when password was enabled
-            if (importedSettings.PasswordEnabled && string.IsNullOrWhiteSpace(importedSettings.HashedPassword))
-            {
-                importedSettings.PasswordEnabled = false;
-                importedSettings.HashedPassword = null;
-            }
-
-            Settings = importedSettings;
-            _cryptoSettings.SaveSettings(Settings);
-            _delayManager.Configure(Settings.DelayEnabled, Settings.DelayDurationSeconds);
-            _startupRegistry.SetEnabled(Settings.StartWithWindows);
-
-            State.Timers.Clear();
-            State.TimerUsage.Clear();
-            State.KeywordRulesByTimer.Clear();
-            State.BackgroundConfigsByTimer.Clear();
-            State.Schedules.Clear();
-            State.BlockedForToday.Clear();
-
-            foreach (var (id, timer) in bundle.Timers)
-            {
-                State.Timers[id] = timer;
-                State.TimerUsage[id] = new TimerUsageState
-                {
-                    TotalSeconds = 0,
-                    LastUpdate = DateTimeOffset.UtcNow
-                };
-            }
-
-            foreach (var (id, kw) in bundle.KeywordRulesByTimer)
-            {
-                State.KeywordRulesByTimer[id] = kw;
-            }
-
-            foreach (var (id, bg) in bundle.BackgroundConfigsByTimer)
-            {
-                State.BackgroundConfigsByTimer[id] = bg;
-            }
-
-            State.Schedules.AddRange(bundle.Schedules);
-
-            _delayManager.ClearAll();
-            _notificationTracker.ResetAll();
-            _stateRepository.SaveState(State);
-
-            if (Settings.WatchdogEnabled && (!previousWatchdog || !_watchdogClient.IsRunning))
-            {
-                watchdogAttempted = true;
-                watchdogConnected = _watchdogClient.Start();
-            }
-            else if (!Settings.WatchdogEnabled && previousWatchdog)
-            {
-                _watchdogClient.StopCleanly();
-            }
-        }
-
-        if (watchdogAttempted)
-        {
-            AppendLog(
-                watchdogConnected ? "Protection service connected" : "Watchdog service unavailable; monitoring active",
-                watchdogConnected ? ActivityStatusKind.Active : ActivityStatusKind.System);
-        }
-
-        AppendLog("Configuration imported successfully", ActivityStatusKind.Settings);
-        RaiseStateUpdated();
-        return true;
     }
 
     private void PlayWarningSound()

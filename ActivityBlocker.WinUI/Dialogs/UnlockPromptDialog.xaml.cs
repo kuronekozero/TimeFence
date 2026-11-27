@@ -17,17 +17,14 @@ public sealed partial class UnlockPromptDialog : ContentDialog
     {
         _localization = localization;
         InitializeComponent();
-        ApplyLocalization();
-    }
 
-    private void ApplyLocalization()
-    {
-        if (_localization is null) return;
-        PasswordEyebrowText.Text = _localization.GetClean("unlock_password_eyebrow", "PASSWORD");
-        PasswordInput.PlaceholderText = _localization.GetClean("password_dialog_placeholder", "Enter your password");
-        CancelButton.Content = _localization.GetClean("keyword_dialog_cancel_button", "Cancel");
-        ContinueButton.Content = _localization.GetClean("unlock_continue_button", "Continue");
-        FooterNoteText.Text = _localization.GetClean("unlock_footer_note", "Used for app unlock and password verification.");
+        if (_localization is not null)
+        {
+            PasswordEyebrowText.Text = _localization.GetClean("unlock_password", "PASSWORD");
+            PasswordInput.PlaceholderText = _localization.GetClean("unlock_placeholder", "Enter your password");
+            CancelButton.Content = _localization.GetClean("unlock_cancel", "Cancel");
+            ContinueButton.Content = _localization.GetClean("unlock_continue", "Continue");
+        }
     }
 
     public void Configure(string title, string description, string? expectedHash)
@@ -69,9 +66,8 @@ public sealed partial class UnlockPromptDialog : ContentDialog
         }
         else
         {
-            ErrorMessageText.Text = _localization?.GetClean(
-                "unlock_incorrect_password",
-                "Incorrect password. Please try again.") ?? "Incorrect password. Please try again.";
+            ErrorMessageText.Text = _localization?.GetClean("unlock_wrong", "Incorrect password. Please try again.")
+                ?? "Incorrect password. Please try again.";
             ErrorMessageText.Visibility = Visibility.Visible;
             PasswordInput.SelectAll();
         }

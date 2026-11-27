@@ -24,7 +24,7 @@
             <!-- Control Card: ADD AN APPLICATION LIMIT -->
             <Border Style="{StaticResource SurfaceCardStyle}" CornerRadius="12" Padding="22,18">
                 <StackPanel Spacing="14">
-                    <TextBlock Text="{x:Bind ViewModel.AddLimitEyebrowText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.AddCardEyebrowText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" />
 
                     <Grid ColumnSpacing="28">
                         <Grid.ColumnDefinitions>
@@ -35,16 +35,16 @@
 
                         <!-- Col 1: Application selector + Browse -->
                         <StackPanel Grid.Column="0" Spacing="8">
-                            <TextBlock Text="{x:Bind ViewModel.ApplicationLabelText, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="{x:Bind ViewModel.ApplicationLabelText, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondaryBrush}" />
                             <ComboBox
                                 ItemsSource="{x:Bind ViewModel.AvailableApps}"
                                 SelectedItem="{x:Bind ViewModel.SelectedApp, Mode=TwoWay}"
                                 HorizontalAlignment="Stretch"
                                 Height="42"
-                                Background="{StaticResource SurfaceSubtleBrush}"
-                                BorderBrush="{StaticResource BorderHairlineBrush}"
+                                Background="{ThemeResource SurfaceSubtleBrush}"
+                                BorderBrush="{ThemeResource BorderHairlineBrush}"
                                 CornerRadius="8"
-                                PlaceholderText="{x:Bind ViewModel.SelectAppPlaceholderText, Mode=OneWay}" />
+                                PlaceholderText="{x:Bind ViewModel.AppPlaceholderText, Mode=OneWay}" />
                             <Button
                                 Content="{x:Bind ViewModel.BrowseButtonText, Mode=OneWay}"
                                 Style="{StaticResource OutlineBlueButtonStyle}"
@@ -55,12 +55,14 @@
 
                         <!-- Col 2: Daily Limit HH:MM:SS -->
                         <StackPanel Grid.Column="1" Spacing="8">
-                            <TextBlock Text="{x:Bind ViewModel.DailyLimitLabelText, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="{x:Bind ViewModel.DailyLimitLabelText, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondaryBrush}" />
                             <controls:TimeBudgetInput
-                                x:Name="BudgetInput"
                                 Hours="{x:Bind ViewModel.Hours, Mode=TwoWay}"
                                 Minutes="{x:Bind ViewModel.Minutes, Mode=TwoWay}"
-                                Seconds="{x:Bind ViewModel.Seconds, Mode=TwoWay}" />
+                                Seconds="{x:Bind ViewModel.Seconds, Mode=TwoWay}"
+                                HoursLabel="{x:Bind ViewModel.HoursShortText, Mode=OneWay}"
+                                MinutesLabel="{x:Bind ViewModel.MinutesShortText, Mode=OneWay}"
+                                SecondsLabel="{x:Bind ViewModel.SecondsShortText, Mode=OneWay}" />
                         </StackPanel>
 
                         <!-- Col 3: Primary CTA + Checkbox -->
@@ -76,13 +78,106 @@
                                 IsChecked="{x:Bind ViewModel.IncludePreviousUsage, Mode=TwoWay}"
                                 Content="{x:Bind ViewModel.IncludePreviousUsageText, Mode=OneWay}"
                                 FontSize="13"
-                                Foreground="{StaticResource TextSecondaryBrush}" />
+                                Foreground="{ThemeResource TextSecondaryBrush}" />
                         </StackPanel>
                     </Grid>
 
+                    <!-- Active Schedule Selector Row -->
+                    <Border
+                        Background="{ThemeResource SurfaceSubtleBrush}"
+                        BorderBrush="{ThemeResource BorderHairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="14,10">
+                        <StackPanel Spacing="10">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="260" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock
+                                    Grid.Column="0"
+                                    Text="{x:Bind ViewModel.ScheduleModeLabelText, Mode=OneWay}"
+                                    FontSize="12"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource TextSecondaryBrush}"
+                                    VerticalAlignment="Center" />
+
+                                <ComboBox
+                                    Grid.Column="1"
+                                    ItemsSource="{x:Bind ViewModel.ScheduleModeOptions}"
+                                    SelectedIndex="{x:Bind ViewModel.ScheduleModeIndex, Mode=TwoWay}"
+                                    HorizontalAlignment="Stretch"
+                                    Background="{ThemeResource SurfaceWhiteBrush}"
+                                    BorderBrush="{ThemeResource BorderHairlineBrush}"
+                                    CornerRadius="6" />
+
+                                <!-- Weekday Picker + Presets -->
+                                <StackPanel
+                                    Grid.Column="2"
+                                    Orientation="Horizontal"
+                                    Spacing="8"
+                                    VerticalAlignment="Center"
+                                    Visibility="{x:Bind ViewModel.IsDaysOfWeekMode, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.ActiveWeekDays}">
+                                        <ItemsRepeater.Layout>
+                                            <StackLayout Orientation="Horizontal" Spacing="6" />
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:DayToggleViewModel">
+                                                <ToggleButton
+                                                    Content="{x:Bind ShortLetter, Mode=OneWay}"
+                                                    IsChecked="{x:Bind IsSelected, Mode=TwoWay}"
+                                                    MinWidth="40"
+                                                    Height="30"
+                                                    Padding="8,0"
+                                                    CornerRadius="7"
+                                                    FontSize="12"
+                                                    FontWeight="SemiBold" />
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+
+                                    <Button
+                                        Content="{x:Bind ViewModel.WeekdaysPresetText, Mode=OneWay}"
+                                        Style="{StaticResource OutlineBlueButtonStyle}"
+                                        Padding="10,4"
+                                        FontSize="11"
+                                        Command="{x:Bind ViewModel.SelectWeekdaysCommand}" />
+                                    <Button
+                                        Content="{x:Bind ViewModel.WeekendsPresetText, Mode=OneWay}"
+                                        Style="{StaticResource OutlineBlueButtonStyle}"
+                                        Padding="10,4"
+                                        FontSize="11"
+                                        Command="{x:Bind ViewModel.SelectWeekendsCommand}" />
+                                </StackPanel>
+
+                                <!-- Specific Single Date Picker -->
+                                <StackPanel
+                                    Grid.Column="2"
+                                    Orientation="Horizontal"
+                                    Spacing="10"
+                                    VerticalAlignment="Center"
+                                    Visibility="{x:Bind ViewModel.IsSpecificDateMode, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBlock
+                                        Text="{x:Bind ViewModel.SpecificDateLabelText, Mode=OneWay}"
+                                        FontSize="12"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource TextMutedBrush}"
+                                        VerticalAlignment="Center" />
+                                    <CalendarDatePicker
+                                        Date="{x:Bind ViewModel.SpecificDateOffset, Mode=TwoWay}"
+                                        CornerRadius="6" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
                     <TextBlock
                         Text="{x:Bind ViewModel.ValidationError, Mode=OneWay}"
-                        Foreground="{StaticResource DangerRedBrush}"
+                        Foreground="{ThemeResource DangerRedBrush}"
                         FontSize="13"
                         Visibility="{x:Bind ViewModel.ValidationError, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                 </StackPanel>
@@ -93,8 +188,8 @@
                 <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                     <TextBlock Text="{x:Bind ViewModel.ActiveLimitsHeadingText, Mode=OneWay}" Style="{StaticResource SectionHeadingStyle}" VerticalAlignment="Center" />
                     <Border
-                        Background="{StaticResource SurfaceWhiteBrush}"
-                        BorderBrush="{StaticResource BorderHairlineBrush}"
+                        Background="{ThemeResource SurfaceWhiteBrush}"
+                        BorderBrush="{ThemeResource BorderHairlineBrush}"
                         BorderThickness="1"
                         CornerRadius="12"
                         Padding="12,3"
@@ -103,13 +198,13 @@
                             Text="{x:Bind ViewModel.AppsCountBadgeText, Mode=OneWay}"
                             FontSize="12"
                             FontWeight="SemiBold"
-                            Foreground="{StaticResource TextMutedBrush}" />
+                            Foreground="{ThemeResource TextMutedBrush}" />
                     </Border>
                 </StackPanel>
                 <TextBlock
-                    Text="{x:Bind ViewModel.ManageRulesHintText, Mode=OneWay}"
+                    Text="{x:Bind ViewModel.KeywordHintText, Mode=OneWay}"
                     FontSize="12"
-                    Foreground="{StaticResource TextMutedBrush}"
+                    Foreground="{ThemeResource TextMutedBrush}"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center" />
             </Grid>
@@ -120,9 +215,9 @@
                 Padding="28"
                 Visibility="{x:Bind ViewModel.HasNoActiveLimits, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                 <TextBlock
-                    Text="{x:Bind ViewModel.EmptyLimitsText, Mode=OneWay}"
+                    Text="{x:Bind ViewModel.EmptyStateText, Mode=OneWay}"
                     FontSize="14"
-                    Foreground="{StaticResource TextMutedBrush}"
+                    Foreground="{ThemeResource TextMutedBrush}"
                     HorizontalAlignment="Center"
                     TextWrapping="Wrap" />
             </Border>
@@ -151,13 +246,13 @@
                                     Width="36"
                                     Height="36"
                                     CornerRadius="18"
-                                    Background="{StaticResource AvatarChipBrush}"
+                                    Background="{ThemeResource AvatarChipBrush}"
                                     VerticalAlignment="Center">
                                     <TextBlock
                                         Text="{x:Bind InitialLetter}"
                                         FontSize="15"
                                         FontWeight="Bold"
-                                        Foreground="{StaticResource TextPrimaryBrush}"
+                                        Foreground="{ThemeResource TextPrimaryBrush}"
                                         HorizontalAlignment="Center"
                                         VerticalAlignment="Center" />
                                 </Border>
@@ -168,11 +263,11 @@
                                         Text="{x:Bind CleanTitle}"
                                         FontSize="16"
                                         FontWeight="SemiBold"
-                                        Foreground="{StaticResource TextPrimaryBrush}" />
+                                        Foreground="{ThemeResource TextPrimaryBrush}" />
                                     <TextBlock
                                         Text="{x:Bind SubtitleText, Mode=OneWay}"
                                         FontSize="12"
-                                        Foreground="{StaticResource TextMutedBrush}"
+                                        Foreground="{ThemeResource TextMutedBrush}"
                                         TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
 
@@ -182,13 +277,13 @@
                                         Text="{x:Bind UsageText, Mode=OneWay}"
                                         FontSize="14"
                                         FontWeight="SemiBold"
-                                        Foreground="{StaticResource TextSecondaryBrush}" />
+                                        Foreground="{ThemeResource TextSecondaryBrush}" />
                                     <ProgressBar
                                         Minimum="0"
                                         Maximum="1"
                                         Value="{x:Bind ProgressRatio, Mode=OneWay}"
                                         Foreground="{x:Bind ProgressFillHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
-                                        Background="{StaticResource ProgressTrackBrush}"
+                                        Background="{ThemeResource ProgressTrackBrush}"
                                         Height="8"
                                         CornerRadius="4" />
                                 </StackPanel>
@@ -223,7 +318,7 @@
                                 <!-- Remove Button -->
                                 <Button
                                     Grid.Column="5"
-                                    Content="{x:Bind RemoveButtonText, Mode=OneWay}"
+                                    Content="{x:Bind RemoveButtonLabel, Mode=OneWay}"
                                     Tag="{x:Bind TimerId}"
                                     Style="{StaticResource DangerGhostButtonStyle}"
                                     VerticalAlignment="Center"

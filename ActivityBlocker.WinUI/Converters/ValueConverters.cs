@@ -64,6 +64,15 @@ public sealed class HexStringToBrushConverter : IValueConverter
             color = Color.FromArgb(255, r, g, b);
             return true;
         }
+        if (clean.Length == 8 &&
+            byte.TryParse(clean[0..2], System.Globalization.NumberStyles.HexNumber, null, out var a8) &&
+            byte.TryParse(clean[2..4], System.Globalization.NumberStyles.HexNumber, null, out var r8) &&
+            byte.TryParse(clean[4..6], System.Globalization.NumberStyles.HexNumber, null, out var g8) &&
+            byte.TryParse(clean[6..8], System.Globalization.NumberStyles.HexNumber, null, out var b8))
+        {
+            color = Color.FromArgb(a8, r8, g8, b8);
+            return true;
+        }
         return false;
     }
 }

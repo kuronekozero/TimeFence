@@ -1,51 +1,31 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { ScheduleEvent } from '../types';
 import {
+  formatBudgetDuration,
   formatIsoDate,
   getDisplayAppTitle,
   getMondayOfWeek,
   pickScheduleColor,
 } from '../utils/formatters';
 
-type TranslateFn = (
-  key: string,
-  fallback?: string,
-  params?: Record<string, string | number>
-) => string;
-
 interface SchedulerViewProps {
   schedules: ScheduleEvent[];
   onCreateSlotClick: (date: string, startTime: string, endTime: string) => void;
   onEditScheduleClick: (schedule: ScheduleEvent) => void;
-  tc: TranslateFn;
+  tClean: (key: string, params?: Record<string, string | number>) => string;
 }
 
 const HOUR_HEIGHT = 36;
-const DAY_KEYS = [
-  'day_mon_upper',
-  'day_tue_upper',
-  'day_wed_upper',
-  'day_thu_upper',
-  'day_fri_upper',
-  'day_sat_upper',
-  'day_sun_upper',
+const DAY_COL_KEYS = [
+  'scheduler_col_mon',
+  'scheduler_col_tue',
+  'scheduler_col_wed',
+  'scheduler_col_thu',
+  'scheduler_col_fri',
+  'scheduler_col_sat',
+  'scheduler_col_sun',
 ];
-const DAY_FALLBACKS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-const MONTH_FULL_KEYS = [
-  'month_jan_full',
-  'month_feb_full',
-  'month_mar_full',
-  'month_apr_full',
-  'month_may_full',
-  'month_jun_full',
-  'month_jul_full',
-  'month_aug_full',
-  'month_sep_full',
-  'month_oct_full',
-  'month_nov_full',
-  'month_dec_full',
-];
-const MONTH_SHORT_KEYS = [
+const MONTH_KEYS = [
   'month_jan_short',
   'month_feb_short',
   'month_mar_short',
@@ -69,7 +49,7 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
   schedules,
   onCreateSlotClick,
   onEditScheduleClick,
-  tc,
+  tClean,
 }) => {
   const [weekStart, setWeekStart] = useState<Date>(() =>
     getMondayOfWeek(new Date())
@@ -95,10 +75,12 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
   });
 
   const weekEnd = weekDays[6];
+  const startMonthName = tClean(MONTH_KEYS[weekStart.getMonth()]);
+  const endMonthName = tClean(MONTH_KEYS[weekEnd.getMonth()]);
   const weekRangeText =
     weekStart.getMonth() === weekEnd.getMonth()
-      ? `${weekStart.getDate()} – ${weekEnd.getDate()} ${tc(MONTH_FULL_KEYS[weekEnd.getMonth()], '')} ${weekEnd.getFullYear()}`
-      : `${weekStart.getDate()} ${tc(MONTH_SHORT_KEYS[weekStart.getMonth()], '')} – ${weekEnd.getDate()} ${tc(MONTH_SHORT_KEYS[weekEnd.getMonth()], '')} ${weekEnd.getFullYear()}`;
+      ? `${weekStart.getDate()} – ${weekEnd.getDate()} ${endMonthName} ${weekEnd.getFullYear()}`
+      : `${weekStart.getDate()} ${startMonthName} – ${weekEnd.getDate()} ${endMonthName} ${weekEnd.getFullYear()}`;
 
   const todayIso = formatIsoDate(now);
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
@@ -109,19 +91,16 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
     <div className="flex flex-col h-full min-h-0">
       {/* Page Header */}
       <div className="mb-4 shrink-0">
-        <h1 className="text-[28px] font-bold text-[#182230] leading-tight">
-          {tc('nav_scheduler', 'Scheduler')}
+        <h1 className="text-[28px] font-bold text-[#182230] dark:text-[#F1F5F9] leading-tight">
+          {tClean('scheduler_title')}
         </h1>
-        <p className="text-[14px] text-[#667085] mt-1">
-          {tc(
-            'scheduler_instructions',
-            'Click an empty time slot to create a block. Select a block to edit it.'
-          )}
+        <p className="text-[14px] text-[#667085] dark:text-[#94A3B8] mt-1">
+          {tClean('scheduler_instructions')}
         </p>
       </div>
 
       {/* Week Navigation Bar */}
-      <div className="bg-white border border-[#E4E7EC] rounded-[10px] px-4 py-3 mb-4 flex items-center justify-between shrink-0">
+      <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[10px] px-4 py-3 mb-4 flex items-center justify-between shrink-0">
         <button
           type="button"
           onClick={() => {
@@ -129,12 +108,12 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
             prev.setDate(weekStart.getDate() - 7);
             setWeekStart(prev);
           }}
-          className="px-4 h-9 rounded-[8px] bg-[#F8FAFC] border border-[#E4E7EC] hover:bg-[#EEF2F6] text-[#344054] font-semibold text-[13px] transition-colors cursor-pointer"
+          className="px-4 h-9 rounded-[8px] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] hover:bg-[#EEF2F6] dark:hover:bg-[#334155] text-[#344054] dark:text-[#E2E8F0] font-semibold text-[13px] transition-colors cursor-pointer"
         >
-          ‹ {tc('scheduler_prev_week', 'Previous')}
+          {tClean('scheduler_prev')}
         </button>
 
-        <div className="text-[16px] font-semibold text-[#182230]">
+        <div className="text-[16px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
           {weekRangeText}
         </div>
 
@@ -145,33 +124,35 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
             next.setDate(weekStart.getDate() + 7);
             setWeekStart(next);
           }}
-          className="px-4 h-9 rounded-[8px] bg-[#F8FAFC] border border-[#E4E7EC] hover:bg-[#EEF2F6] text-[#344054] font-semibold text-[13px] transition-colors cursor-pointer"
+          className="px-4 h-9 rounded-[8px] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] hover:bg-[#EEF2F6] dark:hover:bg-[#334155] text-[#344054] dark:text-[#E2E8F0] font-semibold text-[13px] transition-colors cursor-pointer"
         >
-          {tc('scheduler_next_week', 'Next')} ›
+          {tClean('scheduler_next')}
         </button>
       </div>
 
       {/* Calendar Grid Card */}
-      <div className="flex-1 min-h-0 bg-white border border-[#E4E7EC] rounded-[10px] overflow-hidden flex flex-col">
+      <div className="flex-1 min-h-0 bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[10px] overflow-hidden flex flex-col">
         <div ref={gridScrollRef} className="flex-1 min-h-0 overflow-auto">
           <div className="min-w-[680px]">
             {/* Sticky Day Headers */}
-            <div className="sticky top-0 z-20 grid grid-cols-[68px_repeat(7,1fr)] bg-[#F8FAFC] border-b border-[#E4E7EC] h-[50px]">
-              <div className="border-r border-[#E4E7EC]" />
+            <div className="sticky top-0 z-20 grid grid-cols-[68px_repeat(7,1fr)] bg-[#F8FAFC] dark:bg-[#0F172A] border-b border-[#E4E7EC] dark:border-[#334155] h-[50px]">
+              <div className="border-r border-[#E4E7EC] dark:border-[#334155]" />
               {weekDays.map((dayDate, idx) => {
                 const iso = formatIsoDate(dayDate);
                 const isToday = iso === todayIso;
                 return (
                   <div
                     key={iso}
-                    className="flex flex-col items-center justify-center border-r border-[#E4E7EC] last:border-r-0"
+                    className="flex flex-col items-center justify-center border-r border-[#E4E7EC] dark:border-[#334155] last:border-r-0"
                   >
-                    <span className="text-[11px] font-bold tracking-[0.8px] text-[#667085] leading-tight">
-                      {tc(DAY_KEYS[idx], DAY_FALLBACKS[idx])}
+                    <span className="text-[11px] font-bold tracking-[0.8px] text-[#667085] dark:text-[#94A3B8] leading-tight">
+                      {tClean(DAY_COL_KEYS[idx])}
                     </span>
                     <span
                       className={`text-[14px] font-bold leading-tight mt-0.5 ${
-                        isToday ? 'text-[#2563EB]' : 'text-[#182230]'
+                        isToday
+                          ? 'text-[#2563EB] dark:text-[#60A5FA]'
+                          : 'text-[#182230] dark:text-[#F1F5F9]'
                       }`}
                     >
                       {dayDate.getDate()}
@@ -187,12 +168,12 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
               style={{ height: `${24 * HOUR_HEIGHT}px` }}
             >
               {/* Hour Labels */}
-              <div className="relative border-r border-[#E4E7EC] bg-white">
+              <div className="relative border-r border-[#E4E7EC] dark:border-[#334155] bg-white dark:bg-[#1E293B]">
                 {Array.from({ length: 24 }, (_, hour) => (
                   <div
                     key={hour}
                     style={{ height: `${HOUR_HEIGHT}px` }}
-                    className="pr-2 flex items-start justify-end text-[10px] font-medium text-[#667085] pt-1 overflow-hidden leading-none"
+                    className="pr-2 flex items-start justify-end text-[10px] font-medium text-[#667085] dark:text-[#94A3B8] pt-1 overflow-hidden leading-none"
                   >
                     {`${String(hour).padStart(2, '0')}:00`}
                   </div>
@@ -207,7 +188,7 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
                 return (
                   <div
                     key={dateIso}
-                    className="relative border-r border-[#E4E7EC] last:border-r-0 bg-white"
+                    className="relative border-r border-[#E4E7EC] dark:border-[#334155] last:border-r-0 bg-white dark:bg-[#1E293B]"
                   >
                     {/* Clickable Hour Slots */}
                     {Array.from({ length: 24 }, (_, hour) => {
@@ -221,17 +202,17 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
                         <button
                           key={hour}
                           type="button"
-                          aria-label={`${dateIso} ${startStr}`}
+                          aria-label={`Create block on ${dateIso} at ${startStr}`}
                           style={{ height: `${HOUR_HEIGHT}px` }}
                           onClick={() =>
                             onCreateSlotClick(dateIso, startStr, endStr)
                           }
-                          className="w-full block border-b border-[#EEF1F5] hover:bg-[#EFF6FF]/60 transition-colors cursor-pointer"
+                          className="block w-full border-b border-[#EEF1F5] dark:border-[#334155]/70 hover:bg-[#EFF6FF] dark:hover:bg-[#1E3A8A]/30 transition-colors cursor-pointer"
                         />
                       );
                     })}
 
-                    {/* Schedule Blocks - preserve solid saturated background on hover */}
+                    {/* Schedule Blocks */}
                     {daySchedules.map((sched) => {
                       const startMin = parseMinutes(sched.start_time);
                       const endMin = Math.max(
@@ -244,7 +225,7 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
                         ((endMin - startMin) / 60) * HOUR_HEIGHT
                       );
                       const firstApp = getDisplayAppTitle(
-                        sched.app_names[0] || tc('blocked_fallback_label', 'Blocked')
+                        sched.app_names[0] || 'App'
                       );
                       const appText =
                         sched.app_names.length > 1
@@ -254,6 +235,9 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
                         sched.app_names,
                         sched.color
                       );
+                      const isTimeLimit =
+                        sched.rule_mode === 'time_limit' &&
+                        (sched.time_limit_seconds ?? 0) > 0;
 
                       return (
                         <button
@@ -268,14 +252,27 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
                             height: `${heightPx - 4}px`,
                             backgroundColor: palette.bg,
                           }}
-                          className="schedule-block-btn absolute left-1.5 right-1.5 z-10 rounded-[6px] text-white px-2.5 py-1 flex flex-col items-start justify-center text-left shadow-xs overflow-hidden cursor-pointer hover:brightness-90 active:brightness-85 focus:outline-none focus:ring-2 focus:ring-white/60 transition-[filter,transform]"
+                          className="absolute left-1.5 right-1.5 z-10 rounded-[6px] text-white px-2.5 py-1 flex flex-col items-start justify-center text-left shadow-xs overflow-hidden cursor-pointer border border-white/20 hover:ring-2 hover:ring-white/85 hover:shadow-md transition-all"
                         >
-                          <span className="text-[11px] font-semibold truncate w-full leading-tight text-white">
+                          <span className="text-[11px] font-semibold truncate w-full leading-tight">
                             {appText}
                           </span>
                           {heightPx >= 34 && (
-                            <span className="text-[9.5px] text-white/95 leading-tight mt-0.5">
-                              {sched.start_time} – {sched.end_time}
+                            <span className="text-[9.5px] text-white/95 truncate w-full leading-tight mt-0.5">
+                              {sched.start_time}–{sched.end_time}
+                              {isTimeLimit && heightPx < 50
+                                ? ` · ${formatBudgetDuration(
+                                    sched.time_limit_seconds || 0
+                                  )}`
+                                : ''}
+                            </span>
+                          )}
+                          {isTimeLimit && heightPx >= 50 && (
+                            <span className="text-[9.5px] font-medium text-white/95 truncate w-full leading-tight mt-0.5">
+                              {tClean('scheduler_limit_badge')}:{' '}
+                              {formatBudgetDuration(
+                                sched.time_limit_seconds || 0
+                              )}
                             </span>
                           )}
                         </button>
@@ -290,7 +287,7 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
                 style={{ top: `${timeIndicatorTop}px` }}
                 className="pointer-events-none absolute left-[68px] right-0 z-20 flex items-center"
               >
-                <div className="h-[2px] w-full bg-[#D92D20]/70" />
+                <div className="h-[2px] w-full bg-[#D92D20]/75" />
                 {todayColIndex >= 0 && (
                   <div
                     style={{
@@ -310,15 +307,12 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
         <button
           type="button"
           onClick={() => onCreateSlotClick(todayIso, '18:00', '20:00')}
-          className="px-4 h-8 rounded-full bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#2563EB] font-semibold text-[12px] transition-colors cursor-pointer"
+          className="px-4 h-8 rounded-full bg-[#EFF6FF] dark:bg-[#1E3A8A]/50 hover:bg-[#DBEAFE] dark:hover:bg-[#1E3A8A]/70 text-[#2563EB] dark:text-[#93C5FD] font-semibold text-[12px] transition-colors cursor-pointer"
         >
-          {tc('scheduler_new_block', '+ New scheduled block')}
+          {tClean('scheduler_new_block')}
         </button>
-        <span className="text-[12px] text-[#667085]">
-          {tc(
-            'scheduler_footer_hint',
-            'Schedules apply to the selected applications and repeat days.'
-          )}
+        <span className="text-[12px] text-[#667085] dark:text-[#94A3B8]">
+          {tClean('scheduler_footer_hint')}
         </span>
       </div>
     </div>

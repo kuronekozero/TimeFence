@@ -32,7 +32,7 @@ public sealed partial class ActivitiesPage : Page
         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
         picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
         picker.FileTypeChoices.Add("Text Document", new List<string> { ".txt" });
-        picker.SuggestedFileName = $"ActivityBlocker_Log_{DateTime.Now:yyyyMMdd_HHmm}";
+        picker.SuggestedFileName = $"TimeFence_Log_{DateTime.Now:yyyyMMdd_HHmm}";
 
         var file = await picker.PickSaveFileAsync();
         if (file is not null)

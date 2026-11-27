@@ -30,8 +30,8 @@ public sealed partial class MainWindow : Window
     private readonly MonitoringCoordinatorService _coordinator;
     private readonly TrayIconService _trayIconService;
     private readonly GlobalInputHookService _inputHook;
-    private readonly LocalizationService _localization;
     private readonly ThemeService _themeService;
+    private readonly LocalizationService _localization;
 
     private bool _allowRealExit;
     private bool _isPromptingAuth;
@@ -44,26 +44,22 @@ public sealed partial class MainWindow : Window
         MonitoringCoordinatorService coordinator,
         TrayIconService trayIconService,
         GlobalInputHookService inputHook,
-        LocalizationService localization,
-        ThemeService themeService)
+        ThemeService themeService,
+        LocalizationService localization)
     {
         ViewModel = viewModel;
         _services = services;
         _coordinator = coordinator;
         _trayIconService = trayIconService;
         _inputHook = inputHook;
-        _localization = localization;
         _themeService = themeService;
+        _localization = localization;
 
         InitializeComponent();
 
         ConfigureWindowChrome();
         ApplyTheme(_themeService.IsDarkMode);
-        _themeService.ThemeChanged += (_, isDark) => DispatcherQueue.TryEnqueue(() => ApplyTheme(isDark));
-        _localization.LanguageChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
-        {
-            Title = _localization.GetClean("window_title", "ActivityBlocker");
-        });
+        _themeService.ThemeChanged += (_, _) => DispatcherQueue.TryEnqueue(() => ApplyTheme(_themeService.IsDarkMode));
 
         _trayIconService.Initialize(this);
 
@@ -79,13 +75,16 @@ public sealed partial class MainWindow : Window
         _coordinator.WarningTriggered += (_, args) => ShowTimeLimitWarningToast(args);
         AppWindow.Closing += AppWindow_Closing;
 
+        Title = ViewModel.WindowTitleText;
         ViewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainShellViewModel.IsProtectionHealthy))
             {
-                ProtectionStatusDot.Fill = ViewModel.IsProtectionHealthy
-                    ? (Brush)Application.Current.Resources["SuccessGreenBrush"]
-                    : (Brush)Application.Current.Resources["WarningAmberBrush"];
+                UpdateProtectionDotBrush();
+            }
+            else if (e.PropertyName == nameof(MainShellViewModel.WindowTitleText))
+            {
+                Title = ViewModel.WindowTitleText;
             }
         };
 
@@ -105,8 +104,7 @@ public sealed partial class MainWindow : Window
         if (_coordinator.Settings.PasswordEnabled && !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
         {
             await WaitForXamlRootAsync();
-            var unlocked = await PromptPasswordAsync(
-                _localization.GetClean("unlock_prompt_launch", "Enter your password to access ActivityBlocker."));
+            var unlocked = await PromptPasswordAsync(_localization.GetClean("global_password_prompt", "Enter your password to access the application:"));
             if (!unlocked)
             {
                 ExitApplicationCleanly();
@@ -158,9 +156,10 @@ public sealed partial class MainWindow : Window
 
     private void ApplyTheme(bool isDark)
     {
-        RootShellGrid.RequestedTheme = isDark ? ElementTheme.Dark : ElementTheme.Light;
+        ShellRootGrid.RequestedTheme = isDark ? ElementTheme.Dark : ElementTheme.Light;
         ApplyTitleBarColors(isDark);
         UpdateSidebarVisualState(ViewModel.CurrentPage);
+        UpdateProtectionDotBrush();
     }
 
     private void ApplyTitleBarColors(bool isDark)
@@ -171,26 +170,62 @@ public sealed partial class MainWindow : Window
         }
 
         var tb = AppWindow.TitleBar;
-        tb.ButtonBackgroundColor = Colors.Transparent;
-        tb.ButtonInactiveBackgroundColor = Colors.Transparent;
-
         if (isDark)
         {
-            tb.ButtonForegroundColor = Color.FromArgb(255, 241, 245, 249);
-            tb.ButtonInactiveForegroundColor = Color.FromArgb(255, 148, 163, 184);
-            tb.ButtonHoverForegroundColor = Colors.White;
-            tb.ButtonHoverBackgroundColor = Color.FromArgb(255, 30, 41, 59);
-            tb.ButtonPressedForegroundColor = Colors.White;
-            tb.ButtonPressedBackgroundColor = Color.FromArgb(255, 51, 65, 85);
+            var fg = Color.FromArgb(255, 248, 250, 252);
+            var inactiveFg = Color.FromArgb(255, 148, 163, 184);
+            var hoverBg = Color.FromArgb(255, 51, 65, 85);
+            var pressedBg = Color.FromArgb(255, 71, 85, 105);
+
+            tb.ForegroundColor = fg;
+            tb.BackgroundColor = Color.FromArgb(255, 17, 24, 39);
+            tb.InactiveForegroundColor = inactiveFg;
+            tb.InactiveBackgroundColor = Color.FromArgb(255, 17, 24, 39);
+
+            tb.ButtonForegroundColor = fg;
+            tb.ButtonBackgroundColor = Colors.Transparent;
+            tb.ButtonInactiveForegroundColor = inactiveFg;
+            tb.ButtonInactiveBackgroundColor = Colors.Transparent;
+            tb.ButtonHoverForegroundColor = fg;
+            tb.ButtonHoverBackgroundColor = hoverBg;
+            tb.ButtonPressedForegroundColor = fg;
+            tb.ButtonPressedBackgroundColor = pressedBg;
         }
         else
         {
-            tb.ButtonForegroundColor = Color.FromArgb(255, 24, 34, 48);
-            tb.ButtonInactiveForegroundColor = Color.FromArgb(255, 102, 112, 133);
-            tb.ButtonHoverForegroundColor = Color.FromArgb(255, 24, 34, 48);
-            tb.ButtonHoverBackgroundColor = Color.FromArgb(255, 226, 232, 240);
-            tb.ButtonPressedForegroundColor = Color.FromArgb(255, 24, 34, 48);
-            tb.ButtonPressedBackgroundColor = Color.FromArgb(255, 203, 213, 225);
+            var fg = Color.FromArgb(255, 24, 34, 48);
+            var inactiveFg = Color.FromArgb(255, 102, 112, 133);
+            var hoverBg = Color.FromArgb(255, 226, 232, 240);
+            var pressedBg = Color.FromArgb(255, 203, 213, 225);
+
+            tb.ForegroundColor = fg;
+            tb.BackgroundColor = Colors.White;
+            tb.InactiveForegroundColor = inactiveFg;
+            tb.InactiveBackgroundColor = Colors.White;
+
+            tb.ButtonForegroundColor = fg;
+            tb.ButtonBackgroundColor = Colors.Transparent;
+            tb.ButtonInactiveForegroundColor = inactiveFg;
+            tb.ButtonInactiveBackgroundColor = Colors.Transparent;
+            tb.ButtonHoverForegroundColor = fg;
+            tb.ButtonHoverBackgroundColor = hoverBg;
+            tb.ButtonPressedForegroundColor = fg;
+            tb.ButtonPressedBackgroundColor = pressedBg;
+        }
+    }
+
+    private void UpdateProtectionDotBrush()
+    {
+        var isDark = _themeService.IsDarkMode;
+        if (ViewModel.IsProtectionHealthy)
+        {
+            ProtectionStatusDot.Fill = new SolidColorBrush(
+                isDark ? Color.FromArgb(255, 52, 211, 153) : Color.FromArgb(255, 22, 134, 92));
+        }
+        else
+        {
+            ProtectionStatusDot.Fill = new SolidColorBrush(
+                isDark ? Color.FromArgb(255, 251, 191, 36) : Color.FromArgb(255, 183, 121, 31));
         }
     }
 
@@ -212,7 +247,7 @@ public sealed partial class MainWindow : Window
                 var confirm = new UnsavedChangesDialog(_localization)
                 {
                     XamlRoot = Content.XamlRoot,
-                    RequestedTheme = _themeService.CurrentElementTheme
+                    RequestedTheme = _themeService.CurrentTheme
                 };
                 await confirm.ShowAsync();
 
@@ -236,6 +271,7 @@ public sealed partial class MainWindow : Window
         Page page = target switch
         {
             AppPageKey.Dashboard => _services.GetRequiredService<DashboardPage>(),
+            AppPageKey.Statistics => _services.GetRequiredService<StatisticsPage>(),
             AppPageKey.Scheduler => _services.GetRequiredService<SchedulerPage>(),
             AppPageKey.Activities => _services.GetRequiredService<ActivitiesPage>(),
             AppPageKey.Settings => _services.GetRequiredService<SettingsPage>(),
@@ -250,19 +286,21 @@ public sealed partial class MainWindow : Window
 
     private void UpdateSidebarVisualState(AppPageKey active)
     {
-        var activeFill = (Brush)Application.Current.Resources["SidebarActiveFillBrush"];
+        var isDark = _themeService.IsDarkMode;
+        var activeFill = new SolidColorBrush(isDark ? Color.FromArgb(255, 23, 37, 84) : Color.FromArgb(255, 239, 246, 255));
         var transparent = new SolidColorBrush(Colors.Transparent);
-        var brandBlue = (Brush)Application.Current.Resources["BrandPrimaryBrush"];
-        var chipInactive = (Brush)Application.Current.Resources["IconChipBrush"];
+        var brandBlue = new SolidColorBrush(isDark ? Color.FromArgb(255, 59, 130, 246) : Color.FromArgb(255, 37, 99, 235));
+        var chipInactive = new SolidColorBrush(isDark ? Color.FromArgb(255, 38, 51, 73) : Color.FromArgb(255, 233, 238, 245));
         var white = new SolidColorBrush(Colors.White);
-        var muted = (Brush)Application.Current.Resources["TextMutedBrush"];
-        var secondary = (Brush)Application.Current.Resources["TextSecondaryBrush"];
+        var muted = new SolidColorBrush(isDark ? Color.FromArgb(255, 148, 163, 184) : Color.FromArgb(255, 102, 112, 133));
+        var secondary = new SolidColorBrush(isDark ? Color.FromArgb(255, 226, 232, 240) : Color.FromArgb(255, 52, 64, 84));
 
         void Apply(AppPageKey key, Button btn, Border indicator, Border chip, TextBlock chipText, TextBlock label)
         {
             var isSelected = key == active;
             btn.Background = isSelected ? activeFill : transparent;
             indicator.Visibility = isSelected ? Visibility.Visible : Visibility.Collapsed;
+            indicator.Background = brandBlue;
             chip.Background = isSelected ? brandBlue : chipInactive;
             chipText.Foreground = isSelected ? white : muted;
             label.Foreground = isSelected ? brandBlue : secondary;
@@ -270,6 +308,7 @@ public sealed partial class MainWindow : Window
         }
 
         Apply(AppPageKey.Dashboard, NavDashboardButton, IndicatorDashboard, ChipDashboard, ChipTextDashboard, LabelDashboard);
+        Apply(AppPageKey.Statistics, NavStatisticsButton, IndicatorStatistics, ChipStatistics, ChipTextStatistics, LabelStatistics);
         Apply(AppPageKey.Scheduler, NavSchedulerButton, IndicatorScheduler, ChipScheduler, ChipTextScheduler, LabelScheduler);
         Apply(AppPageKey.Activities, NavActivitiesButton, IndicatorActivities, ChipActivities, ChipTextActivities, LabelActivities);
         Apply(AppPageKey.Settings, NavSettingsButton, IndicatorSettings, ChipSettings, ChipTextSettings, LabelSettings);
@@ -286,13 +325,11 @@ public sealed partial class MainWindow : Window
             _ = SetForegroundWindow(hwnd);
         }
         Activate();
-        ApplyTitleBarColors(_themeService.IsDarkMode);
 
         if (_coordinator.Settings.PasswordEnabled && !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
         {
             await WaitForXamlRootAsync();
-            var unlocked = await PromptPasswordAsync(
-                _localization.GetClean("unlock_prompt_restore", "Enter your password to restore ActivityBlocker."));
+            var unlocked = await PromptPasswordAsync(_localization.GetClean("global_password_prompt", "Enter your password to restore TimeFence."));
             if (!unlocked)
             {
                 AppWindow.Hide();
@@ -309,10 +346,10 @@ public sealed partial class MainWindow : Window
             var unlock = new UnlockPromptDialog(_localization)
             {
                 XamlRoot = Content.XamlRoot,
-                RequestedTheme = _themeService.CurrentElementTheme
+                RequestedTheme = _themeService.CurrentTheme
             };
             unlock.Configure(
-                _localization.GetClean("unlock_title_default", "Unlock ActivityBlocker"),
+                _localization.GetClean("unlock_title", "Unlock TimeFence"),
                 promptMessage,
                 _coordinator.Settings.HashedPassword);
             await unlock.ShowAsync();
@@ -326,11 +363,27 @@ public sealed partial class MainWindow : Window
 
     private void ShowTimeLimitWarningToast(TimeLimitWarningArgs args)
     {
+        var cleanName = args.AppName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+            ? args.AppName[..^4]
+            : args.AppName;
+        var unit = _localization.CurrentLanguage == "en"
+            ? (args.MinutesRemaining == 1 ? "minute" : "minutes")
+            : _localization.GetClean("settings_min_unit", "min");
+        var headline = _localization.FormatClean(
+            "warning_toast_will_block",
+            "{app} will be blocked in {count} {unit}.",
+            ("app", cleanName),
+            ("count", args.MinutesRemaining),
+            ("unit", unit));
+
         var toast = new TimeLimitWarningWindow(
             args.AppName,
             args.MinutesRemaining,
-            _localization,
-            _themeService.IsDarkMode);
+            _themeService.CurrentTheme,
+            _localization.GetClean("warning_toast_title", "Time limit warning"),
+            headline,
+            _localization.GetClean("warning_toast_subtitle", "Save your session before the limit is reached."),
+            _localization.GetClean("warning_toast_dismiss", "Click anywhere to dismiss"));
         toast.ShowWithoutStealingFocus();
     }
 

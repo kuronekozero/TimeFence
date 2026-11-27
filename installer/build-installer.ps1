@@ -5,7 +5,7 @@ param(
     [ValidateSet("win-x64", "win-arm64")]
     [string]$Runtime = "win-x64",
 
-    [string]$Version = "2.0.0",
+    [string]$Version = "1.0.0",
 
     [switch]$SkipTests
 )
@@ -24,7 +24,7 @@ $IssScriptPath = Join-Path $PSScriptRoot "ActivityBlocker.iss"
 
 $Platform = if ($Runtime -eq "win-arm64") { "ARM64" } else { "x64" }
 
-Write-Host "=== ActivityBlocker Windows Installer Builder ===" -ForegroundColor Cyan
+Write-Host "=== TimeFence Windows Installer Builder ===" -ForegroundColor Cyan
 Write-Host "Configuration: $Configuration | Runtime: $Runtime ($Platform) | Version: $Version"
 
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
@@ -103,7 +103,7 @@ foreach ($rel in $RequiredFiles) {
 }
 
 # Always generate portable ZIP archive cleanly
-$PortableZip = Join-Path $DistDir "ActivityBlocker-$Version-$Runtime-portable.zip"
+$PortableZip = Join-Path $DistDir "TimeFence-$Version-$Runtime-portable.zip"
 if (Test-Path $PortableZip) { Remove-Item -Force $PortableZip }
 Compress-Archive -Path (Join-Path $StagingDir "*") -DestinationPath $PortableZip -CompressionLevel Optimal
 Write-Host "Portable package created: $PortableZip" -ForegroundColor Green
@@ -130,5 +130,5 @@ if (-not $IsccExe) {
     $IssScriptPath
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
 
-$SetupExe = Join-Path $DistDir "ActivityBlocker-Setup-$Version-$Runtime.exe"
+$SetupExe = Join-Path $DistDir "TimeFence-Setup-$Version-$Runtime.exe"
 Write-Host "`nSUCCESS! Windows Installer created at:`n  $SetupExe" -ForegroundColor Green

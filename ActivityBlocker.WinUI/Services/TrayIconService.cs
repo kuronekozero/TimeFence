@@ -25,13 +25,22 @@ public sealed class TrayIconService : IDisposable
     public TrayIconService(LocalizationService localization)
     {
         _localization = localization;
-        _localization.LanguageChanged += (_, _) => DispatchToUi(UpdateLocalizedLabels);
+        _localization.LanguageChanged += (_, _) =>
+        {
+            if (_dispatcherQueue is not null && !_dispatcherQueue.HasThreadAccess)
+            {
+                _dispatcherQueue.TryEnqueue(UpdateLocalizedLabels);
+            }
+            else
+            {
+                UpdateLocalizedLabels();
+            }
+        };
     }
 
     public void Initialize(Window hostWindow)
     {
         _dispatcherQueue = hostWindow.DispatcherQueue;
-
         if (_taskbarIcon is not null)
         {
             return;
@@ -43,24 +52,27 @@ public sealed class TrayIconService : IDisposable
             _nativeIcon = new Icon(iconPath);
         }
 
-        // Use Command + ContextMenuMode.PopupMenu so H.NotifyIcon dispatches clicks reliably
-        // even when the WinUI host window is hidden in the background.
+        var showCmd = new RelayCommand(() => ShowRequested?.Invoke(this, EventArgs.Empty));
+        var settingsCmd = new RelayCommand(() => SettingsRequested?.Invoke(this, EventArgs.Empty));
+        var exitCmd = new RelayCommand(() => ExitRequested?.Invoke(this, EventArgs.Empty));
+
+        // Bind Command directly — H.NotifyIcon native PopupMenu invokes Command, not MenuFlyoutItem.Click
         _showItem = new MenuFlyoutItem
         {
-            Text = _localization.GetClean("tray_menu_show", "Show Activity Blocker"),
-            Command = new RelayCommand(() => DispatchToUi(() => ShowRequested?.Invoke(this, EventArgs.Empty)))
+            Text = _localization.GetClean("tray_menu_show", "Show TimeFence"),
+            Command = showCmd
         };
 
         _settingsItem = new MenuFlyoutItem
         {
             Text = _localization.GetClean("tray_menu_settings", "Settings"),
-            Command = new RelayCommand(() => DispatchToUi(() => SettingsRequested?.Invoke(this, EventArgs.Empty)))
+            Command = settingsCmd
         };
 
         _exitItem = new MenuFlyoutItem
         {
             Text = _localization.GetClean("tray_menu_exit", "Exit"),
-            Command = new RelayCommand(() => DispatchToUi(() => ExitRequested?.Invoke(this, EventArgs.Empty)))
+            Command = exitCmd
         };
 
         var flyout = new MenuFlyout();
@@ -72,39 +84,22 @@ public sealed class TrayIconService : IDisposable
         _taskbarIcon = new TaskbarIcon
         {
             Icon = _nativeIcon,
-            ToolTipText = _localization.GetClean("tray_tooltip", "Activity Blocker - Running in background"),
-            ContextFlyout = flyout,
-            ContextMenuMode = ContextMenuMode.PopupMenu,
-            NoLeftClickDelay = true
+            ToolTipText = _localization.GetClean("tray_tooltip", "TimeFence - Running in background"),
+            ContextFlyout = flyout
         };
 
-        _taskbarIcon.LeftClickCommand = new RelayCommand(() =>
-            DispatchToUi(() => ShowRequested?.Invoke(this, EventArgs.Empty)));
-        _taskbarIcon.DoubleClickCommand = new RelayCommand(() =>
-            DispatchToUi(() => ShowRequested?.Invoke(this, EventArgs.Empty)));
-
+        _taskbarIcon.LeftClickCommand = showCmd;
+        _taskbarIcon.DoubleClickCommand = showCmd;
         _taskbarIcon.ForceCreate(enablesEfficiencyMode: false);
     }
 
     public void UpdateLocalizedLabels()
     {
         if (_taskbarIcon is null) return;
-        _taskbarIcon.ToolTipText = _localization.GetClean("tray_tooltip", "Activity Blocker - Running in background");
-        if (_showItem is not null) _showItem.Text = _localization.GetClean("tray_menu_show", "Show Activity Blocker");
+        _taskbarIcon.ToolTipText = _localization.GetClean("tray_tooltip", "TimeFence - Running in background");
+        if (_showItem is not null) _showItem.Text = _localization.GetClean("tray_menu_show", "Show TimeFence");
         if (_settingsItem is not null) _settingsItem.Text = _localization.GetClean("tray_menu_settings", "Settings");
         if (_exitItem is not null) _exitItem.Text = _localization.GetClean("tray_menu_exit", "Exit");
-    }
-
-    private void DispatchToUi(Action action)
-    {
-        if (_dispatcherQueue is null || _dispatcherQueue.HasThreadAccess)
-        {
-            action();
-        }
-        else
-        {
-            _dispatcherQueue.TryEnqueue(() => action());
-        }
     }
 
     public void Dispose()

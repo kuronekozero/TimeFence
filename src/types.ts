@@ -1,6 +1,16 @@
-export type AppView = 'dashboard' | 'scheduler' | 'activities' | 'settings' | 'about';
+export type AppView =
+  | 'dashboard'
+  | 'statistics'
+  | 'scheduler'
+  | 'activities'
+  | 'settings'
+  | 'about';
 
 export type LanguageCode = 'en' | 'ru' | 'es' | 'fr' | 'ge' | 'pt' | 'jp' | 'ch';
+
+export type AppCategory = 'work' | 'browser' | 'games' | 'social' | 'media' | 'other';
+
+export type StatsRangeMode = 'day' | 'week' | 'month';
 
 export type ActivityStatusKind =
   | 'warning'
@@ -10,12 +20,19 @@ export type ActivityStatusKind =
   | 'active'
   | 'blocked';
 
+export type TimerScheduleType = 'every_day' | 'days_of_week' | 'specific_date';
+
+export type ScheduleRuleMode = 'full_block' | 'time_limit';
+
 export interface TimerData {
   id: string;
   app: string;
   limit: number; // seconds
   usage_offset: number;
   name: string;
+  schedule_type?: TimerScheduleType;
+  active_days?: number[]; // 0=Mon..6=Sun
+  specific_date?: string | null; // YYYY-MM-DD
 }
 
 export interface TimerUsageEntry {
@@ -26,6 +43,28 @@ export interface TimerUsageEntry {
 export interface AppUsageEntry {
   total_seconds: number;
   last_used: number;
+}
+
+export interface DailyAppStat {
+  app: string;
+  category: AppCategory;
+  seconds: number;
+  last_title?: string;
+}
+
+export interface DailyWebsiteStat {
+  site: string;
+  browser: string;
+  seconds: number;
+  last_title?: string;
+}
+
+export interface DailyUsageSnapshot {
+  date: string; // YYYY-MM-DD
+  total_seconds: number;
+  hourly_seconds: number[]; // length 24
+  apps: Record<string, DailyAppStat>;
+  websites: Record<string, DailyWebsiteStat>;
 }
 
 export interface KeywordConfig {
@@ -49,6 +88,8 @@ export interface ScheduleEvent {
   is_recurring: boolean;
   recurring_group_id?: string;
   color?: string;
+  rule_mode?: ScheduleRuleMode;
+  time_limit_seconds?: number;
 }
 
 export interface AppSettings {
@@ -73,23 +114,6 @@ export interface AppSettings {
   watchdog_enabled: boolean;
 }
 
-export interface ConfigurationBackupBundle {
-  format: 'ActivityBlockerConfig';
-  schema_version: number;
-  exported_at: string;
-  settings: AppSettings;
-  timers: Record<string, TimerData>;
-  keywordConfigs: {
-    apps: Record<string, KeywordConfig>;
-    timers: Record<string, KeywordConfig>;
-  };
-  backgroundConfigs: {
-    apps: Record<string, BackgroundConfig>;
-    timers: Record<string, BackgroundConfig>;
-  };
-  schedules: ScheduleEvent[];
-}
-
 export interface ActivityLogEntry {
   id: string;
   timestamp: string;
@@ -107,7 +131,9 @@ export interface AppStatePayload {
   timers: Record<string, TimerData>;
   timerUsage: Record<string, TimerUsageEntry>;
   appUsage: Record<string, AppUsageEntry>;
+  dailyHistory?: Record<string, DailyUsageSnapshot>;
   blockedForToday: Record<string, string>; // timerId or appName -> YYYY-MM-DD
+  scheduleLimitUsage?: Record<string, { date: string; seconds_used: number }>;
   keywordConfigs: {
     apps: Record<string, KeywordConfig>;
     timers: Record<string, KeywordConfig>;
@@ -119,6 +145,24 @@ export interface AppStatePayload {
   schedules: ScheduleEvent[];
   settings: AppSettings;
   activityLog: ActivityLogEntry[];
+}
+
+export interface ConfigBackupPackage {
+  format: 'TimeFenceConfig' | 'ActivityBlockerConfig';
+  schema_version: number;
+  exported_at_utc: string;
+  app_version: string;
+  settings: AppSettings;
+  timers: Record<string, TimerData>;
+  keywordConfigs: {
+    apps: Record<string, KeywordConfig>;
+    timers: Record<string, KeywordConfig>;
+  };
+  backgroundConfigs: {
+    apps: Record<string, BackgroundConfig>;
+    timers: Record<string, BackgroundConfig>;
+  };
+  schedules: ScheduleEvent[];
 }
 
 export interface DialogRequest {

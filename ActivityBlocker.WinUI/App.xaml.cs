@@ -26,6 +26,13 @@ public partial class App : Application
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+        var cmdArgs = Environment.GetCommandLineArgs();
+        if (cmdArgs.Any(a => string.Equals(a, "--uninstall-auth", StringComparison.OrdinalIgnoreCase)))
+        {
+            await RunUninstallAuthModeAsync();
+            return;
+        }
+
         _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out var createdNew);
         if (!createdNew)
         {
@@ -60,7 +67,7 @@ public partial class App : Application
         var coordinator = _serviceProvider.GetRequiredService<MonitoringCoordinatorService>();
         var themeService = _serviceProvider.GetRequiredService<ThemeService>();
         localization.SetLanguage(coordinator.Settings.Language);
-        themeService.SetDarkMode(coordinator.Settings.DarkModeEnabled);
+        themeService.Initialize(coordinator.Settings.DarkModeEnabled);
 
         MainAppWindow = _serviceProvider.GetRequiredService<MainWindow>();
         StartBringToFrontListener(MainAppWindow);
@@ -106,10 +113,13 @@ public partial class App : Application
         services.AddSingleton<CryptoSettingsService>();
         services.AddSingleton<LocalizationService>();
         services.AddSingleton<StateRepositoryService>();
+        services.AddSingleton<ConfigBackupService>();
+        services.AddSingleton<UsageStatisticsService>();
 
         // Windows Native & Background Services
         services.AddSingleton<ThemeService>();
         services.AddSingleton<ProcessMonitorService>();
+        services.AddSingleton<BrowserInspectorService>();
         services.AddSingleton<GlobalInputHookService>();
         services.AddSingleton<TrayIconService>();
         services.AddSingleton<StartupRegistryService>();
@@ -119,6 +129,7 @@ public partial class App : Application
         // ViewModels
         services.AddSingleton<MainShellViewModel>();
         services.AddSingleton<DashboardViewModel>();
+        services.AddSingleton<StatisticsViewModel>();
         services.AddSingleton<SchedulerViewModel>();
         services.AddSingleton<ActivitiesViewModel>();
         services.AddSingleton<SettingsViewModel>();
@@ -129,6 +140,7 @@ public partial class App : Application
         // Views & Dialogs
         services.AddSingleton<MainWindow>();
         services.AddTransient<DashboardPage>();
+        services.AddTransient<StatisticsPage>();
         services.AddTransient<SchedulerPage>();
         services.AddTransient<ActivitiesPage>();
         services.AddTransient<SettingsPage>();
@@ -137,5 +149,32 @@ public partial class App : Application
         services.AddTransient<ScheduleEditorDialog>();
 
         return services.BuildServiceProvider();
+    }
+
+    private static async Task RunUninstallAuthModeAsync()
+    {
+        try
+        {
+            var crypto = new CryptoSettingsService();
+            var settings = crypto.LoadSettings();
+            if (!settings.PasswordEnabled || string.IsNullOrWhiteSpace(settings.HashedPassword))
+            {
+                Environment.Exit(0);
+                return;
+            }
+
+            var localization = new LocalizationService();
+            localization.SetLanguage(settings.Language);
+
+            var authWindow = new UninstallAuthWindow(settings, localization);
+            authWindow.BringToForeground();
+
+            var verified = await authWindow.WaitForOutcomeAsync();
+            Environment.Exit(verified ? 0 : 2);
+        }
+        catch
+        {
+            Environment.Exit(2);
+        }
     }
 }

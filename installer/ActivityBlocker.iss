@@ -1,8 +1,8 @@
-; ActivityBlocker Windows Setup Script (Inno Setup 6)
+; TimeFence Windows Setup Script (Inno Setup 6)
 ; Build via: powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 
 #ifndef MyAppVersion
-  #define MyAppVersion "2.0.0"
+  #define MyAppVersion "1.0.0"
 #endif
 
 #ifndef MyRuntime
@@ -13,9 +13,8 @@
   #define StagingDir "staging\win-x64"
 #endif
 
-#define MyAppName "ActivityBlocker"
-#define MyAppPublisher "kuronekozero"
-#define MyAppURL "https://github.com/kuronekozero/ActivityBlocker"
+#define MyAppName "TimeFence"
+#define MyAppPublisher "TimeFence"
 #define MyAppExeName "ActivityBlocker.WinUI.exe"
 #define MyWatchdogExeName "ActivityBlocker.Watchdog.exe"
 
@@ -25,9 +24,6 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-AppPublisherURL={#MyAppURL}
-AppSupportURL={#MyAppURL}/issues
-AppUpdatesURL={#MyAppURL}/releases
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
@@ -35,7 +31,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename=ActivityBlocker-Setup-{#MyAppVersion}-{#MyRuntime}
+OutputBaseFilename=TimeFence-Setup-{#MyAppVersion}-{#MyRuntime}
 SetupIconFile=..\logo\logo_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}
@@ -58,7 +54,7 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
-Name: "autostart"; Description: "Start ActivityBlocker automatically when Windows starts"; GroupDescription: "Startup options:"; Flags: unchecked
+Name: "autostart"; Description: "Start TimeFence automatically when Windows starts"; GroupDescription: "Startup options:"; Flags: unchecked
 
 [Files]
 Source: "{#StagingDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -92,7 +88,25 @@ begin
 end;
 
 function InitializeUninstall(): Boolean;
+var
+  AppExePath: String;
+  ResultCode: Integer;
 begin
+  AppExePath := ExpandConstant('{app}\{#MyAppExeName}');
+  if FileExists(AppExePath) then
+  begin
+    if not Exec(AppExePath, '--uninstall-auth', '', SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode) then
+    begin
+      Result := False;
+      Exit;
+    end;
+    if ResultCode <> 0 then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
+
   StopRunningActivityBlockerProcesses();
   Result := True;
 end;
@@ -100,7 +114,6 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   UserDataDir: String;
-  ResultCode: Integer;
 begin
   if CurUninstallStep = usUninstall then
   begin
@@ -112,7 +125,7 @@ begin
     UserDataDir := ExpandConstant('{localappdata}\ActivityBlocker');
     if DirExists(UserDataDir) then
     begin
-      if MsgBox('Do you also want to remove your saved ActivityBlocker settings, timers, and schedules?',
+      if MsgBox('Do you also want to remove your saved TimeFence settings, timers, and schedules?',
                 mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       begin
         DelTree(UserDataDir, True, True, True);

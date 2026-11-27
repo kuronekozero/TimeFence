@@ -4,8 +4,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Border
-        Background="{StaticResource SurfaceSubtleBrush}"
-        BorderBrush="{StaticResource BorderHairlineBrush}"
+        Background="{ThemeResource SurfaceSubtleBrush}"
+        BorderBrush="{ThemeResource BorderHairlineBrush}"
         BorderThickness="1"
         CornerRadius="8"
         Padding="18,10">
@@ -25,7 +25,7 @@
                     Text="{x:Bind HoursText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                     FontSize="26"
                     FontWeight="Bold"
-                    Foreground="{StaticResource TextPrimaryBrush}"
+                    Foreground="{ThemeResource TextPrimaryBrush}"
                     Background="Transparent"
                     BorderThickness="0"
                     TextAlignment="Center"
@@ -34,12 +34,11 @@
                     MaxLength="2"
                     BeforeTextChanging="NumericBox_BeforeTextChanging" />
                 <TextBlock
-                    x:Name="HoursUnitLabel"
-                    Text="HOURS"
+                    Text="{x:Bind HoursLabel, Mode=OneWay}"
                     FontSize="10"
                     FontWeight="Bold"
                     CharacterSpacing="70"
-                    Foreground="{StaticResource TextMutedBrush}"
+                    Foreground="{ThemeResource TextMutedBrush}"
                     HorizontalAlignment="Center" />
             </StackPanel>
 
@@ -47,7 +46,7 @@
                 Grid.Column="1"
                 Text=":"
                 FontSize="24"
-                Foreground="{StaticResource TextCaptionBrush}"
+                Foreground="{ThemeResource TextCaptionBrush}"
                 VerticalAlignment="Top"
                 Margin="0,4,0,0" />
 
@@ -58,7 +57,7 @@
                     Text="{x:Bind MinutesText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                     FontSize="26"
                     FontWeight="Bold"
-                    Foreground="{StaticResource TextPrimaryBrush}"
+                    Foreground="{ThemeResource TextPrimaryBrush}"
                     Background="Transparent"
                     BorderThickness="0"
                     TextAlignment="Center"
@@ -67,12 +66,11 @@
                     MaxLength="2"
                     BeforeTextChanging="NumericBox_BeforeTextChanging" />
                 <TextBlock
-                    x:Name="MinutesUnitLabel"
-                    Text="MINUTES"
+                    Text="{x:Bind MinutesLabel, Mode=OneWay}"
                     FontSize="10"
                     FontWeight="Bold"
                     CharacterSpacing="70"
-                    Foreground="{StaticResource TextMutedBrush}"
+                    Foreground="{ThemeResource TextMutedBrush}"
                     HorizontalAlignment="Center" />
             </StackPanel>
 
@@ -80,7 +78,7 @@
                 Grid.Column="3"
                 Text=":"
                 FontSize="24"
-                Foreground="{StaticResource TextCaptionBrush}"
+                Foreground="{ThemeResource TextCaptionBrush}"
                 VerticalAlignment="Top"
                 Margin="0,4,0,0" />
 
@@ -91,7 +89,7 @@
                     Text="{x:Bind SecondsText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                     FontSize="26"
                     FontWeight="Bold"
-                    Foreground="{StaticResource TextPrimaryBrush}"
+                    Foreground="{ThemeResource TextPrimaryBrush}"
                     Background="Transparent"
                     BorderThickness="0"
                     TextAlignment="Center"
@@ -100,12 +98,11 @@
                     MaxLength="2"
                     BeforeTextChanging="NumericBox_BeforeTextChanging" />
                 <TextBlock
-                    x:Name="SecondsUnitLabel"
-                    Text="SECONDS"
+                    Text="{x:Bind SecondsLabel, Mode=OneWay}"
                     FontSize="10"
                     FontWeight="Bold"
                     CharacterSpacing="70"
-                    Foreground="{StaticResource TextMutedBrush}"
+                    Foreground="{ThemeResource TextMutedBrush}"
                     HorizontalAlignment="Center" />
             </StackPanel>
         </Grid>

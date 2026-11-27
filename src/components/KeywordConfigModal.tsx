@@ -2,12 +2,6 @@ import React, { useEffect, useState } from 'react';
 import type { BackgroundConfig, KeywordConfig } from '../types';
 import { getDisplayAppTitle } from '../utils/formatters';
 
-type TranslateFn = (
-  key: string,
-  fallback?: string,
-  params?: Record<string, string | number>
-) => string;
-
 interface KeywordConfigModalProps {
   isOpen: boolean;
   appName: string;
@@ -20,7 +14,7 @@ interface KeywordConfigModalProps {
     message: string,
     type?: 'info' | 'warning' | 'error'
   ) => void;
-  tc: TranslateFn;
+  tClean: (key: string, params?: Record<string, string | number>) => string;
 }
 
 export const KeywordConfigModal: React.FC<KeywordConfigModalProps> = ({
@@ -31,7 +25,7 @@ export const KeywordConfigModal: React.FC<KeywordConfigModalProps> = ({
   onClose,
   onSave,
   onShowAlert,
-  tc,
+  tClean,
 }) => {
   const [enabled, setEnabled] = useState(false);
   const [reverseKeywords, setReverseKeywords] = useState(false);
@@ -66,12 +60,8 @@ export const KeywordConfigModal: React.FC<KeywordConfigModalProps> = ({
     );
     if (exists) {
       onShowAlert(
-        tc('keyword_dialog_duplicate_keyword_title', 'Duplicate Keyword'),
-        tc(
-          'keyword_duplicate_fmt',
-          `'${trimmed}' is already in the keyword list.`,
-          { keyword: trimmed }
-        ),
+        tClean('keyword_dialog_duplicate_keyword_title'),
+        tClean('keyword_dialog_duplicate_keyword_message', { keyword: trimmed }),
         'warning'
       );
       return;
@@ -107,57 +97,38 @@ export const KeywordConfigModal: React.FC<KeywordConfigModalProps> = ({
   };
 
   const summaryText = !enabled
-    ? tc(
-        'keyword_preview_disabled_focus',
-        'Filtering is disabled. Timer runs whenever this application is focused.'
-      )
+    ? tClean('keyword_preview_disabled')
     : keywords.length === 0
-      ? bgEnabled
-        ? tc(
-            'keyword_preview_no_kw_bg',
-            'No keywords configured · Timer counts in background'
-          )
-        : tc(
-            'keyword_preview_no_kw_focus',
-            'No keywords configured · Timer always runs when focused'
-          )
-      : tc(
-          'keyword_preview_summary_fmt',
-          'Filtering is enabled · {count} keyword(s) configured ({dir}, {mode}){bg}',
-          {
-            count: keywords.length,
-            dir: reverseKeywords
-              ? tc('keyword_preview_reversed_tag', 'reversed matching')
-              : tc('keyword_preview_standard_tag', 'keyword match'),
-            mode:
-              blockMode === 'full_app'
-                ? tc('keyword_preview_blocks_entire_app', 'blocks entire app')
-                : tc(
-                    'keyword_preview_blocks_keywords_only',
-                    'blocks matching windows only'
-                  ),
-            bg: bgEnabled ? tc('keyword_preview_bg_tag', ' · BG enabled') : '',
-          }
-        );
+      ? tClean('keyword_preview_no_keywords')
+      : tClean('keyword_preview_active', {
+          keyword_count: keywords.length,
+          case_text: caseSensitive
+            ? tClean('keyword_preview_case_sensitive')
+            : tClean('keyword_preview_case_insensitive'),
+          block_text:
+            blockMode === 'full_app'
+              ? tClean('keyword_preview_blocks_entire_app')
+              : tClean('keyword_preview_blocks_keywords_only'),
+        }) + (bgEnabled ? ` · ${tClean('background_detection_preview_enabled')}` : '');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#172033]/35 backdrop-blur-[2px] p-4">
-      <div className="w-full max-w-[820px] max-h-[90vh] bg-white border border-[#D0D5DD] rounded-[14px] shadow-2xl flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#172033]/50 backdrop-blur-[2px] p-4">
+      <div className="w-full max-w-[820px] max-h-[90vh] bg-white dark:bg-[#1E293B] border border-[#D0D5DD] dark:border-[#334155] rounded-[14px] shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#E4E7EC] flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 border-b border-[#E4E7EC] dark:border-[#334155] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <h2 className="text-[20px] font-bold text-[#182230]">
-              {tc('keyword_rules_button', 'Keyword rules')}
+            <h2 className="text-[20px] font-bold text-[#182230] dark:text-[#F1F5F9]">
+              {tClean('keyword_modal_title')}
             </h2>
-            <span className="px-3 py-0.5 rounded-full bg-[#EFF6FF] text-[#2563EB] text-[11px] font-semibold uppercase tracking-wide">
+            <span className="px-3 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-[#1E3A8A]/60 text-[#2563EB] dark:text-[#93C5FD] text-[11px] font-semibold uppercase tracking-wide">
               {getDisplayAppTitle(appName)}
             </span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label={tc('keyword_dialog_cancel_button', 'Close')}
-            className="text-[22px] leading-none text-[#667085] hover:text-[#182230] px-1 cursor-pointer"
+            aria-label="Close keyword rules dialog"
+            className="text-[22px] leading-none text-[#667085] dark:text-[#94A3B8] hover:text-[#182230] dark:hover:text-[#F1F5F9] px-1 cursor-pointer"
           >
             ×
           </button>
@@ -165,7 +136,6 @@ export const KeywordConfigModal: React.FC<KeywordConfigModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
-          {/* Enable & Reverse Checkboxes */}
           <div className="space-y-2.5">
             <label className="flex items-center gap-2.5 cursor-pointer">
               <input
@@ -174,8 +144,8 @@ export const KeywordConfigModal: React.FC<KeywordConfigModalProps> = ({
                 onChange={(e) => setEnabled(e.target.checked)}
                 className="w-[18px] h-[18px] rounded accent-[#2563EB] cursor-pointer"
               />
-              <span className="text-[14px] font-medium text-[#344054]">
-                {tc('keyword_enable_short', 'Enable keyword filtering')}
+              <span className="text-[14px] font-medium text-[#344054] dark:text-[#E2E8F0]">
+                {tClean('keyword_modal_enable')}
               </span>
             </label>
 
@@ -191,26 +161,22 @@ export const KeywordConfigModal: React.FC<KeywordConfigModalProps> = ({
                 disabled={!enabled}
                 className="w-[18px] h-[18px] rounded accent-[#2563EB] cursor-pointer"
               />
-              <span className="text-[13px] text-[#344054]">
-                {tc(
-                  'keyword_reverse_short',
-                  'Reverse matching (allow only listed keywords)'
-                )}
+              <span className="text-[13px] text-[#344054] dark:text-[#CBD5E1]">
+                {tClean('keyword_modal_reverse')}
               </span>
             </label>
           </div>
 
-          {/* 2-Column Configuration Area */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Left Column: KEYWORDS + Background detection */}
             <div className="flex flex-col justify-between gap-4">
               <div
-                className={`bg-[#F8FAFC] border border-[#E4E7EC] rounded-[9px] p-4 flex-1 transition-opacity ${
+                className={`bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] p-4 flex-1 transition-opacity ${
                   !enabled ? 'opacity-50 pointer-events-none' : ''
                 }`}
               >
-                <div className="text-[12px] font-bold uppercase tracking-[0.9px] text-[#667085] mb-3">
-                  {tc('keyword_eyebrow', 'KEYWORDS')}
+                <div className="text-[12px] font-bold uppercase tracking-[0.9px] text-[#667085] dark:text-[#94A3B8] mb-3">
+                  {tClean('keyword_modal_keywords')}
                 </div>
 
                 <form onSubmit={handleAddKeyword} className="flex gap-2 mb-3.5">
@@ -219,38 +185,35 @@ export const KeywordConfigModal: React.FC<KeywordConfigModalProps> = ({
                     value={newKeyword}
                     onChange={(e) => setNewKeyword(e.target.value)}
                     disabled={!enabled}
-                    placeholder={tc(
-                      'keyword_input_placeholder_short',
-                      'Add a keyword...'
-                    )}
-                    className="flex-1 h-9 px-3 rounded-[7px] bg-white border border-[#E4E7EC] text-[13px] text-[#182230] placeholder-[#98A2B3] focus:outline-none focus:border-[#2563EB]"
+                    placeholder={tClean('keyword_modal_placeholder')}
+                    className="flex-1 h-9 px-3 rounded-[7px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[13px] text-[#182230] dark:text-[#F1F5F9] placeholder-[#98A2B3] focus:outline-none focus:border-[#2563EB]"
                   />
                   <button
                     type="submit"
                     disabled={!enabled}
                     className="px-4 h-9 rounded-[8px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[12px] cursor-pointer shrink-0"
                   >
-                    {tc('keyword_add_short', 'Add keyword')}
+                    {tClean('keyword_modal_add')}
                   </button>
                 </form>
 
                 {keywords.length === 0 ? (
-                  <div className="py-5 text-center text-[12px] text-[#98A2B3]">
-                    {tc('keyword_empty_state', 'No keywords configured yet.')}
+                  <div className="py-5 text-center text-[12px] text-[#98A2B3] dark:text-[#64748B]">
+                    {tClean('keyword_empty_state')}
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-2 max-h-[120px] overflow-y-auto">
                     {keywords.map((kw, idx) => (
                       <span
                         key={`${kw}-${idx}`}
-                        className="inline-flex items-center gap-2 px-3 h-7 rounded-full bg-white border border-[#E4E7EC] text-[12px] font-semibold text-[#344054]"
+                        className="inline-flex items-center gap-2 px-3 h-7 rounded-full bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[12px] font-semibold text-[#344054] dark:text-[#E2E8F0]"
                       >
                         <span>{kw}</span>
                         <button
                           type="button"
                           onClick={() => handleRemoveKeyword(idx)}
-                          className="text-[#667085] hover:text-[#D92D20] cursor-pointer"
-                          title={kw}
+                          className="text-[#667085] dark:text-[#94A3B8] hover:text-[#D92D20] cursor-pointer"
+                          title={`Remove ${kw}`}
                         >
                           ×
                         </button>
@@ -267,11 +230,8 @@ export const KeywordConfigModal: React.FC<KeywordConfigModalProps> = ({
                   onChange={(e) => setBgEnabled(e.target.checked)}
                   className="w-[18px] h-[18px] rounded accent-[#2563EB] cursor-pointer"
                 />
-                <span className="text-[13px] text-[#344054]">
-                  {tc(
-                    'keyword_background_short',
-                    'Enable background activity detection'
-                  )}
+                <span className="text-[13px] text-[#344054] dark:text-[#E2E8F0]">
+                  {tClean('keyword_modal_bg_detect')}
                 </span>
               </label>
             </div>
@@ -279,12 +239,12 @@ export const KeywordConfigModal: React.FC<KeywordConfigModalProps> = ({
             {/* Right Column: RULE OPTIONS + PREVIEW */}
             <div className="space-y-4">
               <div
-                className={`bg-white border border-[#E4E7EC] rounded-[9px] p-4 space-y-3 transition-opacity ${
+                className={`bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] p-4 space-y-3 transition-opacity ${
                   !enabled ? 'opacity-50 pointer-events-none' : ''
                 }`}
               >
-                <div className="text-[12px] font-bold uppercase tracking-[0.9px] text-[#667085]">
-                  {tc('keyword_options_eyebrow', 'RULE OPTIONS')}
+                <div className="text-[12px] font-bold uppercase tracking-[0.9px] text-[#667085] dark:text-[#94A3B8]">
+                  {tClean('keyword_modal_rule_options')}
                 </div>
 
                 <label className="flex items-center gap-2.5 cursor-pointer">
@@ -295,14 +255,14 @@ export const KeywordConfigModal: React.FC<KeywordConfigModalProps> = ({
                     disabled={!enabled}
                     className="w-[18px] h-[18px] rounded accent-[#2563EB] cursor-pointer"
                   />
-                  <span className="text-[13px] text-[#344054]">
-                    {tc('keyword_case_sensitive_checkbox', 'Case-sensitive matching')}
+                  <span className="text-[13px] text-[#344054] dark:text-[#E2E8F0]">
+                    {tClean('keyword_modal_case_sensitive')}
                   </span>
                 </label>
 
                 <div className="pt-1">
-                  <div className="text-[14px] font-semibold text-[#182230] mb-2">
-                    {tc('keyword_block_mode_title', 'Blocking behaviour')}
+                  <div className="text-[14px] font-semibold text-[#182230] dark:text-[#F1F5F9] mb-2">
+                    {tClean('keyword_modal_behavior')}
                   </div>
                   <div className="space-y-2">
                     <label className="flex items-center gap-2.5 cursor-pointer">
@@ -314,11 +274,8 @@ export const KeywordConfigModal: React.FC<KeywordConfigModalProps> = ({
                         disabled={!enabled}
                         className="w-4 h-4 accent-[#2563EB] cursor-pointer"
                       />
-                      <span className="text-[13px] font-medium text-[#344054]">
-                        {tc(
-                          'keyword_block_mode_full_app',
-                          'Block the entire application'
-                        )}
+                      <span className="text-[13px] font-medium text-[#344054] dark:text-[#CBD5E1]">
+                        {tClean('keyword_modal_block_all')}
                       </span>
                     </label>
                     <label className="flex items-center gap-2.5 cursor-pointer">
@@ -330,22 +287,19 @@ export const KeywordConfigModal: React.FC<KeywordConfigModalProps> = ({
                         disabled={!enabled}
                         className="w-4 h-4 accent-[#2563EB] cursor-pointer"
                       />
-                      <span className="text-[13px] font-medium text-[#344054]">
-                        {tc(
-                          'keyword_block_mode_keyword_only',
-                          'Block only when a keyword matches'
-                        )}
+                      <span className="text-[13px] font-medium text-[#344054] dark:text-[#CBD5E1]">
+                        {tClean('keyword_modal_block_kw')}
                       </span>
                     </label>
                   </div>
                 </div>
               </div>
 
-              <div className="bg-[#EFF6FF] border border-[#BFD3FF] rounded-[9px] p-4">
-                <div className="text-[11px] font-bold uppercase tracking-[0.8px] text-[#2563EB] mb-1">
-                  {tc('keyword_preview_eyebrow', 'PREVIEW')}
+              <div className="bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 border border-[#BFD3FF] dark:border-[#3B82F6]/40 rounded-[9px] p-4">
+                <div className="text-[11px] font-bold uppercase tracking-[0.8px] text-[#2563EB] dark:text-[#93C5FD] mb-1">
+                  {tClean('keyword_modal_preview')}
                 </div>
-                <div className="text-[13px] font-medium text-[#344054]">
+                <div className="text-[13px] font-medium text-[#344054] dark:text-[#E2E8F0]">
                   {summaryText}
                 </div>
               </div>
@@ -354,27 +308,27 @@ export const KeywordConfigModal: React.FC<KeywordConfigModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-[#E4E7EC] flex items-center justify-end gap-2.5 shrink-0">
+        <div className="px-6 py-4 border-t border-[#E4E7EC] dark:border-[#334155] flex items-center justify-end gap-2.5 shrink-0">
           <button
             type="button"
             onClick={handleReset}
-            className="px-5 h-9 rounded-[8px] bg-white border border-[#E4E7EC] hover:bg-[#F8FAFC] text-[#667085] font-semibold text-[12px] cursor-pointer"
+            className="px-5 h-9 rounded-[8px] bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] hover:bg-[#F8FAFC] dark:hover:bg-[#334155] text-[#667085] dark:text-[#CBD5E1] font-semibold text-[12px] cursor-pointer"
           >
-            {tc('keyword_dialog_reset_button', 'Reset')}
+            {tClean('keyword_modal_reset')}
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="px-5 h-9 rounded-[8px] bg-[#F8FAFC] border border-[#E4E7EC] hover:bg-[#EEF2F6] text-[#344054] font-semibold text-[12px] cursor-pointer"
+            className="px-5 h-9 rounded-[8px] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] hover:bg-[#EEF2F6] dark:hover:bg-[#334155] text-[#344054] dark:text-[#E2E8F0] font-semibold text-[12px] cursor-pointer"
           >
-            {tc('keyword_dialog_cancel_button', 'Cancel')}
+            {tClean('keyword_modal_cancel')}
           </button>
           <button
             type="button"
             onClick={handleSave}
             className="px-6 h-9 rounded-[8px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[12px] cursor-pointer"
           >
-            {tc('keyword_save_rules_button', 'Save rules')}
+            {tClean('keyword_modal_save')}
           </button>
         </div>
       </div>

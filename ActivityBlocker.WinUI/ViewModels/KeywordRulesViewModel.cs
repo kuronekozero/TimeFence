@@ -24,14 +24,14 @@ public sealed partial class KeywordRulesViewModel : ObservableObject
     [ObservableProperty] private string _enableFilteringText = "Enable keyword filtering";
     [ObservableProperty] private string _reverseMatchingText = "Reverse matching (allow only listed keywords)";
     [ObservableProperty] private string _keywordsEyebrowText = "KEYWORDS";
-    [ObservableProperty] private string _keywordPlaceholderText = "Add a keyword...";
+    [ObservableProperty] private string _keywordPlaceholderText = "Add a keyword…";
     [ObservableProperty] private string _addKeywordButtonText = "Add keyword";
-    [ObservableProperty] private string _backgroundDetectionText = "Enable background activity detection";
+    [ObservableProperty] private string _backgroundDetectText = "Enable background activity detection";
     [ObservableProperty] private string _ruleOptionsEyebrowText = "RULE OPTIONS";
     [ObservableProperty] private string _caseSensitiveText = "Case-sensitive matching";
-    [ObservableProperty] private string _blockingBehaviourText = "Blocking behaviour";
+    [ObservableProperty] private string _blockingBehaviorText = "Blocking behaviour";
     [ObservableProperty] private string _blockEntireAppText = "Block the entire application";
-    [ObservableProperty] private string _blockKeywordOnlyText = "Block only when a keyword matches";
+    [ObservableProperty] private string _blockKeywordsOnlyText = "Block only when a keyword matches";
     [ObservableProperty] private string _previewEyebrowText = "PREVIEW";
     [ObservableProperty] private string _resetButtonText = "Reset";
     [ObservableProperty] private string _cancelButtonText = "Cancel";
@@ -42,29 +42,27 @@ public sealed partial class KeywordRulesViewModel : ObservableObject
     public KeywordRulesViewModel(LocalizationService localization)
     {
         _localization = localization;
-        _localization.LanguageChanged += (_, _) => RefreshLocalizedLabels();
         RefreshLocalizedLabels();
     }
 
-    public void RefreshLocalizedLabels()
+    private void RefreshLocalizedLabels()
     {
-        DialogTitleText = _localization.GetClean("keyword_rules_button", "Keyword rules");
-        EnableFilteringText = _localization.GetClean("keyword_enable_short", "Enable keyword filtering");
-        ReverseMatchingText = _localization.GetClean("keyword_reverse_short", "Reverse matching (allow only listed keywords)");
-        KeywordsEyebrowText = _localization.GetClean("keyword_eyebrow", "KEYWORDS");
-        KeywordPlaceholderText = _localization.GetClean("keyword_input_placeholder_short", "Add a keyword...");
-        AddKeywordButtonText = _localization.GetClean("keyword_add_short", "Add keyword");
-        BackgroundDetectionText = _localization.GetClean("keyword_background_short", "Enable background activity detection");
-        RuleOptionsEyebrowText = _localization.GetClean("keyword_options_eyebrow", "RULE OPTIONS");
-        CaseSensitiveText = _localization.GetClean("keyword_case_sensitive_checkbox", "Case-sensitive matching");
-        BlockingBehaviourText = _localization.GetClean("keyword_block_mode_title", "Blocking behaviour");
-        BlockEntireAppText = _localization.GetClean("keyword_block_mode_full_app", "Block the entire application");
-        BlockKeywordOnlyText = _localization.GetClean("keyword_block_mode_keyword_only", "Block only when a keyword matches");
-        PreviewEyebrowText = _localization.GetClean("keyword_preview_eyebrow", "PREVIEW");
-        ResetButtonText = _localization.GetClean("keyword_dialog_reset_button", "Reset");
-        CancelButtonText = _localization.GetClean("keyword_dialog_cancel_button", "Cancel");
-        SaveRulesButtonText = _localization.GetClean("keyword_save_rules_button", "Save rules");
-        OnPropertyChanged(nameof(PreviewText));
+        DialogTitleText = _localization.GetClean("keyword_modal_title", "Keyword rules");
+        EnableFilteringText = _localization.GetClean("keyword_modal_enable", "Enable keyword filtering");
+        ReverseMatchingText = _localization.GetClean("keyword_modal_reverse", "Reverse matching (allow only listed keywords)");
+        KeywordsEyebrowText = _localization.GetClean("keyword_modal_keywords", "KEYWORDS");
+        KeywordPlaceholderText = _localization.GetClean("keyword_modal_placeholder", "Add a keyword…");
+        AddKeywordButtonText = _localization.GetClean("keyword_modal_add", "Add keyword");
+        BackgroundDetectText = _localization.GetClean("keyword_modal_bg_detect", "Enable background activity detection");
+        RuleOptionsEyebrowText = _localization.GetClean("keyword_modal_rule_options", "RULE OPTIONS");
+        CaseSensitiveText = _localization.GetClean("keyword_modal_case_sensitive", "Case-sensitive matching");
+        BlockingBehaviorText = _localization.GetClean("keyword_modal_behavior", "Blocking behaviour");
+        BlockEntireAppText = _localization.GetClean("keyword_modal_block_all", "Block the entire application");
+        BlockKeywordsOnlyText = _localization.GetClean("keyword_modal_block_kw", "Block only when a keyword matches");
+        PreviewEyebrowText = _localization.GetClean("keyword_modal_preview", "PREVIEW");
+        ResetButtonText = _localization.GetClean("keyword_modal_reset", "Reset");
+        CancelButtonText = _localization.GetClean("keyword_modal_cancel", "Cancel");
+        SaveRulesButtonText = _localization.GetClean("keyword_modal_save", "Save rules");
     }
 
     public string PreviewText
@@ -73,37 +71,30 @@ public sealed partial class KeywordRulesViewModel : ObservableObject
         {
             if (!Enabled && !BackgroundDetectionEnabled)
             {
-                return _localization.GetClean(
-                    "keyword_preview_disabled_focus",
-                    "Filtering is disabled. Timer runs whenever this application is focused.");
+                return _localization.GetClean("keyword_preview_disabled", "Filtering is disabled. Timer runs whenever this application is focused.");
             }
 
             if (Enabled && Keywords.Count == 0)
             {
                 return BackgroundDetectionEnabled
-                    ? _localization.GetClean("keyword_preview_no_kw_bg", "No keywords configured  ·  Timer counts in background")
-                    : _localization.GetClean("keyword_preview_no_kw_focus", "No keywords configured  ·  Timer always runs when focused");
+                    ? _localization.GetClean("background_detection_preview_enabled", "No keywords configured  ·  Timer counts in background")
+                    : _localization.GetClean("keyword_preview_no_keywords", "No keywords configured  ·  Timer always runs when focused");
             }
 
             if (Enabled)
             {
-                var modeDesc = BlockEntireApp
+                var caseText = CaseSensitive
+                    ? _localization.GetClean("keyword_preview_case_sensitive", "case-sensitive")
+                    : _localization.GetClean("keyword_preview_case_insensitive", "case-insensitive");
+                var blockText = BlockEntireApp
                     ? _localization.GetClean("keyword_preview_blocks_entire_app", "blocks entire app")
-                    : _localization.GetClean("keyword_preview_blocks_keywords_only", "blocks matching windows only");
-                var dirDesc = ReverseMatching
-                    ? _localization.GetClean("keyword_preview_reversed_tag", "reversed matching")
-                    : _localization.GetClean("keyword_preview_standard_tag", "keyword match");
-                var bgDesc = BackgroundDetectionEnabled
-                    ? _localization.GetClean("keyword_preview_bg_tag", "  ·  BG enabled")
-                    : string.Empty;
-
+                    : _localization.GetClean("keyword_preview_blocks_keywords_only", "blocks only matching windows");
                 return _localization.FormatClean(
-                    "keyword_preview_summary_fmt",
-                    "Filtering is enabled  ·  {count} keyword(s) configured ({dir}, {mode}){bg}",
-                    ("count", Keywords.Count),
-                    ("dir", dirDesc),
-                    ("mode", modeDesc),
-                    ("bg", bgDesc));
+                    "keyword_preview_active",
+                    "Timer runs when {keyword_count} keyword(s) are detected ({case_text}). When timer expires, {block_text}.",
+                    ("keyword_count", Keywords.Count),
+                    ("case_text", caseText),
+                    ("block_text", blockText));
             }
 
             return _localization.GetClean("background_detection_preview_enabled", "Background activity detection is enabled.");
@@ -113,6 +104,7 @@ public sealed partial class KeywordRulesViewModel : ObservableObject
     public void Load(string appName, KeywordRuleConfig? keywordConfig, BackgroundDetectionConfig? backgroundConfig)
     {
         RefreshLocalizedLabels();
+
         AppName = appName;
         var clean = appName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
             ? appName[..^4]
@@ -158,8 +150,8 @@ public sealed partial class KeywordRulesViewModel : ObservableObject
         if (Keywords.Any(k => string.Equals(k, trimmed, StringComparison.OrdinalIgnoreCase)))
         {
             DuplicateNotice = _localization.FormatClean(
-                "keyword_duplicate_fmt",
-                "'{keyword}' is already in the keyword list.",
+                "keyword_dialog_duplicate_keyword_message",
+                "The keyword '{keyword}' is already in the list.",
                 ("keyword", trimmed));
             return;
         }

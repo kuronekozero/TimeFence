@@ -1,22 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ensureLanguageLoaded } from '../hooks/useTranslations';
 import type { AppSettings, LanguageCode } from '../types';
-import { hashPasswordSha256 } from '../utils/formatters';
-
-type TranslateFn = (
-  key: string,
-  fallback?: string,
-  params?: Record<string, string | number>
-) => string;
+import { cleanTranslationText, hashPasswordSha256 } from '../utils/formatters';
 
 interface SettingsViewProps {
   settings: AppSettings;
   onSaveSettings: (newSettings: Partial<AppSettings>) => Promise<void> | void;
-  onPreviewSettings: (partial: {
-    language?: LanguageCode;
-    dark_mode_enabled?: boolean;
-  }) => void;
-  onExportConfiguration: () => void;
-  onImportConfiguration: (rawJson: string) => void;
+  onToggleDarkMode: (enabled: boolean) => void;
+  onExportConfig: () => void;
+  onImportConfig: (rawJson: string) => void;
   onDirtyChange: (isDirty: boolean) => void;
   saveActionRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
   onShowAlert: (
@@ -29,7 +21,7 @@ interface SettingsViewProps {
     prompt: string,
     onSuccess: () => void
   ) => void;
-  tc: TranslateFn;
+  tClean: (key: string, params?: Record<string, string | number>) => string;
 }
 
 const LANGUAGE_OPTIONS: { code: LanguageCode; label: string }[] = [
@@ -55,7 +47,7 @@ const FluentSwitch: React.FC<{
     aria-label={ariaLabel}
     onClick={() => onChange(!checked)}
     className={`relative w-[38px] h-[20px] rounded-full transition-colors shrink-0 cursor-pointer ${
-      checked ? 'bg-[#2563EB]' : 'bg-[#CBD5E1]'
+      checked ? 'bg-[#2563EB]' : 'bg-[#D0D5DD] dark:bg-[#475569]'
     }`}
   >
     <span
@@ -69,24 +61,24 @@ const FluentSwitch: React.FC<{
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   onSaveSettings,
-  onPreviewSettings,
-  onExportConfiguration,
-  onImportConfiguration,
+  onToggleDarkMode,
+  onExportConfig,
+  onImportConfig,
   onDirtyChange,
   saveActionRef,
   onShowAlert,
   onRequestPassword,
-  tc,
+  tClean,
 }) => {
   const [notificationsEnabled, setNotificationsEnabled] = useState(
     settings.notifications_enabled
   );
   const [warningWidgetEnabled, setWarningWidgetEnabled] = useState(
-    settings.warning_widget_enabled ?? true
+    settings.warning_widget_enabled
   );
   const [soundEnabled, setSoundEnabled] = useState(settings.sound_enabled);
   const [darkModeEnabled, setDarkModeEnabled] = useState(
-    settings.dark_mode_enabled ?? false
+    settings.dark_mode_enabled
   );
   const [notificationTimes, setNotificationTimes] = useState<string[]>(
     settings.notification_times.map(String)
@@ -130,13 +122,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const [addingTime, setAddingTime] = useState(false);
   const [newTimeInput, setNewTimeInput] = useState('1');
-  const importFileRef = useRef<HTMLInputElement | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setNotificationsEnabled(settings.notifications_enabled);
-    setWarningWidgetEnabled(settings.warning_widget_enabled ?? true);
+    setWarningWidgetEnabled(settings.warning_widget_enabled);
     setSoundEnabled(settings.sound_enabled);
-    setDarkModeEnabled(settings.dark_mode_enabled ?? false);
+    setDarkModeEnabled(settings.dark_mode_enabled);
     setNotificationTimes(
       (settings.notification_times.length > 0
         ? settings.notification_times
@@ -166,11 +158,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     async (overrideHash?: string | null, silent = false): Promise<boolean> => {
       if (notificationTimes.length === 0) {
         onShowAlert(
-          tc('error_invalid_input_title', 'Invalid input'),
-          tc(
-            'settings_err_min_one_warning',
-            'At least one warning time must be specified.'
-          ),
+          tClean('error_invalid_input_title'),
+          tClean('error_notification_time_required'),
           'error'
         );
         return false;
@@ -180,23 +169,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       for (const raw of notificationTimes) {
         if (!/^\d+$/.test(raw.trim())) {
           onShowAlert(
-            tc('error_invalid_input_title', 'Invalid input'),
-            tc(
-              'settings_err_warning_range',
-              'Warning time must be a whole number between 1 and 1440 minutes.'
-            ),
+            tClean('error_invalid_input_title'),
+            tClean('error_notification_times_numbers'),
             'error'
           );
           return false;
         }
         const n = parseInt(raw.trim(), 10);
-        if (n < 1 || n > 1440) {
+        if (n < 1) {
           onShowAlert(
-            tc('error_invalid_input_title', 'Invalid input'),
-            tc(
-              'settings_err_warning_range',
-              'Warning time must be a whole number between 1 and 1440 minutes.'
-            ),
+            tClean('error_invalid_input_title'),
+            tClean('error_notification_times_positive'),
             'error'
           );
           return false;
@@ -211,11 +194,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         !/^\d+$/.test(delayDuration.trim())
       ) {
         onShowAlert(
-          tc('error_invalid_input_title', 'Invalid input'),
-          tc(
-            'error_numbers_only',
-            'Timeout, hour, and minute must be whole numbers.'
-          ),
+          tClean('error_invalid_input_title'),
+          tClean('error_numbers_only'),
           'error'
         );
         return false;
@@ -225,11 +205,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       const resetM = parseInt(dailyResetMinute.trim(), 10);
       if (resetH < 0 || resetH > 23 || resetM < 0 || resetM > 59) {
         onShowAlert(
-          tc('error_invalid_time_title', 'Invalid time'),
-          tc(
-            'settings_err_reset_format',
-            'Daily reset time must use 24-hour HH:MM format (e.g., 00:00).'
-          ),
+          tClean('error_invalid_time_title'),
+          tClean('error_invalid_time_format'),
           'error'
         );
         return false;
@@ -246,11 +223,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         if (wantsNewPassword) {
           if (!newPassword || !confirmPassword) {
             onShowAlert(
-              tc('error_password_title', 'Password error'),
-              tc(
-                'settings_err_password_req',
-                'Please enter and confirm a password to enable protection.'
-              ),
+              tClean('error_password_title'),
+              tClean('error_password_empty'),
               'error'
             );
             setShowPasswordDrawer(true);
@@ -258,11 +232,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           }
           if (newPassword !== confirmPassword) {
             onShowAlert(
-              tc('error_password_title', 'Password error'),
-              tc(
-                'settings_err_password_mismatch',
-                'New password and confirmation do not match.'
-              ),
+              tClean('error_password_title'),
+              tClean('error_password_mismatch'),
               'error'
             );
             setShowPasswordDrawer(true);
@@ -273,6 +244,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       } else {
         finalHash = null;
       }
+
+      const targetDict = await ensureLanguageLoaded(language);
 
       await onSaveSettings({
         notifications_enabled: notificationsEnabled,
@@ -298,8 +271,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       onDirtyChange(false);
       if (!silent) {
         onShowAlert(
-          tc('configuration_saved', 'Settings saved'),
-          tc('settings_saved_success', 'Settings saved successfully.'),
+          cleanTranslationText(targetDict['nav_settings'] || tClean('nav_settings')),
+          cleanTranslationText(
+            targetDict['settings_saved_success'] || tClean('settings_saved_success')
+          ),
           'info'
         );
       }
@@ -328,7 +303,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       settings.hashed_password,
       settings.password_enabled,
       soundEnabled,
-      tc,
+      tClean,
       warningWidgetEnabled,
       watchdogEnabled,
     ]
@@ -348,11 +323,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleSaveClick = () => {
     if (settings.password_enabled && !passwordEnabled) {
       onRequestPassword(
-        tc('unlock_title_default', 'Unlock ActivityBlocker'),
-        tc(
-          'unlock_prompt_disable_pw',
-          'Enter your current password to disable protection.'
-        ),
+        tClean('unlock_title'),
+        tClean('disable_password_prompt'),
         () => {
           void performSave(null);
         }
@@ -364,7 +336,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleConfirmAddTime = () => {
     const parsed = parseInt(newTimeInput.trim(), 10);
-    if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 1440) {
+    if (!Number.isNaN(parsed) && parsed >= 1) {
       if (!notificationTimes.includes(String(parsed))) {
         setNotificationTimes((prev) => [...prev, String(parsed)]);
         markDirty();
@@ -374,52 +346,95 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setNewTimeInput('1');
   };
 
-  const handleImportFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onImportConfiguration(reader.result);
-      }
-    };
-    reader.readAsText(file);
+    if (file) {
+      const text = await file.text();
+      onImportConfig(text);
+    }
     e.target.value = '';
   };
 
-  const minShort = tc('min_short', 'min');
-  const secShort = tc('sec_short', 'sec');
-  const formattedResetTime = `${dailyResetHour.padStart(2, '0')}:${dailyResetMinute.padStart(2, '0')}`;
+  const secUnit = tClean('settings_sec_unit');
+  const minUnit = tClean('settings_min_unit');
 
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* Page Header */}
       <div className="mb-5 shrink-0">
-        <h1 className="text-[28px] font-bold text-[#182230] leading-tight">
-          {tc('nav_settings', 'Settings')}
+        <h1 className="text-[28px] font-bold text-[#182230] dark:text-[#F1F5F9] leading-tight">
+          {tClean('settings_title')}
         </h1>
-        <p className="text-[14px] text-[#667085] mt-1">
-          {tc(
-            'settings_subtitle',
-            'Configure monitoring, warnings, protection and application behaviour.'
-          )}
+        <p className="text-[14px] text-[#667085] dark:text-[#94A3B8] mt-1">
+          {tClean('settings_subtitle')}
         </p>
       </div>
 
       {/* Scrollable 2-Column Card Grid */}
       <div className="flex-1 overflow-y-auto pr-1 space-y-4">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-          {/* 1. Notifications Master Switch */}
-          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
+          {/* 1. Dark Mode (Instant toggle) */}
+          <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[14px] font-semibold text-[#182230]">
-                {tc('notifications_card_title', 'Notifications')}
+              <div className="text-[14px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
+                {tClean('settings_dark_mode_title')}
               </div>
-              <div className="text-[11px] text-[#667085] mt-0.5">
-                {tc(
-                  'notifications_card_subtitle_short',
-                  'Master toggle for time-limit warnings before blocking'
-                )}
+              <div className="text-[11px] text-[#667085] dark:text-[#94A3B8] mt-0.5">
+                {tClean('settings_dark_mode_desc')}
+              </div>
+            </div>
+            <FluentSwitch
+              checked={darkModeEnabled}
+              onChange={(next) => {
+                setDarkModeEnabled(next);
+                onToggleDarkMode(next);
+              }}
+              ariaLabel={tClean('settings_dark_mode_title')}
+            />
+          </div>
+
+          {/* 2. Language */}
+          <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[14px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
+                {tClean('settings_language_title')}
+              </div>
+              <div className="text-[11px] text-[#667085] dark:text-[#94A3B8] mt-0.5">
+                {tClean('settings_language_desc')}
+              </div>
+            </div>
+            <div className="relative">
+              <select
+                aria-label={tClean('settings_language_title')}
+                value={language}
+                onChange={(e) => {
+                  const nextLang = e.target.value as LanguageCode;
+                  setLanguage(nextLang);
+                  void ensureLanguageLoaded(nextLang);
+                  markDirty();
+                }}
+                className="h-8 pl-3 pr-7 rounded-[6px] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] text-[12px] font-medium text-[#344054] dark:text-[#F1F5F9] appearance-none cursor-pointer focus:outline-none focus:border-[#2563EB]"
+              >
+                {LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-[#667085] dark:text-[#94A3B8]">
+                ⌄
+              </span>
+            </div>
+          </div>
+
+          {/* 3. Notifications master */}
+          <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[14px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
+                {tClean('settings_notifications_title')}
+              </div>
+              <div className="text-[11px] text-[#667085] dark:text-[#94A3B8] mt-0.5">
+                {tClean('settings_notifications_desc')}
               </div>
             </div>
             <FluentSwitch
@@ -428,28 +443,64 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 setNotificationsEnabled(next);
                 markDirty();
               }}
-              ariaLabel={tc('notifications_card_title', 'Notifications')}
+              ariaLabel={tClean('settings_notifications_title')}
             />
           </div>
 
-          {/* 2. AFK detection */}
-          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[14px] font-semibold text-[#182230]">
-                {tc('afk_card_title', 'AFK detection')}
+          {/* 4. Warning popup widget (Independent) */}
+          <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[14px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
+                {tClean('settings_warning_widget_title')}
               </div>
-              <div className="text-[11px] text-[#667085] mt-0.5">
-                {tc(
-                  'afk_subtitle_fmt',
-                  `Pause usage when the PC is idle · ${afkTimeout || '60'} sec`,
-                  { sec: afkTimeout || '60' }
-                )}
+              <div className="text-[11px] text-[#667085] dark:text-[#94A3B8] mt-0.5">
+                {tClean('settings_warning_widget_desc')}
+              </div>
+            </div>
+            <FluentSwitch
+              checked={warningWidgetEnabled}
+              onChange={(next) => {
+                setWarningWidgetEnabled(next);
+                markDirty();
+              }}
+              ariaLabel={tClean('settings_warning_widget_title')}
+            />
+          </div>
+
+          {/* 5. Notification sound (Independent) */}
+          <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[14px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
+                {tClean('settings_sound_title')}
+              </div>
+              <div className="text-[11px] text-[#667085] dark:text-[#94A3B8] mt-0.5">
+                {tClean('settings_sound_desc')}
+              </div>
+            </div>
+            <FluentSwitch
+              checked={soundEnabled}
+              onChange={(next) => {
+                setSoundEnabled(next);
+                markDirty();
+              }}
+              ariaLabel={tClean('settings_sound_title')}
+            />
+          </div>
+
+          {/* 6. AFK detection */}
+          <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[14px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
+                {tClean('settings_afk_title')}
+              </div>
+              <div className="text-[11px] text-[#667085] dark:text-[#94A3B8] mt-0.5">
+                {tClean('settings_afk_desc')} · {afkTimeout || '60'} {secUnit}
               </div>
             </div>
             <div className="flex items-center gap-2.5 shrink-0">
-              <div className="flex items-center bg-[#F8FAFC] border border-[#E4E7EC] rounded-full px-2.5 h-6 text-[11px] font-semibold text-[#344054]">
+              <div className="flex items-center bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] rounded-full px-2.5 h-6 text-[11px] font-semibold text-[#344054] dark:text-[#E2E8F0]">
                 <input
-                  aria-label={tc('afk_card_title', 'AFK timeout seconds')}
+                  aria-label="AFK timeout seconds"
                   type="text"
                   inputMode="numeric"
                   value={afkTimeout}
@@ -459,7 +510,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }}
                   className="w-8 bg-transparent text-center focus:outline-none"
                 />
-                <span>{secShort}</span>
+                <span>{secUnit}</span>
               </div>
               <FluentSwitch
                 checked={afkEnabled}
@@ -467,142 +518,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   setAfkEnabled(next);
                   markDirty();
                 }}
-                ariaLabel={tc('afk_card_title', 'AFK detection')}
+                ariaLabel={tClean('settings_afk_title')}
               />
             </div>
           </div>
 
-          {/* 3. Notification warning widget (independent toggle) */}
-          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
-            <div>
-              <div className="text-[14px] font-semibold text-[#182230]">
-                {tc('warning_widget_card_title', 'Notification warning widget')}
-              </div>
-              <div className="text-[11px] text-[#667085] mt-0.5">
-                {tc(
-                  'warning_widget_card_subtitle',
-                  'Show the floating warning card on screen before blocking'
-                )}
-              </div>
-            </div>
-            <FluentSwitch
-              checked={warningWidgetEnabled}
-              onChange={(next) => {
-                setWarningWidgetEnabled(next);
-                markDirty();
-              }}
-              ariaLabel={tc(
-                'warning_widget_card_title',
-                'Notification warning widget'
-              )}
-            />
-          </div>
-
-          {/* 4. Notification sound (independent toggle) */}
-          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
-            <div>
-              <div className="text-[14px] font-semibold text-[#182230]">
-                {tc('sound_card_title', 'Notification sound')}
-              </div>
-              <div className="text-[11px] text-[#667085] mt-0.5">
-                {tc(
-                  'sound_card_subtitle',
-                  'Play a sound when a warning triggers'
-                )}
-              </div>
-            </div>
-            <FluentSwitch
-              checked={soundEnabled}
-              onChange={(next) => {
-                setSoundEnabled(next);
-                markDirty();
-              }}
-              ariaLabel={tc('sound_card_title', 'Notification sound')}
-            />
-          </div>
-
-          {/* 5. Dark mode (instant conversion) */}
-          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
-            <div>
-              <div className="text-[14px] font-semibold text-[#182230]">
-                {tc('dark_mode_card_title', 'Dark mode')}
-              </div>
-              <div className="text-[11px] text-[#667085] mt-0.5">
-                {tc(
-                  'dark_mode_card_subtitle',
-                  'Switch between light and dark interface themes'
-                )}
-              </div>
-            </div>
-            <FluentSwitch
-              checked={darkModeEnabled}
-              onChange={(next) => {
-                setDarkModeEnabled(next);
-                onPreviewSettings({ language, dark_mode_enabled: next });
-                markDirty();
-              }}
-              ariaLabel={tc('dark_mode_card_title', 'Dark mode')}
-            />
-          </div>
-
-          {/* 6. Language (instant conversion) */}
-          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
-            <div>
-              <div className="text-[14px] font-semibold text-[#182230]">
-                {tc('language_settings_title', 'Language')}
-              </div>
-              <div className="text-[11px] text-[#667085] mt-0.5">
-                {tc(
-                  'language_settings_subtitle_short',
-                  'Choose the interface language'
-                )}
-              </div>
-            </div>
-            <div className="relative">
-              <select
-                aria-label={tc('language_settings_title', 'Language')}
-                value={language}
-                onChange={(e) => {
-                  const nextLang = e.target.value as LanguageCode;
-                  setLanguage(nextLang);
-                  onPreviewSettings({
-                    language: nextLang,
-                    dark_mode_enabled: darkModeEnabled,
-                  });
-                  markDirty();
-                }}
-                className="h-8 pl-3 pr-7 rounded-[6px] bg-[#F8FAFC] border border-[#E4E7EC] text-[12px] font-medium text-[#344054] appearance-none cursor-pointer focus:outline-none focus:border-[#2563EB]"
-              >
-                {LANGUAGE_OPTIONS.map((opt) => (
-                  <option key={opt.code} value={opt.code}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-[#667085]">
-                ⌄
-              </span>
-            </div>
-          </div>
-
           {/* 7. Daily reset */}
-          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-3">
+          <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[14px] font-semibold text-[#182230]">
-                {tc('daily_reset_card_title', 'Daily reset')}
+              <div className="text-[14px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
+                {tClean('settings_daily_reset_title')}
               </div>
-              <div className="text-[11px] text-[#667085] mt-0.5">
-                {tc(
-                  'daily_reset_subtitle_fmt',
-                  `Reset usage counters every day · ${formattedResetTime}`,
-                  { time: formattedResetTime }
-                )}
+              <div className="text-[11px] text-[#667085] dark:text-[#94A3B8] mt-0.5">
+                {tClean('settings_daily_reset_desc')} ·{' '}
+                {dailyResetHour.padStart(2, '0')}:
+                {dailyResetMinute.padStart(2, '0')}
               </div>
             </div>
             <div className="flex items-center gap-2.5 shrink-0">
-              <div className="flex items-center bg-[#F8FAFC] border border-[#E4E7EC] rounded-full px-2.5 h-6 text-[11px] font-semibold text-[#344054]">
+              <div className="flex items-center bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] rounded-full px-2.5 h-6 text-[11px] font-semibold text-[#344054] dark:text-[#E2E8F0]">
                 <input
-                  aria-label={tc('daily_reset_time_label', 'Daily reset hour')}
+                  aria-label="Daily reset hour"
                   type="text"
                   inputMode="numeric"
                   value={dailyResetHour}
@@ -614,7 +550,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 />
                 <span>:</span>
                 <input
-                  aria-label={tc('daily_reset_time_label', 'Daily reset minute')}
+                  aria-label="Daily reset minute"
                   type="text"
                   inputMode="numeric"
                   value={dailyResetMinute}
@@ -631,41 +567,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   setDailyResetEnabled(next);
                   markDirty();
                 }}
-                ariaLabel={tc('daily_reset_card_title', 'Daily reset')}
+                ariaLabel={tClean('settings_daily_reset_title')}
               />
             </div>
           </div>
 
           {/* 8. Password protection */}
-          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5">
+          <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] px-4 py-3.5">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <div className="text-[14px] font-semibold text-[#182230]">
-                  {tc('global_password_card_title', 'Password protection')}
+                <div className="text-[14px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
+                  {tClean('settings_password_title')}
                 </div>
-                <div className="text-[11px] text-[#667085] mt-0.5">
-                  {tc(
-                    'password_card_subtitle_short',
-                    'Require a password to open the app'
-                  )}
+                <div className="text-[11px] text-[#667085] dark:text-[#94A3B8] mt-0.5">
+                  {tClean('settings_password_desc')}
                   {passwordEnabled
-                    ? ` · ${tc('watchdog_badge_enabled', 'Enabled')}`
+                    ? ` · ${tClean('settings_watchdog_enabled')}`
                     : ''}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowPasswordDrawer((v) => !v)}
-                className="text-[12px] font-semibold text-[#2563EB] hover:underline cursor-pointer shrink-0"
+                className="text-[12px] font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline cursor-pointer shrink-0"
               >
                 {showPasswordDrawer
-                  ? tc('hide_button', 'Hide')
-                  : tc('manage_button', 'Manage')}
+                  ? tClean('settings_hide')
+                  : tClean('settings_manage')}
               </button>
             </div>
 
             {showPasswordDrawer && (
-              <div className="mt-3 pt-3 border-t border-[#EEF1F5] space-y-2.5">
+              <div className="mt-3 pt-3 border-t border-[#EEF1F5] dark:border-[#334155] space-y-2.5">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
@@ -676,17 +609,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }}
                     className="w-4 h-4 rounded accent-[#2563EB] cursor-pointer"
                   />
-                  <span className="text-[12px] font-medium text-[#344054]">
-                    {tc(
-                      'enable_password_lock_short',
-                      'Enable global password protection'
-                    )}
+                  <span className="text-[12px] font-medium text-[#344054] dark:text-[#E2E8F0]">
+                    {tClean('settings_password_enable_cb')}
                   </span>
                 </label>
 
                 {passwordEnabled && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div className="flex items-center bg-[#F8FAFC] border border-[#E4E7EC] rounded-[6px] px-2.5 h-8">
+                    <div className="flex items-center bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] rounded-[6px] px-2.5 h-8">
                       <input
                         type={showNewPw ? 'text' : 'password'}
                         value={newPassword}
@@ -694,20 +624,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           setNewPassword(e.target.value);
                           markDirty();
                         }}
-                        placeholder={tc(
-                          'new_password_placeholder',
-                          'Enter new password'
-                        )}
-                        className="w-full bg-transparent text-[12px] text-[#182230] focus:outline-none"
+                        placeholder={tClean('settings_password_new_ph')}
+                        className="w-full bg-transparent text-[12px] text-[#182230] dark:text-[#F1F5F9] focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => setShowNewPw((v) => !v)}
-                        className="text-[11px] text-[#667085] ml-1 cursor-pointer"
+                        className="text-[11px] text-[#667085] dark:text-[#94A3B8] ml-1 cursor-pointer"
                       >
-                        {showNewPw
-                          ? tc('hide_button', 'Hide')
-                          : tc('show_button', 'Show')}
+                        {showNewPw ? 'Hide' : 'Show'}
                       </button>
                     </div>
                     <input
@@ -717,11 +642,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         setConfirmPassword(e.target.value);
                         markDirty();
                       }}
-                      placeholder={tc(
-                        'confirm_password_placeholder',
-                        'Confirm new password'
-                      )}
-                      className="bg-[#F8FAFC] border border-[#E4E7EC] rounded-[6px] px-2.5 h-8 text-[12px] text-[#182230] focus:outline-none"
+                      placeholder={tClean('settings_password_confirm_ph')}
+                      className="bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] rounded-[6px] px-2.5 h-8 text-[12px] text-[#182230] dark:text-[#F1F5F9] focus:outline-none"
                     />
                   </div>
                 )}
@@ -730,16 +652,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {/* 9. Start with Windows */}
-          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
+          <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[14px] font-semibold text-[#182230]">
-                {tc('autostart_card_title', 'Start with Windows')}
+              <div className="text-[14px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
+                {tClean('settings_autostart_title')}
               </div>
-              <div className="text-[11px] text-[#667085] mt-0.5">
-                {tc(
-                  'autostart_subtitle_short',
-                  'Launch ActivityBlocker at sign-in'
-                )}
+              <div className="text-[11px] text-[#667085] dark:text-[#94A3B8] mt-0.5">
+                {tClean('settings_autostart_desc')}
               </div>
             </div>
             <FluentSwitch
@@ -748,21 +667,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 setAutostartEnabled(next);
                 markDirty();
               }}
-              ariaLabel={tc('autostart_card_title', 'Start with Windows')}
+              ariaLabel={tClean('settings_autostart_title')}
             />
           </div>
 
           {/* 10. Run in background */}
-          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
+          <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[14px] font-semibold text-[#182230]">
-                {tc('background_run_card_title', 'Run in background')}
+              <div className="text-[14px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
+                {tClean('settings_background_title')}
               </div>
-              <div className="text-[11px] text-[#667085] mt-0.5">
-                {tc(
-                  'background_run_subtitle_short',
-                  'Keep monitoring when the window is closed'
-                )}
+              <div className="text-[11px] text-[#667085] dark:text-[#94A3B8] mt-0.5">
+                {tClean('settings_background_desc')}
               </div>
             </div>
             <FluentSwitch
@@ -771,34 +687,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 setBackgroundRunEnabled(next);
                 markDirty();
               }}
-              ariaLabel={tc('background_run_card_title', 'Run in background')}
+              ariaLabel={tClean('settings_background_title')}
             />
           </div>
 
           {/* 11. Watchdog protection */}
-          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
+          <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[14px] font-semibold text-[#182230]">
-                {tc('watchdog_card_title', 'Watchdog protection')}
+              <div className="text-[14px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
+                {tClean('settings_watchdog_title')}
               </div>
-              <div className="text-[11px] text-[#667085] mt-0.5">
-                {tc(
-                  'watchdog_subtitle_short',
-                  'Restart monitoring if it stops unexpectedly'
-                )}
+              <div className="text-[11px] text-[#667085] dark:text-[#94A3B8] mt-0.5">
+                {tClean('settings_watchdog_desc')}
               </div>
             </div>
             <div className="flex items-center gap-2.5 shrink-0">
               <span
                 className={`px-3 py-0.5 rounded-full text-[10px] font-semibold ${
                   watchdogEnabled
-                    ? 'bg-[#ECFDF3] text-[#16865C]'
-                    : 'bg-[#F8FAFC] text-[#667085] border border-[#E4E7EC]'
+                    ? 'bg-[#ECFDF3] dark:bg-[#064E3B] text-[#16865C] dark:text-[#34D399]'
+                    : 'bg-[#F8FAFC] dark:bg-[#0F172A] text-[#667085] dark:text-[#94A3B8] border border-[#E4E7EC] dark:border-[#334155]'
                 }`}
               >
                 {watchdogEnabled
-                  ? tc('watchdog_badge_running', 'Running')
-                  : tc('watchdog_badge_stopped', 'Stopped')}
+                  ? tClean('settings_watchdog_running')
+                  : tClean('settings_watchdog_stopped')}
               </span>
               <FluentSwitch
                 checked={watchdogEnabled}
@@ -806,29 +719,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   setWatchdogEnabled(next);
                   markDirty();
                 }}
-                ariaLabel={tc('watchdog_card_title', 'Watchdog protection')}
+                ariaLabel={tClean('settings_watchdog_title')}
               />
             </div>
           </div>
 
           {/* 12. Blocking delay */}
-          <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-3">
+          <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] px-4 py-3.5 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[14px] font-semibold text-[#182230]">
-                {tc('delay_card_title', 'Blocking delay')}
+              <div className="text-[14px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
+                {tClean('settings_delay_title')}
               </div>
-              <div className="text-[11px] text-[#667085] mt-0.5">
-                {tc(
-                  'delay_subtitle_fmt',
-                  `Add a short pause before an app is blocked · ${delayDuration || '60'} sec`,
-                  { sec: delayDuration || '60' }
-                )}
+              <div className="text-[11px] text-[#667085] dark:text-[#94A3B8] mt-0.5">
+                {tClean('settings_delay_desc')} · {delayDuration || '60'}{' '}
+                {secUnit}
               </div>
             </div>
             <div className="flex items-center gap-2.5 shrink-0">
-              <div className="flex items-center bg-[#F8FAFC] border border-[#E4E7EC] rounded-full px-2.5 h-6 text-[11px] font-semibold text-[#344054]">
+              <div className="flex items-center bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] rounded-full px-2.5 h-6 text-[11px] font-semibold text-[#344054] dark:text-[#E2E8F0]">
                 <input
-                  aria-label={tc('delay_card_title', 'Blocking delay seconds')}
+                  aria-label="Blocking delay seconds"
                   type="text"
                   inputMode="numeric"
                   value={delayDuration}
@@ -838,7 +748,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }}
                   className="w-8 bg-transparent text-center focus:outline-none"
                 />
-                <span>{secShort}</span>
+                <span>{secUnit}</span>
               </div>
               <FluentSwitch
                 checked={delayEnabled}
@@ -846,7 +756,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   setDelayEnabled(next);
                   markDirty();
                 }}
-                ariaLabel={tc('delay_card_title', 'Blocking delay')}
+                ariaLabel={tClean('settings_delay_title')}
               />
             </div>
           </div>
@@ -854,22 +764,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         {/* Full-Width Warning Times Strip */}
         <div
-          className={`bg-[#F8FAFC] border border-[#E4E7EC] rounded-[8px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 ${
+          className={`bg-[#F8FAFC] dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[8px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 ${
             !notificationsEnabled ? 'opacity-50 pointer-events-none' : ''
           }`}
         >
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-[12px] font-semibold text-[#344054] mr-1">
-              {tc('warning_times_short', 'Warning times')}
+            <span className="text-[12px] font-semibold text-[#344054] dark:text-[#E2E8F0] mr-1">
+              {tClean('settings_warning_times')}
             </span>
 
             {notificationTimes.map((val, idx) => (
               <span
                 key={`${val}-${idx}`}
-                className="inline-flex items-center gap-1.5 bg-white border border-[#E4E7EC] rounded-full px-3 h-[26px] text-[11px] font-semibold text-[#344054]"
+                className="inline-flex items-center gap-1.5 bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] rounded-full px-3 h-[26px] text-[11px] font-semibold text-[#344054] dark:text-[#E2E8F0]"
               >
                 <span>
-                  {val} {minShort}
+                  {val} {minUnit}
                 </span>
                 {notificationTimes.length > 1 && (
                   <button
@@ -880,8 +790,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       );
                       markDirty();
                     }}
-                    className="text-[#667085] hover:text-[#D92D20] cursor-pointer"
-                    aria-label={`${tc('remove_button', 'Remove')} ${val} ${minShort}`}
+                    className="text-[#667085] dark:text-[#94A3B8] hover:text-[#D92D20] cursor-pointer"
                   >
                     ×
                   </button>
@@ -896,90 +805,86 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   inputMode="numeric"
                   value={newTimeInput}
                   onChange={(e) => setNewTimeInput(e.target.value)}
-                  className="w-12 h-7 px-2 rounded-[6px] bg-white border border-[#2563EB] text-center text-[12px] text-[#182230] focus:outline-none"
+                  className="w-12 h-7 px-2 rounded-[6px] bg-white dark:bg-[#0F172A] border border-[#2563EB] text-center text-[12px] text-[#182230] dark:text-[#F1F5F9] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleConfirmAddTime}
                   className="px-2.5 h-7 rounded-[6px] bg-[#2563EB] text-white text-[11px] font-semibold cursor-pointer"
                 >
-                  {tc('keyword_add_button', 'Add')}
+                  {tClean('keyword_add_button')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setAddingTime(false)}
-                  className="px-2 h-7 text-[11px] text-[#667085] cursor-pointer"
+                  className="px-2 h-7 text-[11px] text-[#667085] dark:text-[#94A3B8] cursor-pointer"
                 >
-                  {tc('cancel_button', 'Cancel')}
+                  {tClean('scheduler_cancel')}
                 </button>
               </div>
             ) : (
               <button
                 type="button"
                 onClick={() => setAddingTime(true)}
-                className="px-3 h-7 rounded-[8px] bg-white border border-[#BFD3FF] text-[#2563EB] hover:bg-[#EFF6FF] font-semibold text-[11px] transition-colors cursor-pointer"
+                className="px-3 h-7 rounded-[8px] bg-white dark:bg-[#0F172A] border border-[#BFD3FF] dark:border-[#3B82F6]/50 text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#EFF6FF] dark:hover:bg-[#1E3A8A]/40 font-semibold text-[11px] transition-colors cursor-pointer"
               >
-                {tc('add_time_button', '+ Add time')}
+                {tClean('settings_add_time')}
               </button>
             )}
           </div>
 
-          <span className="text-[11px] text-[#667085]">
-            {tc('changes_saved_together', 'Changes are saved together.')}
+          <span className="text-[11px] text-[#667085] dark:text-[#94A3B8]">
+            {tClean('settings_changes_saved_together')}
           </span>
         </div>
 
-        {/* Full-Width Export & Import Configuration Card */}
-        <div className="bg-white border border-[#E4E7EC] rounded-[9px] px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0 flex-1">
-            <div className="text-[14px] font-semibold text-[#182230]">
-              {tc('backup_card_title', 'Configuration backup & transfer')}
+        {/* One-Click Configuration Export & Import Card */}
+        <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="text-[14px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
+              {tClean('settings_backup_title')}
             </div>
-            <div className="text-[11px] text-[#667085] mt-0.5">
-              {tc(
-                'backup_card_subtitle',
-                'Export all settings, app limits, keyword rules, and schedules to a file, or import them on another PC.'
-              )}
+            <div className="text-[11px] text-[#667085] dark:text-[#94A3B8] mt-0.5">
+              {tClean('settings_backup_desc')}
             </div>
           </div>
 
-          <input
-            ref={importFileRef}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            onChange={handleImportFileChange}
-          />
-
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={handleImportFile}
+            />
             <button
               type="button"
-              onClick={onExportConfiguration}
-              className="px-4 h-9 rounded-[8px] bg-white border border-[#BFD3FF] text-[#2563EB] hover:bg-[#EFF6FF] font-semibold text-[12px] transition-colors cursor-pointer"
+              onClick={onExportConfig}
+              className="px-4 h-8 rounded-[8px] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] hover:bg-[#EEF2F6] dark:hover:bg-[#334155] text-[#344054] dark:text-[#E2E8F0] font-semibold text-[12px] transition-colors cursor-pointer"
             >
-              {tc('backup_export_button', 'Export configuration')}
+              {tClean('settings_export_config')}
             </button>
             <button
               type="button"
-              onClick={() => importFileRef.current?.click()}
-              className="px-4 h-9 rounded-[8px] bg-[#F8FAFC] border border-[#E4E7EC] hover:bg-[#EEF2F6] text-[#344054] font-semibold text-[12px] transition-colors cursor-pointer"
+              onClick={() => importInputRef.current?.click()}
+              className="px-4 h-8 rounded-[8px] bg-white dark:bg-[#0F172A] border border-[#BFD3FF] dark:border-[#3B82F6]/50 hover:bg-[#EFF6FF] dark:hover:bg-[#1E3A8A]/40 text-[#2563EB] dark:text-[#60A5FA] font-semibold text-[12px] transition-colors cursor-pointer"
             >
-              {tc('backup_import_button', 'Import configuration')}
+              {tClean('settings_import_config')}
             </button>
           </div>
         </div>
 
         {/* Footer Save Row */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1 pb-2">
-          <span className="text-[11px] text-[#98A2B3]">
-            {tc('changes_saved_together', 'Changes are saved together.')}
+          <span className="text-[11px] text-[#98A2B3] dark:text-[#64748B]">
+            {tClean('settings_changes_saved_together')}
           </span>
           <button
             type="button"
             onClick={handleSaveClick}
             className="px-8 h-[38px] rounded-[8px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[13px] transition-colors cursor-pointer"
           >
-            {tc('save_settings_button', 'Save settings')}
+            {tClean('save_settings_button')}
           </button>
         </div>
       </div>

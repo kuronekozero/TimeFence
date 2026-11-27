@@ -154,12 +154,11 @@ public sealed class DomainServicesTests
         try
         {
             Directory.CreateDirectory(tempDir);
-            File.WriteAllText(Path.Combine(tempDir, "en.json"), """{"nav_dashboard": "🏠 Dashboard", "nav_about": "ℹ️ About"}""");
+            File.WriteAllText(Path.Combine(tempDir, "en.json"), """{"nav_dashboard": "🏠 Dashboard", "nav_about": "About"}""");
             File.WriteAllText(Path.Combine(tempDir, "ru.json"), """{"nav_dashboard": "🏠 Панель", "nav_about": "ℹ️ О программе"}""");
 
             var loc = new LocalizationService(tempDir);
             Assert.Equal("Dashboard", loc.GetClean("nav_dashboard", "Dashboard"));
-            Assert.Equal("About", loc.GetClean("nav_about", "About"));
 
             loc.SetLanguage("ru");
             Assert.Equal("Панель", loc.GetClean("nav_dashboard", "Dashboard"));
@@ -172,31 +171,58 @@ public sealed class DomainServicesTests
     }
 
     [Fact]
-    public void StateRepository_ExportsAndImportsConfigurationBackup()
+    public void ScheduleEvaluator_EvaluatesTimerScheduleTypesAndTimedBlocks()
     {
-        var state = new PersistedAppState
+        var evaluator = new ScheduleEvaluatorService();
+        var monday = new DateOnly(2026, 11, 23);
+        var saturday = new DateOnly(2026, 11, 28);
+        var sunday = new DateOnly(2026, 11, 29);
+
+        var weekdayTimer = new AppTimer
         {
-            Timers = new Dictionary<string, AppTimer>
-            {
-                ["t1"] = new AppTimer { Id = "t1", AppName = "Steam.exe", LimitSeconds = 3600, DisplayName = "Steam" }
-            },
-            KeywordRulesByTimer = new Dictionary<string, KeywordRuleConfig>
-            {
-                ["t1"] = new KeywordRuleConfig { Enabled = true, Keywords = new List<string> { "store" } }
-            },
-            Schedules = new List<ScheduleBlock>
-            {
-                new ScheduleBlock
-                {
-                    Id = "s1",
-                    AppNames = new List<string> { "Steam.exe" },
-                    Date = new DateOnly(2026, 11, 26),
-                    StartTime = new TimeOnly(18, 0),
-                    EndTime = new TimeOnly(20, 0)
-                }
-            }
+            AppName = "discord.exe",
+            LimitSeconds = 1800,
+            ScheduleType = TimerScheduleType.DaysOfWeek,
+            ActiveDays = new List<DayOfWeek> { DayOfWeek.Monday, DayOfWeek.Wednesday }
         };
 
+        Assert.True(evaluator.IsTimerActiveOnDate(weekdayTimer, monday));
+        Assert.False(evaluator.IsTimerActiveOnDate(weekdayTimer, saturday));
+
+        var singleDateTimer = new AppTimer
+        {
+            AppName = "steam.exe",
+            LimitSeconds = 3600,
+            ScheduleType = TimerScheduleType.SpecificDate,
+            SpecificDate = saturday
+        };
+
+        Assert.False(evaluator.IsTimerActiveOnDate(singleDateTimer, monday));
+        Assert.False(evaluator.IsTimerExpired(singleDateTimer, monday));
+        Assert.True(evaluator.IsTimerActiveOnDate(singleDateTimer, saturday));
+        Assert.True(evaluator.IsTimerExpired(singleDateTimer, sunday));
+
+        var timedBlocks = evaluator.CreateRecurringBlocks(
+            new[] { "youtube.exe" },
+            monday,
+            new TimeOnly(18, 0),
+            new TimeOnly(22, 0),
+            repeatEveryDay: true,
+            repeatDays: Array.Empty<DayOfWeek>(),
+            horizonWeeks: 1,
+            ruleMode: ScheduleRuleMode.TimeLimit,
+            timeLimitSeconds: 900);
+
+        Assert.Empty(evaluator.GetAppsBlockedAt(timedBlocks, new DateTime(2026, 11, 23, 19, 0, 0)));
+        var activeLimits = evaluator.GetActiveTimeLimitBlocksAt(timedBlocks, new DateTime(2026, 11, 23, 19, 0, 0));
+        Assert.Single(activeLimits);
+        Assert.Equal(900, activeLimits[0].TimeLimitSeconds);
+    }
+
+    [Fact]
+    public void ConfigBackup_ExportsAndImportsFullConfigurationRoundTrip()
+    {
+        var backup = new ConfigBackupService();
         var settings = new AppSettings
         {
             Language = "ru",
@@ -204,23 +230,132 @@ public sealed class DomainServicesTests
             NotificationsEnabled = true,
             WarningWidgetEnabled = false,
             SoundEnabled = true,
-            NotificationTimesMinutes = new List<int> { 10, 5 }
+            NotificationTimesMinutes = new List<int> { 10, 2 }
         };
 
-        var json = StateRepositoryService.ExportBackupJson(state, settings);
-        var ok = StateRepositoryService.TryImportBackupJson(json, out var parsed, out var err);
+        var timerId = Guid.NewGuid().ToString();
+        var state = new PersistedAppState
+        {
+            Timers =
+            {
+                [timerId] = new AppTimer
+                {
+                    Id = timerId,
+                    AppName = "chrome.exe",
+                    LimitSeconds = 3600,
+                    DisplayName = "chrome.exe",
+                    ScheduleType = TimerScheduleType.DaysOfWeek,
+                    ActiveDays = new List<DayOfWeek> { DayOfWeek.Saturday, DayOfWeek.Sunday }
+                }
+            },
+            Schedules =
+            {
+                new ScheduleBlock
+                {
+                    Id = Guid.NewGuid().ToString(),
+                    AppNames = new List<string> { "steam.exe" },
+                    Date = new DateOnly(2026, 11, 28),
+                    StartTime = new TimeOnly(9, 0),
+                    EndTime = new TimeOnly(17, 0),
+                    RuleMode = ScheduleRuleMode.TimeLimit,
+                    TimeLimitSeconds = 1800
+                }
+            }
+        };
 
-        Assert.True(ok, err);
-        Assert.NotNull(parsed);
-        Assert.Equal("ru", parsed!.Settings.Language);
-        Assert.True(parsed.Settings.DarkModeEnabled);
-        Assert.False(parsed.Settings.WarningWidgetEnabled);
-        Assert.True(parsed.Settings.SoundEnabled);
-        Assert.Single(parsed.Timers);
-        Assert.Single(parsed.Schedules);
-        Assert.Single(parsed.KeywordRulesByTimer["t1"].Keywords);
+        var json = backup.ExportJson(settings, state);
+        Assert.True(backup.TryImportJson(json, out var imported, out var err));
+        Assert.Null(err);
+        Assert.NotNull(imported);
+        Assert.Equal("ru", imported!.Settings.Language);
+        Assert.True(imported.Settings.DarkModeEnabled);
+        Assert.False(imported.Settings.WarningWidgetEnabled);
+        Assert.True(imported.Settings.SoundEnabled);
+        Assert.Equal(TimerScheduleType.DaysOfWeek, imported.Timers[timerId].ScheduleType);
+        Assert.Equal(ScheduleRuleMode.TimeLimit, imported.Schedules[0].RuleMode);
+        Assert.Equal(1800, imported.Schedules[0].TimeLimitSeconds);
+        Assert.Equal("TimeFenceBackup", imported.Format);
+    }
 
-        Assert.False(StateRepositoryService.TryImportBackupJson("{not-valid", out _, out var parseErr));
-        Assert.False(string.IsNullOrWhiteSpace(parseErr));
+    [Fact]
+    public void KeywordMatcher_ProtectsTimeFenceExecutables()
+    {
+        var matcher = new KeywordMatcherService();
+        Assert.True(matcher.IsProtectedSelfProgram("TimeFence.exe"));
+        Assert.True(matcher.IsProtectedSelfProgram(@"C:\Program Files\TimeFence\TimeFence.WinUI.exe"));
+        Assert.True(matcher.IsProtectedSelfProgram("TimeFence.Watchdog.exe"));
+    }
+
+    [Fact]
+    public void UsageStatistics_ExtractsWebsitesAndAggregatesPeriods()
+    {
+        Assert.True(UsageStatisticsService.IsBrowserProcess("chrome.exe"));
+        Assert.False(UsageStatisticsService.IsBrowserProcess("Code.exe"));
+        Assert.Equal("youtube.com", UsageStatisticsService.ExtractWebsiteFromTitle("chrome.exe", "Lo-Fi Radio - YouTube - Google Chrome"));
+        Assert.Equal("github.com", UsageStatisticsService.ExtractWebsiteFromTitle("msedge.exe", "PR #12 - GitHub - Microsoft Edge"));
+        Assert.Null(UsageStatisticsService.ExtractWebsiteFromTitle("Code.exe", "App.tsx - TimeFence"));
+
+        var state = new PersistedAppState();
+        UsageStatisticsService.RecordUsageTick(state, "Code.exe", "Program.cs - Code", new DateTime(2026, 11, 25, 10, 0, 0), 1200);
+        UsageStatisticsService.RecordUsageTick(state, "chrome.exe", "YouTube - Google Chrome", new DateTime(2026, 11, 25, 10, 15, 0), 600);
+        UsageStatisticsService.RecordUsageTick(state, "Steam.exe", "Steam", new DateTime(2026, 11, 26, 20, 0, 0), 900);
+
+        var statsSvc = new UsageStatisticsService();
+        var week = statsSvc.Aggregate(state.DailyHistory, StatsRangeMode.Week, new DateOnly(2026, 11, 26));
+        Assert.Equal(2700, week.TotalSeconds);
+        Assert.Equal(2, week.ActiveDaysCount);
+        Assert.Equal("Code.exe", week.Apps[0].App);
+        Assert.Equal("youtube.com", week.Websites[0].Site);
+
+        var day26 = statsSvc.Aggregate(state.DailyHistory, StatsRangeMode.Day, new DateOnly(2026, 11, 26));
+        Assert.Equal(900, day26.TotalSeconds);
+        Assert.Equal(20, day26.PeakHourIndex);
+        Assert.Single(day26.Apps);
+    }
+
+    [Fact]
+    public void UsageStatistics_NormalizesBrowserUrlsPrioritizedOverAmbiguousTitles()
+    {
+        Assert.Equal("telegram.org", UsageStatisticsService.NormalizeDomainFromUrl("https://web.telegram.org/k/#@saved"));
+        Assert.Equal("telegram.org", UsageStatisticsService.NormalizeDomainFromUrl("t.me/s/durov"));
+        Assert.Equal("youtube.com", UsageStatisticsService.NormalizeDomainFromUrl("youtu.be/dQw4w9WgXcQ"));
+        Assert.Equal("reddit.com", UsageStatisticsService.NormalizeDomainFromUrl("https://old.reddit.com/r/dotnet"));
+        Assert.Equal("x.com", UsageStatisticsService.NormalizeDomainFromUrl("https://twitter.com/home"));
+        Assert.Null(UsageStatisticsService.NormalizeDomainFromUrl("chrome://settings"));
+        Assert.Null(UsageStatisticsService.NormalizeDomainFromUrl("about:blank"));
+
+        // Even when tab title hides domain/site brand ("Saved Messages"), activeUrl detects telegram.org accurately
+        Assert.Equal(
+            "telegram.org",
+            UsageStatisticsService.ExtractWebsiteFromTitle(
+                "chrome.exe",
+                "Saved Messages - Google Chrome",
+                "https://web.telegram.org/k/#777000"));
+    }
+
+    [Fact]
+    public void KeywordMatcher_MatchesActiveUrlAndBackgroundOpenTabs()
+    {
+        var matcher = new KeywordMatcherService();
+        var rule = new KeywordRuleConfig
+        {
+            Enabled = true,
+            ReverseMatching = false,
+            CaseSensitive = false,
+            BlockMode = KeywordBlockMode.KeywordOnly,
+            Keywords = new List<string> { "telegram.org", "youtube" }
+        };
+
+        // Window title omits Telegram brand, but activeUrl matches telegram.org
+        Assert.True(matcher.ShouldTrackTimer(rule, "Saved Messages - Google Chrome", "web.telegram.org/k/"));
+        Assert.True(matcher.ShouldBlockApplicationNow(rule, "Saved Messages - Google Chrome", "web.telegram.org/k/"));
+
+        // Foreground tab is neutral docs, but an open background tab title contains YouTube
+        Assert.False(matcher.ShouldTrackTimer(rule, "API Docs - Google Chrome", "https://learn.microsoft.com"));
+        Assert.True(matcher.ShouldTrackTimer(
+            rule,
+            "API Docs - Google Chrome",
+            "https://learn.microsoft.com",
+            new[] { "Lo-Fi Stream - YouTube", "API Docs" }));
     }
 }

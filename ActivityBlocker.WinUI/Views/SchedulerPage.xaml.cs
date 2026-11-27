@@ -1,5 +1,4 @@
 using ActivityBlocker.Core.Models;
-using ActivityBlocker.Core.Services;
 using ActivityBlocker.WinUI.Controls;
 using ActivityBlocker.WinUI.Dialogs;
 using ActivityBlocker.WinUI.Services;
@@ -23,7 +22,6 @@ public sealed partial class SchedulerPage : Page
         SchedulerViewModel viewModel,
         MonitoringCoordinatorService coordinator,
         IServiceProvider services,
-        LocalizationService localization,
         ThemeService themeService)
     {
         ViewModel = viewModel;
@@ -32,14 +30,19 @@ public sealed partial class SchedulerPage : Page
         _themeService = themeService;
         InitializeComponent();
 
-        ScheduleGrid.ConfigureServices(localization, _themeService);
         ViewModel.WeekScheduleUpdated += (_, _) => RenderCurrentWeek();
+        _themeService.ThemeChanged += (_, _) => RenderCurrentWeek();
         Loaded += (_, _) => RenderCurrentWeek();
     }
 
     private void RenderCurrentWeek()
     {
-        ScheduleGrid.RenderWeek(ViewModel.WeekStartMonday, ViewModel.VisibleWeekSchedules);
+        ScheduleGrid.RenderWeek(
+            ViewModel.WeekStartMonday,
+            ViewModel.VisibleWeekSchedules,
+            ViewModel.LocalizedDayHeaders,
+            _themeService.IsDarkMode,
+            ViewModel.LimitBadgeLabel);
     }
 
     private async void ScheduleGrid_SlotClicked(object? sender, TimeSlotClickedArgs e)
@@ -58,7 +61,7 @@ public sealed partial class SchedulerPage : Page
         if (App.MainAppWindow is null) return;
         var dialog = _services.GetRequiredService<ScheduleEditorDialog>();
         dialog.XamlRoot = XamlRoot;
-        dialog.RequestedTheme = _themeService.CurrentElementTheme;
+        dialog.RequestedTheme = _themeService.CurrentTheme;
         dialog.AttachHostWindow(WindowNative.GetWindowHandle(App.MainAppWindow));
         dialog.PrepareCreate(date, startTime, _coordinator.GetKnownTrackedAndRunningApps());
         await dialog.ShowAsync();
@@ -74,7 +77,7 @@ public sealed partial class SchedulerPage : Page
         if (App.MainAppWindow is null) return;
         var dialog = _services.GetRequiredService<ScheduleEditorDialog>();
         dialog.XamlRoot = XamlRoot;
-        dialog.RequestedTheme = _themeService.CurrentElementTheme;
+        dialog.RequestedTheme = _themeService.CurrentTheme;
         dialog.AttachHostWindow(WindowNative.GetWindowHandle(App.MainAppWindow));
         dialog.PrepareEdit(block, _coordinator.GetKnownTrackedAndRunningApps());
         await dialog.ShowAsync();

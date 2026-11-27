@@ -1,4 +1,3 @@
-using ActivityBlocker.Core.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -24,41 +23,48 @@ public sealed partial class TimeBudgetInput : UserControl
         typeof(TimeBudgetInput),
         new PropertyMetadata(0, OnNumericDependencyChanged));
 
+    public static readonly DependencyProperty HoursLabelProperty = DependencyProperty.Register(
+        nameof(HoursLabel),
+        typeof(string),
+        typeof(TimeBudgetInput),
+        new PropertyMetadata("HOURS"));
+
+    public static readonly DependencyProperty MinutesLabelProperty = DependencyProperty.Register(
+        nameof(MinutesLabel),
+        typeof(string),
+        typeof(TimeBudgetInput),
+        new PropertyMetadata("MINUTES"));
+
+    public static readonly DependencyProperty SecondsLabelProperty = DependencyProperty.Register(
+        nameof(SecondsLabel),
+        typeof(string),
+        typeof(TimeBudgetInput),
+        new PropertyMetadata("SECONDS"));
+
     private bool _updatingInternal;
-    private LocalizationService? _localization;
+
+    public string HoursLabel
+    {
+        get => (string)GetValue(HoursLabelProperty);
+        set => SetValue(HoursLabelProperty, value);
+    }
+
+    public string MinutesLabel
+    {
+        get => (string)GetValue(MinutesLabelProperty);
+        set => SetValue(MinutesLabelProperty, value);
+    }
+
+    public string SecondsLabel
+    {
+        get => (string)GetValue(SecondsLabelProperty);
+        set => SetValue(SecondsLabelProperty, value);
+    }
 
     public TimeBudgetInput()
     {
         InitializeComponent();
         SyncTextFromProperties();
-        Unloaded += (_, _) =>
-        {
-            if (_localization is not null)
-            {
-                _localization.LanguageChanged -= OnLanguageChanged;
-            }
-        };
-    }
-
-    public void ConfigureLocalization(LocalizationService localization)
-    {
-        if (_localization is not null)
-        {
-            _localization.LanguageChanged -= OnLanguageChanged;
-        }
-        _localization = localization;
-        _localization.LanguageChanged += OnLanguageChanged;
-        ApplyLocalizedLabels();
-    }
-
-    private void OnLanguageChanged(object? sender, EventArgs e) => ApplyLocalizedLabels();
-
-    private void ApplyLocalizedLabels()
-    {
-        if (_localization is null) return;
-        HoursUnitLabel.Text = _localization.GetClean("time_hours_upper", "HOURS");
-        MinutesUnitLabel.Text = _localization.GetClean("time_minutes_upper", "MINUTES");
-        SecondsUnitLabel.Text = _localization.GetClean("time_seconds_upper", "SECONDS");
     }
 
     public int Hours

@@ -47,6 +47,19 @@ public sealed partial class ScheduleEvaluatorService
         throw new FormatException($"Invalid time format '{input}'. Expected HH:MM or H.");
     }
 
+    public bool IsTimerActiveOnDate(AppTimer timer, DateOnly date) => timer.ScheduleType switch
+    {
+        TimerScheduleType.EveryDay => true,
+        TimerScheduleType.DaysOfWeek => timer.ActiveDays is { Count: > 0 } && timer.ActiveDays.Contains(date.DayOfWeek),
+        TimerScheduleType.SpecificDate => timer.SpecificDate.HasValue && timer.SpecificDate.Value == date,
+        _ => true
+    };
+
+    public bool IsTimerExpired(AppTimer timer, DateOnly date) =>
+        timer.ScheduleType == TimerScheduleType.SpecificDate &&
+        timer.SpecificDate.HasValue &&
+        timer.SpecificDate.Value < date;
+
     public IReadOnlyList<ScheduleBlock> CreateRecurringBlocks(
         IEnumerable<string> appNames,
         DateOnly startDate,
@@ -54,7 +67,9 @@ public sealed partial class ScheduleEvaluatorService
         TimeOnly endTime,
         bool repeatEveryDay,
         IReadOnlyCollection<DayOfWeek> repeatDays,
-        int horizonWeeks = 8)
+        int horizonWeeks = 8,
+        ScheduleRuleMode ruleMode = ScheduleRuleMode.FullBlock,
+        int timeLimitSeconds = 0)
     {
         var apps = appNames.Where(a => !string.IsNullOrWhiteSpace(a)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var groupId = Guid.NewGuid().ToString();
@@ -76,7 +91,9 @@ public sealed partial class ScheduleEvaluatorService
                     EndTime = endTime,
                     IsRecurring = true,
                     RecurringGroupId = groupId,
-                    ColorHex = color
+                    ColorHex = color,
+                    RuleMode = ruleMode,
+                    TimeLimitSeconds = ruleMode == ScheduleRuleMode.TimeLimit ? Math.Max(1, timeLimitSeconds) : 0
                 });
             }
         }
@@ -84,24 +101,40 @@ public sealed partial class ScheduleEvaluatorService
         return result;
     }
 
-    public HashSet<string> GetAppsBlockedAt(IEnumerable<ScheduleBlock> schedules, DateTime localNow)
+    public IReadOnlyList<ScheduleBlock> GetActiveBlocksAt(IEnumerable<ScheduleBlock> schedules, DateTime localNow)
     {
         var today = DateOnly.FromDateTime(localNow);
         var time = TimeOnly.FromDateTime(localNow);
+        return schedules
+            .Where(s => s.Date == today && time >= s.StartTime && time < s.EndTime)
+            .ToList();
+    }
+
+    public HashSet<string> GetAppsBlockedAt(IEnumerable<ScheduleBlock> schedules, DateTime localNow)
+    {
         var blocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var sched in schedules)
+        foreach (var sched in GetActiveBlocksAt(schedules, localNow))
         {
-            if (sched.Date == today && time >= sched.StartTime && time < sched.EndTime)
+            if (sched.RuleMode != ScheduleRuleMode.FullBlock)
             {
-                foreach (var app in sched.AppNames)
-                {
-                    blocked.Add(app);
-                }
+                continue;
+            }
+
+            foreach (var app in sched.AppNames)
+            {
+                blocked.Add(app);
             }
         }
 
         return blocked;
+    }
+
+    public IReadOnlyList<ScheduleBlock> GetActiveTimeLimitBlocksAt(IEnumerable<ScheduleBlock> schedules, DateTime localNow)
+    {
+        return GetActiveBlocksAt(schedules, localNow)
+            .Where(s => s.RuleMode == ScheduleRuleMode.TimeLimit && s.TimeLimitSeconds > 0)
+            .ToList();
     }
 
     public static string PickColorForApps(IReadOnlyList<string> apps)

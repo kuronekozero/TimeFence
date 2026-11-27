@@ -1,7 +1,6 @@
 using ActivityBlocker.Core.Models;
 using ActivityBlocker.Core.Services;
 using ActivityBlocker.WinUI.Converters;
-using ActivityBlocker.WinUI.Services;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -16,24 +15,15 @@ public sealed record TimeSlotClickedArgs(DateOnly Date, TimeOnly StartTime);
 public sealed partial class WeeklyScheduleGrid : UserControl
 {
     private const double HourRowHeight = 40.0;
-    private static readonly (string Key, string Fallback)[] DayHeaderKeys =
-    {
-        ("day_mon_upper", "MON"),
-        ("day_tue_upper", "TUE"),
-        ("day_wed_upper", "WED"),
-        ("day_thu_upper", "THU"),
-        ("day_fri_upper", "FRI"),
-        ("day_sat_upper", "SAT"),
-        ("day_sun_upper", "SUN")
-    };
+    private static readonly string[] DefaultDayCodes = { "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN" };
 
-    private LocalizationService? _localization;
-    private ThemeService? _themeService;
     private DateOnly _weekStartMonday;
     private IReadOnlyList<ScheduleBlock> _blocks = Array.Empty<ScheduleBlock>();
+    private IReadOnlyList<string> _dayCodes = DefaultDayCodes;
+    private string _limitBadgeLabel = "Limit";
+    private bool _isDarkMode;
     private DispatcherTimer? _nowLineTimer;
     private bool _initialScrollApplied;
-    private bool _eventsSubscribed;
 
     public event EventHandler<TimeSlotClickedArgs>? SlotClicked;
     public event EventHandler<ScheduleBlock>? BlockClicked;
@@ -49,65 +39,26 @@ public sealed partial class WeeklyScheduleGrid : UserControl
                 GridScrollViewer.ChangeView(null, 8 * HourRowHeight, null, disableAnimation: true);
             }
 
-            SubscribeServices();
             StartNowLineTimer();
             UpdateCurrentTimeIndicator();
         };
 
-        Unloaded += (_, _) =>
-        {
-            _nowLineTimer?.Stop();
-            UnsubscribeServices();
-        };
+        Unloaded += (_, _) => _nowLineTimer?.Stop();
     }
 
-    public void ConfigureServices(LocalizationService localization, ThemeService themeService)
-    {
-        UnsubscribeServices();
-        _localization = localization;
-        _themeService = themeService;
-        if (IsLoaded)
-        {
-            SubscribeServices();
-        }
-    }
-
-    private void SubscribeServices()
-    {
-        if (_eventsSubscribed) return;
-        if (_localization is not null) _localization.LanguageChanged += OnExternalChanged;
-        if (_themeService is not null) _themeService.ThemeChanged += OnThemeChanged;
-        _eventsSubscribed = true;
-    }
-
-    private void UnsubscribeServices()
-    {
-        if (!_eventsSubscribed) return;
-        if (_localization is not null) _localization.LanguageChanged -= OnExternalChanged;
-        if (_themeService is not null) _themeService.ThemeChanged -= OnThemeChanged;
-        _eventsSubscribed = false;
-    }
-
-    private void OnExternalChanged(object? sender, EventArgs e)
-    {
-        if (_weekStartMonday != default)
-        {
-            RenderWeek(_weekStartMonday, _blocks);
-        }
-    }
-
-    private void OnThemeChanged(object? sender, bool isDark)
-    {
-        if (_weekStartMonday != default)
-        {
-            RenderWeek(_weekStartMonday, _blocks);
-        }
-    }
-
-    public void RenderWeek(DateOnly weekStartMonday, IReadOnlyList<ScheduleBlock> blocks)
+    public void RenderWeek(
+        DateOnly weekStartMonday,
+        IReadOnlyList<ScheduleBlock> blocks,
+        IReadOnlyList<string>? dayCodes = null,
+        bool isDarkMode = false,
+        string? limitBadgeLabel = null)
     {
         _weekStartMonday = weekStartMonday;
         _blocks = blocks;
+        _dayCodes = dayCodes is { Count: 7 } ? dayCodes : DefaultDayCodes;
+        _isDarkMode = isDarkMode;
+        _limitBadgeLabel = string.IsNullOrWhiteSpace(limitBadgeLabel) ? "Limit" : limitBadgeLabel;
+
         BuildHeader();
         BuildHourLabels();
         BuildColumnsAndBlocks();
@@ -118,6 +69,10 @@ public sealed partial class WeeklyScheduleGrid : UserControl
     {
         HeaderGrid.Children.Clear();
         var today = DateOnly.FromDateTime(DateTime.Now);
+        var borderBrush = new SolidColorBrush(_isDarkMode ? Color.FromArgb(255, 40, 53, 72) : Color.FromArgb(255, 228, 231, 236));
+        var mutedBrush = new SolidColorBrush(_isDarkMode ? Color.FromArgb(255, 148, 163, 184) : Color.FromArgb(255, 102, 112, 133));
+        var primaryTextBrush = new SolidColorBrush(_isDarkMode ? Color.FromArgb(255, 248, 250, 252) : Color.FromArgb(255, 24, 34, 48));
+        var brandBlueBrush = new SolidColorBrush(_isDarkMode ? Color.FromArgb(255, 59, 130, 246) : Color.FromArgb(255, 37, 99, 235));
 
         for (var i = 0; i < 7; i++)
         {
@@ -126,7 +81,7 @@ public sealed partial class WeeklyScheduleGrid : UserControl
 
             var cellBorder = new Border
             {
-                BorderBrush = (Brush)Application.Current.Resources["BorderHairlineBrush"],
+                BorderBrush = borderBrush,
                 BorderThickness = i == 0 ? new Thickness(0) : new Thickness(1, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Stretch
             };
@@ -138,14 +93,13 @@ public sealed partial class WeeklyScheduleGrid : UserControl
                 Spacing = 1
             };
 
-            var (dayKey, dayFallback) = DayHeaderKeys[i];
             stack.Children.Add(new TextBlock
             {
-                Text = _localization?.GetClean(dayKey, dayFallback) ?? dayFallback,
+                Text = _dayCodes[i],
                 FontSize = 11,
                 FontWeight = FontWeights.Bold,
                 CharacterSpacing = 70,
-                Foreground = (Brush)Application.Current.Resources["TextMutedBrush"],
+                Foreground = mutedBrush,
                 HorizontalAlignment = HorizontalAlignment.Center
             });
 
@@ -154,9 +108,7 @@ public sealed partial class WeeklyScheduleGrid : UserControl
                 Text = date.Day.ToString(),
                 FontSize = 14,
                 FontWeight = FontWeights.Bold,
-                Foreground = isToday
-                    ? (Brush)Application.Current.Resources["BrandPrimaryBrush"]
-                    : (Brush)Application.Current.Resources["TextPrimaryBrush"],
+                Foreground = isToday ? brandBlueBrush : primaryTextBrush,
                 HorizontalAlignment = HorizontalAlignment.Center
             });
 
@@ -169,6 +121,7 @@ public sealed partial class WeeklyScheduleGrid : UserControl
     private void BuildHourLabels()
     {
         HourLabelsCanvas.Children.Clear();
+        var mutedBrush = new SolidColorBrush(_isDarkMode ? Color.FromArgb(255, 148, 163, 184) : Color.FromArgb(255, 102, 112, 133));
 
         for (var hour = 0; hour < 24; hour++)
         {
@@ -177,7 +130,7 @@ public sealed partial class WeeklyScheduleGrid : UserControl
                 Text = $"{hour:D2}:00",
                 FontSize = 10,
                 FontWeight = FontWeights.Medium,
-                Foreground = (Brush)Application.Current.Resources["TextMutedBrush"],
+                Foreground = mutedBrush,
                 Width = 68,
                 TextAlignment = TextAlignment.Center
             };
@@ -190,11 +143,10 @@ public sealed partial class WeeklyScheduleGrid : UserControl
     private void BuildColumnsAndBlocks()
     {
         DayColumnsHost.Children.Clear();
-        var gridLineBrush = (Brush)Application.Current.Resources["GridLineSubtleBrush"];
-        var verticalBorderBrush = (Brush)Application.Current.Resources["BorderHairlineBrush"];
-        var blockStyle = Resources.TryGetValue("ScheduleBlockButtonStyle", out var bs) ? bs as Style : null;
-        var slotStyle = Resources.TryGetValue("ScheduleSlotButtonStyle", out var ss) ? ss as Style : null;
-        var blockedFallback = _localization?.GetClean("blocked_fallback_label", "Blocked") ?? "Blocked";
+        var gridLineBrush = new SolidColorBrush(_isDarkMode ? Color.FromArgb(255, 30, 41, 59) : Color.FromArgb(255, 238, 241, 245));
+        var verticalBorderBrush = new SolidColorBrush(_isDarkMode ? Color.FromArgb(255, 40, 53, 72) : Color.FromArgb(255, 228, 231, 236));
+        var blockStyle = (Style)Resources["ScheduleBlockButtonStyle"];
+        var slotStyle = (Style)Resources["SchedulerSlotButtonStyle"];
 
         for (var dayIdx = 0; dayIdx < 7; dayIdx++)
         {
@@ -205,7 +157,6 @@ public sealed partial class WeeklyScheduleGrid : UserControl
                 BorderThickness = dayIdx == 0 ? new Thickness(0) : new Thickness(1, 0, 0, 0)
             };
 
-            // 24 clickable hour slots
             var slotsStack = new StackPanel();
             for (var hour = 0; hour < 24; hour++)
             {
@@ -215,13 +166,8 @@ public sealed partial class WeeklyScheduleGrid : UserControl
                 {
                     Style = slotStyle,
                     Height = HourRowHeight,
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                    Background = new SolidColorBrush(Colors.Transparent),
                     BorderBrush = gridLineBrush,
-                    BorderThickness = new Thickness(0, 1, 0, 0),
-                    CornerRadius = new CornerRadius(0),
-                    Padding = new Thickness(0)
+                    BorderThickness = new Thickness(0, 1, 0, 0)
                 };
 
                 slotButton.Click += (_, _) =>
@@ -232,7 +178,6 @@ public sealed partial class WeeklyScheduleGrid : UserControl
 
             dayContainer.Children.Add(slotsStack);
 
-            // Overlay blocks for this day
             var dayBlocks = _blocks.Where(b => b.Date == dayDate).ToList();
             if (dayBlocks.Count > 0)
             {
@@ -242,7 +187,7 @@ public sealed partial class WeeklyScheduleGrid : UserControl
                     var startHours = block.StartTime.Hour + (block.StartTime.Minute / 60.0);
                     var endHours = block.EndTime.Hour + (block.EndTime.Minute / 60.0);
                     var top = startHours * HourRowHeight;
-                    var height = Math.Max(22.0, (endHours - startHours) * HourRowHeight - 3);
+                    var height = Math.Max(24.0, (endHours - startHours) * HourRowHeight - 3);
 
                     var bgColor = HexStringToBrushConverter.TryParseHex(block.ColorHex, out var c)
                         ? c
@@ -250,7 +195,7 @@ public sealed partial class WeeklyScheduleGrid : UserControl
 
                     var appSummary = block.AppNames.Count switch
                     {
-                        0 => blockedFallback,
+                        0 => "Blocked",
                         1 => TrimExe(block.AppNames[0]),
                         _ => $"{TrimExe(block.AppNames[0])} +{block.AppNames.Count - 1}"
                     };
@@ -261,12 +206,8 @@ public sealed partial class WeeklyScheduleGrid : UserControl
                         Height = height,
                         Width = 136,
                         Background = new SolidColorBrush(bgColor),
-                        BorderBrush = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)),
-                        BorderThickness = new Thickness(1),
-                        CornerRadius = new CornerRadius(6),
-                        Padding = new Thickness(8, 4, 8, 4),
-                        HorizontalContentAlignment = HorizontalAlignment.Left,
-                        VerticalContentAlignment = VerticalAlignment.Top
+                        BorderBrush = new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)),
+                        BorderThickness = new Thickness(1)
                     };
 
                     var textStack = new StackPanel { Spacing = 1 };
@@ -281,12 +222,16 @@ public sealed partial class WeeklyScheduleGrid : UserControl
 
                     if (height >= 36)
                     {
+                        var detailText = block.RuleMode == ScheduleRuleMode.TimeLimit && block.TimeLimitSeconds > 0
+                            ? $"{block.StartTime:HH:mm} – {block.EndTime:HH:mm}  ·  {_limitBadgeLabel}: {KeywordMatcherService.FormatBudgetDuration(block.TimeLimitSeconds)}"
+                            : $"{block.StartTime:HH:mm} – {block.EndTime:HH:mm}";
                         textStack.Children.Add(new TextBlock
                         {
-                            Text = $"{block.StartTime:HH:mm} – {block.EndTime:HH:mm}",
+                            Text = detailText,
                             FontSize = 9.5,
                             FontWeight = FontWeights.Medium,
-                            Foreground = new SolidColorBrush(Color.FromArgb(230, 255, 255, 255))
+                            Foreground = new SolidColorBrush(Color.FromArgb(235, 255, 255, 255)),
+                            TextTrimming = TextTrimming.CharacterEllipsis
                         });
                     }
 
@@ -299,7 +244,6 @@ public sealed partial class WeeklyScheduleGrid : UserControl
                     blocksOverlay.Children.Add(blockBtn);
                 }
 
-                // Keep block widths responsive to column width
                 dayContainer.SizeChanged += (_, args) =>
                 {
                     var w = Math.Max(40, args.NewSize.Width - 10);

@@ -39,7 +39,7 @@
                         Text="{x:Bind ViewModel.WeekRangeHeader, Mode=OneWay}"
                         FontSize="17"
                         FontWeight="SemiBold"
-                        Foreground="{StaticResource TextPrimaryBrush}" />
+                        Foreground="{ThemeResource TextPrimaryBrush}" />
                 </Button>
 
                 <Button
@@ -61,8 +61,8 @@
         <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <Button
                 Content="{x:Bind ViewModel.NewBlockButtonText, Mode=OneWay}"
-                Background="{StaticResource SidebarActiveFillBrush}"
-                Foreground="{StaticResource BrandPrimaryBrush}"
+                Background="{ThemeResource SidebarActiveFillBrush}"
+                Foreground="{ThemeResource BrandPrimaryBrush}"
                 BorderThickness="0"
                 CornerRadius="16"
                 Padding="16,7"
@@ -72,7 +72,7 @@
             <TextBlock
                 Text="{x:Bind ViewModel.FooterHintText, Mode=OneWay}"
                 FontSize="12"
-                Foreground="{StaticResource TextMutedBrush}"
+                Foreground="{ThemeResource TextMutedBrush}"
                 VerticalAlignment="Center" />
         </StackPanel>
     </Grid>

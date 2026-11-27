@@ -5,8 +5,8 @@
 
     <Border
         x:Name="ToastRootBorder"
-        Background="{StaticResource SurfaceWhiteBrush}"
-        BorderBrush="{StaticResource BorderDialogBrush}"
+        Background="{ThemeResource SurfaceWhiteBrush}"
+        BorderBrush="{ThemeResource BorderDialogBrush}"
         BorderThickness="1"
         PointerPressed="RootGrid_PointerPressed">
         <Grid>
@@ -18,7 +18,7 @@
             <!-- 7px Amber Left Accent Stripe -->
             <Border
                 Grid.Column="0"
-                Background="{StaticResource WarningAmberBrush}" />
+                Background="{ThemeResource WarningAmberBrush}" />
 
             <!-- Notification Content -->
             <Grid Grid.Column="1" Padding="20,18,22,16" RowSpacing="12">
@@ -33,13 +33,13 @@
                         Width="34"
                         Height="34"
                         CornerRadius="17"
-                        Background="{StaticResource WarningBgBrush}"
+                        Background="{ThemeResource WarningBgBrush}"
                         VerticalAlignment="Top">
                         <TextBlock
                             Text="!"
                             FontSize="19"
                             FontWeight="Bold"
-                            Foreground="{StaticResource WarningAmberBrush}"
+                            Foreground="{ThemeResource WarningAmberBrush}"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center" />
                     </Border>
@@ -50,38 +50,38 @@
                             Text="Time limit warning"
                             FontSize="18"
                             FontWeight="Bold"
-                            Foreground="{StaticResource TextPrimaryBrush}" />
+                            Foreground="{ThemeResource TextPrimaryBrush}" />
                         <TextBlock
                             x:Name="WarningHeadlineText"
-                            Text="Steam will be blocked in 5 minutes."
+                            Text="App will be blocked in 5 minutes."
                             FontSize="15"
                             FontWeight="Medium"
-                            Foreground="{StaticResource TextSecondaryBrush}"
+                            Foreground="{ThemeResource TextSecondaryBrush}"
                             TextWrapping="Wrap" />
                         <TextBlock
                             x:Name="WarningSubtitleText"
                             Text="Save your session before the limit is reached."
                             FontSize="12"
-                            Foreground="{StaticResource TextMutedBrush}"
+                            Foreground="{ThemeResource TextMutedBrush}"
                             TextWrapping="Wrap" />
                     </StackPanel>
                 </StackPanel>
 
-                <Border Grid.Row="1" Height="1" Background="{StaticResource BorderHairlineBrush}" />
+                <Border Grid.Row="1" Height="1" Background="{ThemeResource BorderHairlineBrush}" />
 
                 <Grid Grid.Row="2">
                     <TextBlock
-                        Text="ActivityBlocker"
+                        Text="TimeFence"
                         FontSize="11"
                         FontWeight="Medium"
-                        Foreground="{StaticResource TextCaptionBrush}"
+                        Foreground="{ThemeResource TextCaptionBrush}"
                         HorizontalAlignment="Left" />
                     <TextBlock
                         x:Name="DismissHintText"
                         Text="Click anywhere to dismiss"
                         FontSize="12"
                         FontWeight="Medium"
-                        Foreground="{StaticResource TextMutedBrush}"
+                        Foreground="{ThemeResource TextMutedBrush}"
                         HorizontalAlignment="Right" />
                 </Grid>
             </Grid>

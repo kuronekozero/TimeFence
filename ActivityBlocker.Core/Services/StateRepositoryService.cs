@@ -41,6 +41,7 @@ public sealed class StateRepositoryService
                 {
                     loaded.Timers ??= new();
                     loaded.TimerUsage ??= new();
+                    loaded.ScheduleLimitUsage ??= new();
                     loaded.AppUsage = new Dictionary<string, AppUsageRecord>(
                         loaded.AppUsage ?? new Dictionary<string, AppUsageRecord>(),
                         StringComparer.OrdinalIgnoreCase);
@@ -48,6 +49,30 @@ public sealed class StateRepositoryService
                     loaded.KeywordRulesByTimer ??= new();
                     loaded.BackgroundConfigsByTimer ??= new();
                     loaded.Schedules ??= new();
+                    loaded.DailyHistory = new Dictionary<string, DailyUsageSnapshot>(
+                        loaded.DailyHistory ?? new Dictionary<string, DailyUsageSnapshot>(),
+                        StringComparer.Ordinal);
+                    foreach (var snap in loaded.DailyHistory.Values)
+                    {
+                        snap.Apps = new Dictionary<string, DailyAppStat>(
+                            snap.Apps ?? new Dictionary<string, DailyAppStat>(),
+                            StringComparer.OrdinalIgnoreCase);
+                        snap.Websites = new Dictionary<string, DailyWebsiteStat>(
+                            snap.Websites ?? new Dictionary<string, DailyWebsiteStat>(),
+                            StringComparer.OrdinalIgnoreCase);
+                        if (snap.HourlySeconds is null || snap.HourlySeconds.Length != 24)
+                        {
+                            snap.HourlySeconds = new double[24];
+                        }
+                    }
+                    foreach (var t in loaded.Timers.Values)
+                    {
+                        t.ActiveDays ??= new();
+                    }
+                    foreach (var s in loaded.Schedules)
+                    {
+                        s.AppNames ??= new();
+                    }
                     return loaded;
                 }
             }
@@ -75,126 +100,6 @@ public sealed class StateRepositoryService
         var json = JsonSerializer.Serialize(state, JsonOptions);
         File.WriteAllText(tempPath, json);
         File.Move(tempPath, _stateFilePath, overwrite: true);
-    }
-
-    public static string ExportBackupJson(PersistedAppState state, AppSettings settings)
-    {
-        var bundle = new ConfigurationBackupBundle
-        {
-            SchemaVersion = 1,
-            ExportedAtUtc = DateTimeOffset.UtcNow,
-            Settings = new AppSettings
-            {
-                AfkEnabled = settings.AfkEnabled,
-                AfkTimeoutSeconds = settings.AfkTimeoutSeconds,
-                DailyResetEnabled = settings.DailyResetEnabled,
-                DailyResetHour = settings.DailyResetHour,
-                DailyResetMinute = settings.DailyResetMinute,
-                PasswordEnabled = settings.PasswordEnabled,
-                HashedPassword = settings.HashedPassword,
-                NotificationsEnabled = settings.NotificationsEnabled,
-                WarningWidgetEnabled = settings.WarningWidgetEnabled,
-                NotificationTimesMinutes = settings.NotificationTimesMinutes.ToList(),
-                SoundEnabled = settings.SoundEnabled,
-                DelayEnabled = settings.DelayEnabled,
-                DelayDurationSeconds = settings.DelayDurationSeconds,
-                Language = settings.Language,
-                DarkModeEnabled = settings.DarkModeEnabled,
-                IncludePreviousUsage = settings.IncludePreviousUsage,
-                StartWithWindows = settings.StartWithWindows,
-                RunInBackground = settings.RunInBackground,
-                WatchdogEnabled = settings.WatchdogEnabled
-            },
-            Timers = new Dictionary<string, AppTimer>(state.Timers),
-            KeywordRulesByTimer = new Dictionary<string, KeywordRuleConfig>(state.KeywordRulesByTimer),
-            BackgroundConfigsByTimer = new Dictionary<string, BackgroundDetectionConfig>(state.BackgroundConfigsByTimer),
-            Schedules = state.Schedules.ToList()
-        };
-
-        return JsonSerializer.Serialize(bundle, JsonOptions);
-    }
-
-    public static bool TryImportBackupJson(
-        string json,
-        out ConfigurationBackupBundle? bundle,
-        out string? error)
-    {
-        bundle = null;
-        error = null;
-
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            error = "Selected backup file is empty.";
-            return false;
-        }
-
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object ||
-                (!doc.RootElement.TryGetProperty("settings", out _) &&
-                 !doc.RootElement.TryGetProperty("Settings", out _)))
-            {
-                error = "The selected file is not a valid ActivityBlocker configuration backup.";
-                return false;
-            }
-
-            var parsed = JsonSerializer.Deserialize<ConfigurationBackupBundle>(json, JsonOptions);
-            if (parsed is null || parsed.Settings is null)
-            {
-                error = "The selected file could not be parsed as an ActivityBlocker backup.";
-                return false;
-            }
-
-            parsed.Settings.AfkTimeoutSeconds = Math.Clamp(parsed.Settings.AfkTimeoutSeconds, 5, 3600);
-            parsed.Settings.DailyResetHour = Math.Clamp(parsed.Settings.DailyResetHour, 0, 23);
-            parsed.Settings.DailyResetMinute = Math.Clamp(parsed.Settings.DailyResetMinute, 0, 59);
-            parsed.Settings.DelayDurationSeconds = Math.Clamp(parsed.Settings.DelayDurationSeconds, 1, 600);
-            parsed.Settings.NotificationTimesMinutes = (parsed.Settings.NotificationTimesMinutes ?? new List<int>())
-                .Where(m => m >= 1 && m <= 1440)
-                .Distinct()
-                .OrderBy(m => m)
-                .ToList();
-            if (parsed.Settings.NotificationTimesMinutes.Count == 0)
-            {
-                parsed.Settings.NotificationTimesMinutes.Add(5);
-            }
-            if (string.IsNullOrWhiteSpace(parsed.Settings.Language))
-            {
-                parsed.Settings.Language = "en";
-            }
-
-            parsed.Timers ??= new();
-            parsed.KeywordRulesByTimer ??= new();
-            parsed.BackgroundConfigsByTimer ??= new();
-            parsed.Schedules ??= new();
-
-            // Clean any invalid schedule items
-            parsed.Schedules = parsed.Schedules
-                .Where(s => s is not null && s.AppNames is not null && s.AppNames.Count > 0 && s.StartTime < s.EndTime)
-                .Select(s =>
-                {
-                    s.Id = string.IsNullOrWhiteSpace(s.Id) ? Guid.NewGuid().ToString() : s.Id;
-                    s.ColorHex = string.IsNullOrWhiteSpace(s.ColorHex)
-                        ? ScheduleEvaluatorService.PickColorForApps(s.AppNames)
-                        : s.ColorHex;
-                    return s;
-                })
-                .ToList();
-
-            bundle = parsed;
-            return true;
-        }
-        catch (JsonException)
-        {
-            error = "The selected file contains invalid JSON.";
-            return false;
-        }
-        catch (Exception ex)
-        {
-            error = $"Failed to read configuration backup: {ex.Message}";
-            return false;
-        }
     }
 
     private PersistedAppState? TryImportLegacyPythonState()

@@ -13,21 +13,21 @@ namespace ActivityBlocker.WinUI.Views;
 public sealed partial class SettingsPage : Page
 {
     private readonly MonitoringCoordinatorService _coordinator;
-    private readonly LocalizationService _localization;
     private readonly ThemeService _themeService;
+    private readonly LocalizationService _localization;
 
     public SettingsViewModel ViewModel { get; }
 
     public SettingsPage(
         SettingsViewModel viewModel,
         MonitoringCoordinatorService coordinator,
-        LocalizationService localization,
-        ThemeService themeService)
+        ThemeService themeService,
+        LocalizationService localization)
     {
         ViewModel = viewModel;
         _coordinator = coordinator;
-        _localization = localization;
         _themeService = themeService;
+        _localization = localization;
         InitializeComponent();
     }
 
@@ -45,15 +45,16 @@ public sealed partial class SettingsPage : Page
         var picker = new FileSavePicker();
         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
         picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
-        picker.FileTypeChoices.Add("ActivityBlocker Backup", new List<string> { ".json" });
-        picker.SuggestedFileName = $"ActivityBlocker_Config_{DateTime.Now:yyyyMMdd_HHmm}";
+        picker.FileTypeChoices.Add("TimeFence Backup", new List<string> { ".json" });
+        picker.SuggestedFileName = $"TimeFence_Backup_{DateTime.Now:yyyyMMdd_HHmm}";
 
         var file = await picker.PickSaveFileAsync();
-        if (file is null) return;
-
-        var json = ViewModel.ExportConfigurationJson();
-        await FileIO.WriteTextAsync(file, json);
-        ViewModel.NotifyBackupExported();
+        if (file is not null)
+        {
+            var json = _coordinator.ExportConfigurationJson();
+            await FileIO.WriteTextAsync(file, json);
+            ViewModel.NotifyBackupExported();
+        }
     }
 
     private async void ImportConfigButton_Click(object sender, RoutedEventArgs e)
@@ -65,10 +66,12 @@ public sealed partial class SettingsPage : Page
         picker.FileTypeFilter.Add(".json");
 
         var file = await picker.PickSingleFileAsync();
-        if (file is null) return;
-
-        var json = await FileIO.ReadTextAsync(file);
-        ViewModel.TryImportConfigurationJson(json);
+        if (file is not null)
+        {
+            var json = await FileIO.ReadTextAsync(file);
+            var ok = _coordinator.TryImportConfigurationJson(json, out _);
+            ViewModel.NotifyBackupImportResult(ok);
+        }
     }
 
     private async void SaveSettingsButton_Click(object sender, RoutedEventArgs e)
@@ -80,11 +83,11 @@ public sealed partial class SettingsPage : Page
             var unlock = new UnlockPromptDialog(_localization)
             {
                 XamlRoot = XamlRoot,
-                RequestedTheme = _themeService.CurrentElementTheme
+                RequestedTheme = _themeService.CurrentTheme
             };
             unlock.Configure(
                 _localization.GetClean("password_required_title", "Password Required"),
-                _localization.GetClean("unlock_prompt_disable_pw", "Enter your current password to disable protection."),
+                _localization.GetClean("disable_password_prompt", "Enter your current password to disable protection."),
                 _coordinator.Settings.HashedPassword);
             await unlock.ShowAsync();
             if (!unlock.IsAuthenticated)

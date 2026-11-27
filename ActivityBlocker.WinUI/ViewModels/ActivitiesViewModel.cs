@@ -11,11 +11,13 @@ namespace ActivityBlocker.WinUI.ViewModels;
 public sealed partial class ActivityRowViewModel : ObservableObject
 {
     public string EntryId { get; init; } = string.Empty;
+    public ActivityStatusKind Status { get; init; }
     public string TimestampText { get; init; } = string.Empty;
     public string Message { get; init; } = string.Empty;
-    public string BadgeText { get; init; } = string.Empty;
-    public string BadgeBgHex { get; init; } = "#F8FAFC";
-    public string BadgeFgHex { get; init; } = "#667085";
+
+    [ObservableProperty] private string _badgeText = string.Empty;
+    [ObservableProperty] private string _badgeBgHex = "#F8FAFC";
+    [ObservableProperty] private string _badgeFgHex = "#667085";
 }
 
 public sealed partial class ActivitiesViewModel : ObservableObject
@@ -38,24 +40,12 @@ public sealed partial class ActivitiesViewModel : ObservableObject
     [ObservableProperty] private string _recentEventsHeadingText = "Recent events";
     [ObservableProperty] private string _clearLogButtonText = "Clear log";
     [ObservableProperty] private string _exportLogButtonText = "Export log";
-    [ObservableProperty] private string _timeColumnHeaderText = "TIME";
-    [ObservableProperty] private string _eventColumnHeaderText = "EVENT";
-    [ObservableProperty] private string _statusColumnHeaderText = "STATUS";
-
-    public string AutoScrollValueText => AutoScrollEnabled
-        ? _localization.GetClean("on_short", "On")
-        : _localization.GetClean("off_short", "Off");
-
-    public string AutoScrollButtonText => AutoScrollEnabled
-        ? _localization.GetClean("activities_pause_autoscroll", "Pause auto-scroll")
-        : _localization.GetClean("activities_resume_autoscroll", "Resume auto-scroll");
-
-    public string LiveBadgeText => AutoScrollEnabled
-        ? _localization.GetClean("activities_live_on", "LIVE · AUTO-SCROLL ON")
-        : _localization.GetClean("activities_live_off", "LIVE · AUTO-SCROLL PAUSED");
-
-    public string LiveBadgeBgHex => AutoScrollEnabled ? _themeService.SuccessBgHex : _themeService.WarningBgHex;
-    public string LiveBadgeFgHex => AutoScrollEnabled ? _themeService.SuccessFgHex : _themeService.WarningFgHex;
+    [ObservableProperty] private string _timeColHeaderText = "TIME";
+    [ObservableProperty] private string _eventColHeaderText = "EVENT";
+    [ObservableProperty] private string _statusColHeaderText = "STATUS";
+    [ObservableProperty] private string _autoScrollValueText = "On";
+    [ObservableProperty] private string _autoScrollButtonText = "Pause auto-scroll";
+    [ObservableProperty] private string _liveBadgeText = "LIVE  ·  AUTO-SCROLL ON";
 
     public event EventHandler? ScrollToTopRequested;
 
@@ -73,14 +63,9 @@ public sealed partial class ActivitiesViewModel : ObservableObject
         _localization.LanguageChanged += (_, _) =>
         {
             RefreshLocalizedLabels();
-            RebuildAllRows();
+            RefreshExistingRowAppearances();
         };
-        _themeService.ThemeChanged += (_, _) =>
-        {
-            OnPropertyChanged(nameof(LiveBadgeBgHex));
-            OnPropertyChanged(nameof(LiveBadgeFgHex));
-            RebuildAllRows();
-        };
+        _themeService.ThemeChanged += (_, _) => RefreshExistingRowAppearances();
 
         RefreshLocalizedLabels();
         SyncRows();
@@ -90,28 +75,34 @@ public sealed partial class ActivitiesViewModel : ObservableObject
     {
         PageTitleText = _localization.GetClean("activities_title", "Activity log");
         PageSubtitleText = _localization.GetClean("activities_subtitle", "A chronological record of detected activity and blocking events.");
-        EventsDetectedEyebrowText = _localization.GetClean("activities_detected_stat", "EVENTS DETECTED");
-        AutoScrollEyebrowText = _localization.GetClean("autoscroll_stat", "AUTO-SCROLL");
-        SessionStartedEyebrowText = _localization.GetClean("session_started_stat", "SESSION STARTED");
+        EventsDetectedEyebrowText = _localization.GetClean("activities_events_detected", "EVENTS DETECTED");
+        AutoScrollEyebrowText = _localization.GetClean("activities_autoscroll", "AUTO-SCROLL");
+        SessionStartedEyebrowText = _localization.GetClean("activities_session_started", "SESSION STARTED");
         RecentEventsHeadingText = _localization.GetClean("activities_recent_events", "Recent events");
         ClearLogButtonText = _localization.GetClean("activities_clear_log", "Clear log");
-        ExportLogButtonText = _localization.GetClean("export_log_button", "Export log");
-        TimeColumnHeaderText = _localization.GetClean("activities_col_time", "TIME");
-        EventColumnHeaderText = _localization.GetClean("activities_col_event", "EVENT");
-        StatusColumnHeaderText = _localization.GetClean("activities_col_status", "STATUS");
+        ExportLogButtonText = _localization.GetClean("activities_export_log", "Export log");
+        TimeColHeaderText = _localization.GetClean("activities_col_time", "TIME");
+        EventColHeaderText = _localization.GetClean("activities_col_event", "EVENT");
+        StatusColHeaderText = _localization.GetClean("activities_col_status", "STATUS");
+        UpdateAutoScrollTexts();
+    }
 
-        OnPropertyChanged(nameof(AutoScrollValueText));
-        OnPropertyChanged(nameof(AutoScrollButtonText));
-        OnPropertyChanged(nameof(LiveBadgeText));
+    private void UpdateAutoScrollTexts()
+    {
+        AutoScrollValueText = AutoScrollEnabled
+            ? _localization.GetClean("activities_on", "On")
+            : _localization.GetClean("activities_off", "Off");
+        AutoScrollButtonText = AutoScrollEnabled
+            ? _localization.GetClean("activities_pause_autoscroll", "Pause auto-scroll")
+            : _localization.GetClean("activities_resume_autoscroll", "Resume auto-scroll");
+        LiveBadgeText = AutoScrollEnabled
+            ? _localization.GetClean("activities_live_on", "LIVE  ·  AUTO-SCROLL ON")
+            : _localization.GetClean("activities_live_paused", "LIVE  ·  AUTO-SCROLL PAUSED");
     }
 
     partial void OnAutoScrollEnabledChanged(bool value)
     {
-        OnPropertyChanged(nameof(AutoScrollValueText));
-        OnPropertyChanged(nameof(AutoScrollButtonText));
-        OnPropertyChanged(nameof(LiveBadgeText));
-        OnPropertyChanged(nameof(LiveBadgeBgHex));
-        OnPropertyChanged(nameof(LiveBadgeFgHex));
+        UpdateAutoScrollTexts();
     }
 
     [RelayCommand]
@@ -129,7 +120,7 @@ public sealed partial class ActivitiesViewModel : ObservableObject
     public string BuildExportText()
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"ActivityBlocker Activity Log — Exported {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        sb.AppendLine($"TimeFence Activity Log — Exported {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         sb.AppendLine(new string('-', 64));
         foreach (var entry in _coordinator.ActivityLogs)
         {
@@ -138,13 +129,14 @@ public sealed partial class ActivitiesViewModel : ObservableObject
         return sb.ToString();
     }
 
-    private void RebuildAllRows()
+    private void RefreshExistingRowAppearances()
     {
-        var logs = _coordinator.ActivityLogs;
-        Rows.Clear();
-        for (var i = 0; i < logs.Count; i++)
+        foreach (var row in Rows)
         {
-            Rows.Add(CreateRow(logs[i]));
+            var (label, bg, fg) = GetStatusAppearance(row.Status);
+            row.BadgeText = label;
+            row.BadgeBgHex = bg;
+            row.BadgeFgHex = fg;
         }
     }
 
@@ -159,7 +151,7 @@ public sealed partial class ActivitiesViewModel : ObservableObject
             return;
         }
 
-        if (Rows.Count > 0 && logs.Count > 0 && string.Equals(Rows[0].EntryId, logs[0].Id, StringComparison.Ordinal))
+        if (Rows.Count > 0 && string.Equals(Rows[0].EntryId, logs[0].Id, StringComparison.Ordinal))
         {
             return;
         }
@@ -190,7 +182,11 @@ public sealed partial class ActivitiesViewModel : ObservableObject
             }
         }
 
-        RebuildAllRows();
+        Rows.Clear();
+        for (var i = 0; i < logs.Count; i++)
+        {
+            Rows.Add(CreateRow(logs[i]));
+        }
 
         if (AutoScrollEnabled)
         {
@@ -204,6 +200,7 @@ public sealed partial class ActivitiesViewModel : ObservableObject
         return new ActivityRowViewModel
         {
             EntryId = entry.Id,
+            Status = entry.Status,
             TimestampText = entry.Timestamp.ToString("HH:mm:ss"),
             Message = entry.Message,
             BadgeText = label,
@@ -214,21 +211,26 @@ public sealed partial class ActivitiesViewModel : ObservableObject
 
     private string GetStatusLabel(ActivityStatusKind status) => status switch
     {
-        ActivityStatusKind.WarningShown => _localization.GetClean("status_badge_warning", "Warning shown"),
-        ActivityStatusKind.Monitoring => _localization.GetClean("status_badge_monitoring", "Monitoring"),
-        ActivityStatusKind.Settings => _localization.GetClean("status_badge_settings", "Settings"),
-        ActivityStatusKind.Active => _localization.GetClean("status_badge_active", "Active"),
-        ActivityStatusKind.Blocked => _localization.GetClean("status_badge_blocked", "Blocked"),
-        _ => _localization.GetClean("status_badge_system", "System")
+        ActivityStatusKind.WarningShown => _localization.GetClean("activities_status_warning", "Warning shown"),
+        ActivityStatusKind.Monitoring => _localization.GetClean("activities_status_monitoring", "Monitoring"),
+        ActivityStatusKind.Settings => _localization.GetClean("activities_status_settings", "Settings"),
+        ActivityStatusKind.Active => _localization.GetClean("activities_status_active", "Active"),
+        ActivityStatusKind.Blocked => _localization.GetClean("activities_status_blocked", "Blocked"),
+        _ => _localization.GetClean("activities_status_system", "System")
     };
 
-    private (string Label, string Bg, string Fg) GetStatusAppearance(ActivityStatusKind status) => status switch
+    private (string Label, string Bg, string Fg) GetStatusAppearance(ActivityStatusKind status)
     {
-        ActivityStatusKind.WarningShown => (GetStatusLabel(status), _themeService.WarningBgHex, _themeService.WarningFgHex),
-        ActivityStatusKind.Monitoring => (GetStatusLabel(status), _themeService.SuccessBgHex, _themeService.SuccessFgHex),
-        ActivityStatusKind.Settings => (GetStatusLabel(status), _themeService.SettingsBgHex, _themeService.SettingsFgHex),
-        ActivityStatusKind.Active => (GetStatusLabel(status), _themeService.SuccessBgHex, _themeService.SuccessFgHex),
-        ActivityStatusKind.Blocked => (GetStatusLabel(status), _themeService.DangerBgHex, _themeService.DangerFgHex),
-        _ => (GetStatusLabel(status), _themeService.NeutralBgHex, _themeService.NeutralFgHex)
-    };
+        var label = GetStatusLabel(status);
+        var isDark = _themeService.IsDarkMode;
+        return status switch
+        {
+            ActivityStatusKind.WarningShown => (label, isDark ? "#451A03" : "#FFFAEB", isDark ? "#FBBF24" : "#B7791F"),
+            ActivityStatusKind.Monitoring => (label, isDark ? "#064E3B" : "#ECFDF3", isDark ? "#34D399" : "#16865C"),
+            ActivityStatusKind.Settings => (label, isDark ? "#172554" : "#EFF6FF", isDark ? "#60A5FA" : "#2563EB"),
+            ActivityStatusKind.Active => (label, isDark ? "#064E3B" : "#ECFDF3", isDark ? "#34D399" : "#16865C"),
+            ActivityStatusKind.Blocked => (label, isDark ? "#450A0A" : "#FEF3F2", isDark ? "#F87171" : "#D92D20"),
+            _ => (label, isDark ? "#1E293B" : "#F8FAFC", isDark ? "#94A3B8" : "#667085")
+        };
+    }
 }

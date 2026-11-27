@@ -6,6 +6,9 @@ public sealed class KeywordMatcherService
 {
     public static readonly HashSet<string> ProtectedSelfProgramNames = new(StringComparer.OrdinalIgnoreCase)
     {
+        "TimeFence.exe",
+        "TimeFence.WinUI.exe",
+        "TimeFence.Watchdog.exe",
         "ActivityBlocker.exe",
         "ActivityBlocker.WinUI.exe",
         "ActivityBlockerWatchdog.exe",
@@ -18,7 +21,11 @@ public sealed class KeywordMatcherService
         return ProtectedSelfProgramNames.Contains(Path.GetFileName(appName.Trim()));
     }
 
-    public bool ShouldTrackTimer(KeywordRuleConfig? config, string? windowTitle)
+    public bool ShouldTrackTimer(
+        KeywordRuleConfig? config,
+        string? windowTitle,
+        string? activeUrl = null,
+        IEnumerable<string>? additionalTargets = null)
     {
         if (config is null || !config.Enabled || config.Keywords.Count == 0)
         {
@@ -29,15 +36,49 @@ public sealed class KeywordMatcherService
             ? StringComparison.Ordinal
             : StringComparison.OrdinalIgnoreCase;
 
-        var title = windowTitle ?? string.Empty;
+        var normalizedDomain = UsageStatisticsService.NormalizeDomainFromUrl(activeUrl);
+
         var hasMatch = config.Keywords.Any(kw =>
-            !string.IsNullOrWhiteSpace(kw) &&
-            title.Contains(kw, comparison));
+        {
+            if (string.IsNullOrWhiteSpace(kw)) return false;
+
+            if (!string.IsNullOrEmpty(windowTitle) && windowTitle.Contains(kw, comparison))
+            {
+                return true;
+            }
+
+            if (!string.IsNullOrEmpty(activeUrl) && activeUrl.Contains(kw, comparison))
+            {
+                return true;
+            }
+
+            if (!string.IsNullOrEmpty(normalizedDomain) && normalizedDomain.Contains(kw, comparison))
+            {
+                return true;
+            }
+
+            if (additionalTargets is not null)
+            {
+                foreach (var target in additionalTargets)
+                {
+                    if (!string.IsNullOrEmpty(target) && target.Contains(kw, comparison))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        });
 
         return config.ReverseMatching ? !hasMatch : hasMatch;
     }
 
-    public bool ShouldBlockApplicationNow(KeywordRuleConfig? config, string? windowTitle)
+    public bool ShouldBlockApplicationNow(
+        KeywordRuleConfig? config,
+        string? windowTitle,
+        string? activeUrl = null,
+        IEnumerable<string>? additionalTargets = null)
     {
         if (config is null || !config.Enabled || config.Keywords.Count == 0)
         {
@@ -49,7 +90,7 @@ public sealed class KeywordMatcherService
             return true;
         }
 
-        return ShouldTrackTimer(config, windowTitle);
+        return ShouldTrackTimer(config, windowTitle, activeUrl, additionalTargets);
     }
 
     public string BuildTimerDisplayName(

@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { createServer as createViteServer } from 'vite';
+import { buildSeedDailyHistory } from './src/data/initialState';
 
 const PORT = 3000;
 const HOST = '0.0.0.0';
@@ -108,6 +109,8 @@ function buildInitialState() {
       end_time: '19:00',
       is_recurring: false,
       color: '#356FE3',
+      rule_mode: 'full_block',
+      time_limit_seconds: 0,
     },
     {
       id: 'sched-discord-tue',
@@ -118,6 +121,8 @@ function buildInitialState() {
       is_recurring: true,
       recurring_group_id: recurringGroupId,
       color: '#8064D9',
+      rule_mode: 'full_block',
+      time_limit_seconds: 0,
     },
     {
       id: 'sched-games-wed',
@@ -127,6 +132,8 @@ function buildInitialState() {
       end_time: '18:00',
       is_recurring: false,
       color: '#16865C',
+      rule_mode: 'time_limit',
+      time_limit_seconds: 1800,
     },
     {
       id: 'sched-steam-fri',
@@ -136,6 +143,8 @@ function buildInitialState() {
       end_time: '20:00',
       is_recurring: false,
       color: '#356FE3',
+      rule_mode: 'full_block',
+      time_limit_seconds: 0,
     },
     {
       id: 'sched-browser-sat',
@@ -145,6 +154,8 @@ function buildInitialState() {
       end_time: '14:00',
       is_recurring: false,
       color: '#64748B',
+      rule_mode: 'full_block',
+      time_limit_seconds: 0,
     },
   ];
 
@@ -163,6 +174,9 @@ function buildInitialState() {
         limit: 7200,
         usage_offset: 0,
         name: 'Steam tracker [kw:community+3]',
+        schedule_type: 'every_day',
+        active_days: [0, 1, 2, 3, 4, 5, 6],
+        specific_date: null,
       },
       [timer2Id]: {
         id: timer2Id,
@@ -170,6 +184,9 @@ function buildInitialState() {
         limit: 3600,
         usage_offset: 0,
         name: 'Discord tracker',
+        schedule_type: 'days_of_week',
+        active_days: [0, 1, 2, 3, 4],
+        specific_date: null,
       },
       [timer3Id]: {
         id: timer3Id,
@@ -177,15 +194,20 @@ function buildInitialState() {
         limit: 2700,
         usage_offset: 0,
         name: 'Chrome tracker [kw:reddit]',
+        schedule_type: 'every_day',
+        active_days: [0, 1, 2, 3, 4, 5, 6],
+        specific_date: null,
       },
-    } as Record<string, { id: string; app: string; limit: number; usage_offset: number; name: string }>,
+    } as Record<string, { id: string; app: string; limit: number; usage_offset: number; name: string; schedule_type?: string; active_days?: number[]; specific_date?: string | null }>,
     timerUsage: {
       [timer1Id]: { total_seconds: 5040, last_update: Date.now() / 1000 },
       [timer2Id]: { total_seconds: 1920, last_update: Date.now() / 1000 },
       [timer3Id]: { total_seconds: 1080, last_update: Date.now() / 1000 },
     } as Record<string, { total_seconds: number; last_update: number }>,
     appUsage: mergedAppUsage,
+    dailyHistory: buildSeedDailyHistory(),
     blockedForToday: {} as Record<string, string>,
+    scheduleLimitUsage: {} as Record<string, { date: string; seconds_used: number }>,
     keywordConfigs: {
       apps: {},
       timers: {
@@ -264,7 +286,7 @@ function buildInitialState() {
       {
         id: 'init-4',
         timestamp: '09:42:01',
-        message: 'ActivityBlocker started successfully',
+        message: 'TimeFence started successfully',
         status: 'system',
       },
       {
@@ -355,7 +377,7 @@ async function startServer() {
   }
 
   app.listen(PORT, HOST, () => {
-    console.log(`Activity Blocker server listening on http://${HOST}:${PORT}`);
+    console.log(`TimeFence server listening on http://${HOST}:${PORT}`);
   });
 }
 

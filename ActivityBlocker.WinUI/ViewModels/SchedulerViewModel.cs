@@ -1,3 +1,4 @@
+using System.Globalization;
 using ActivityBlocker.Core.Models;
 using ActivityBlocker.Core.Services;
 using ActivityBlocker.WinUI.Services;
@@ -8,20 +9,6 @@ namespace ActivityBlocker.WinUI.ViewModels;
 
 public sealed partial class SchedulerViewModel : ObservableObject
 {
-    private static readonly string[] FullMonthKeys =
-    {
-        "month_jan_full", "month_feb_full", "month_mar_full", "month_apr_full",
-        "month_may_full", "month_jun_full", "month_jul_full", "month_aug_full",
-        "month_sep_full", "month_oct_full", "month_nov_full", "month_dec_full"
-    };
-
-    private static readonly string[] ShortMonthKeys =
-    {
-        "month_jan_short", "month_feb_short", "month_mar_short", "month_apr_short",
-        "month_may_short", "month_jun_short", "month_jul_short", "month_aug_short",
-        "month_sep_short", "month_oct_short", "month_nov_short", "month_dec_short"
-    };
-
     private readonly MonitoringCoordinatorService _coordinator;
     private readonly LocalizationService _localization;
 
@@ -32,12 +19,14 @@ public sealed partial class SchedulerViewModel : ObservableObject
     private string _weekRangeHeader = string.Empty;
 
     [ObservableProperty] private string _pageTitleText = "Scheduler";
-    [ObservableProperty] private string _pageSubtitleText = "Click an empty time slot to create a block. Select a block to edit it.";
+    [ObservableProperty] private string _pageSubtitleText = "Click an empty time slot to create a block or scheduled limit. Select a block to edit it.";
     [ObservableProperty] private string _previousButtonText = "‹  Previous";
     [ObservableProperty] private string _nextButtonText = "Next  ›";
-    [ObservableProperty] private string _newBlockButtonText = "+ New scheduled block";
-    [ObservableProperty] private string _footerHintText = "Schedules apply to the selected applications and repeat days.";
+    [ObservableProperty] private string _newBlockButtonText = "+ New scheduled rule";
+    [ObservableProperty] private string _footerHintText = "Schedules support both full blocking and daily time limits on selected days.";
+    [ObservableProperty] private string _limitBadgeLabel = "Limit";
 
+    public IReadOnlyList<string> LocalizedDayHeaders { get; private set; } = new[] { "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN" };
     public IReadOnlyList<ScheduleBlock> VisibleWeekSchedules { get; private set; } = Array.Empty<ScheduleBlock>();
 
     public event EventHandler? WeekScheduleUpdated;
@@ -63,11 +52,22 @@ public sealed partial class SchedulerViewModel : ObservableObject
     private void RefreshLocalizedLabels()
     {
         PageTitleText = _localization.GetClean("nav_scheduler", "Scheduler");
-        PageSubtitleText = _localization.GetClean("scheduler_instructions", "Click an empty time slot to create a block. Select a block to edit it.");
-        PreviousButtonText = $"‹  {_localization.GetClean("scheduler_prev_week", "Previous")}";
-        NextButtonText = $"{_localization.GetClean("scheduler_next_week", "Next")}  ›";
-        NewBlockButtonText = _localization.GetClean("scheduler_new_block", "+ New scheduled block");
-        FooterHintText = _localization.GetClean("scheduler_footer_hint", "Schedules apply to the selected applications and repeat days.");
+        PageSubtitleText = _localization.GetClean("scheduler_instructions", "Click an empty time slot to create a block or scheduled limit. Select a block to edit it.");
+        PreviousButtonText = _localization.GetClean("scheduler_prev", "‹  Previous");
+        NextButtonText = _localization.GetClean("scheduler_next", "Next  ›");
+        NewBlockButtonText = _localization.GetClean("scheduler_new_block", "+ New scheduled rule");
+        FooterHintText = _localization.GetClean("scheduler_footer_hint", "Schedules support both full blocking and daily time limits on selected days.");
+        LimitBadgeLabel = _localization.GetClean("scheduler_limit_badge", "Limit");
+        LocalizedDayHeaders = new[]
+        {
+            _localization.GetClean("scheduler_col_mon", "MON"),
+            _localization.GetClean("scheduler_col_tue", "TUE"),
+            _localization.GetClean("scheduler_col_wed", "WED"),
+            _localization.GetClean("scheduler_col_thu", "THU"),
+            _localization.GetClean("scheduler_col_fri", "FRI"),
+            _localization.GetClean("scheduler_col_sat", "SAT"),
+            _localization.GetClean("scheduler_col_sun", "SUN")
+        };
     }
 
     [RelayCommand]
@@ -94,15 +94,14 @@ public sealed partial class SchedulerViewModel : ObservableObject
     public void RefreshWeek()
     {
         var weekEnd = WeekStartMonday.AddDays(6);
+        var startMonth = GetLocalizedMonthShort(WeekStartMonday.Month);
+        var endMonth = GetLocalizedMonthShort(weekEnd.Month);
         if (WeekStartMonday.Month == weekEnd.Month)
         {
-            var monthName = _localization.GetClean(FullMonthKeys[weekEnd.Month - 1], weekEnd.ToString("MMMM"));
-            WeekRangeHeader = $"{WeekStartMonday.Day} – {weekEnd.Day} {monthName} {weekEnd.Year}";
+            WeekRangeHeader = $"{WeekStartMonday.Day} – {weekEnd.Day} {endMonth} {weekEnd.Year}";
         }
         else
         {
-            var startMonth = _localization.GetClean(ShortMonthKeys[WeekStartMonday.Month - 1], WeekStartMonday.ToString("MMM"));
-            var endMonth = _localization.GetClean(ShortMonthKeys[weekEnd.Month - 1], weekEnd.ToString("MMM"));
             WeekRangeHeader = $"{WeekStartMonday.Day} {startMonth} – {weekEnd.Day} {endMonth} {weekEnd.Year}";
         }
 
@@ -114,6 +113,23 @@ public sealed partial class SchedulerViewModel : ObservableObject
 
         WeekScheduleUpdated?.Invoke(this, EventArgs.Empty);
     }
+
+    private string GetLocalizedMonthShort(int month) => month switch
+    {
+        1 => _localization.GetClean("month_jan_short", "Jan"),
+        2 => _localization.GetClean("month_feb_short", "Feb"),
+        3 => _localization.GetClean("month_mar_short", "Mar"),
+        4 => _localization.GetClean("month_apr_short", "Apr"),
+        5 => _localization.GetClean("month_may_short", "May"),
+        6 => _localization.GetClean("month_jun_short", "Jun"),
+        7 => _localization.GetClean("month_jul_short", "Jul"),
+        8 => _localization.GetClean("month_aug_short", "Aug"),
+        9 => _localization.GetClean("month_sep_short", "Sep"),
+        10 => _localization.GetClean("month_oct_short", "Oct"),
+        11 => _localization.GetClean("month_nov_short", "Nov"),
+        12 => _localization.GetClean("month_dec_short", "Dec"),
+        _ => DateTimeFormatInfo.InvariantInfo.GetAbbreviatedMonthName(month)
+    };
 
     public static DateOnly GetMondayOfWeek(DateOnly date)
     {

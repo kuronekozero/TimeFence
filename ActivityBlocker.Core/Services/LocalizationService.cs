@@ -78,44 +78,22 @@ public sealed class LocalizationService
             return englishDefault;
         }
 
-        if (!_activeStrings.TryGetValue(key, out var raw) || string.IsNullOrWhiteSpace(raw))
+        string raw;
+        if (_activeStrings.TryGetValue(key, out var activeVal) && !string.IsNullOrWhiteSpace(activeVal))
         {
-            return englishDefault ?? Get(key, englishDefault);
+            raw = activeVal;
+        }
+        else if (_fallbackStrings.TryGetValue(key, out var fallbackVal) && !string.IsNullOrWhiteSpace(fallbackVal))
+        {
+            raw = fallbackVal;
+        }
+        else
+        {
+            return englishDefault ?? key;
         }
 
-        // Strip leading emoji/pictographs, variation selectors, ZWJ, and U+2139 ('ℹ' classified as Ll in Unicode)
-        var trimmed = raw.Trim();
-        var idx = 0;
-        while (idx < trimmed.Length)
-        {
-            var rune = System.Text.Rune.GetRuneAt(trimmed, idx);
-            var cat = System.Text.Rune.GetUnicodeCategory(rune);
-            var cp = rune.Value;
-            var isSymbolOrSpace =
-                cat == System.Globalization.UnicodeCategory.OtherSymbol ||
-                cat == System.Globalization.UnicodeCategory.ModifierSymbol ||
-                cat == System.Globalization.UnicodeCategory.MathSymbol ||
-                cat == System.Globalization.UnicodeCategory.Format ||
-                cat == System.Globalization.UnicodeCategory.NonSpacingMark ||
-                cat == System.Globalization.UnicodeCategory.EnclosingMark ||
-                cat == System.Globalization.UnicodeCategory.SpaceSeparator ||
-                cp == 0x2139 || // INFORMATION SOURCE ('ℹ' inside 'ℹ️')
-                cp == 0xFE0E ||
-                cp == 0xFE0F ||
-                cp == 0x200D ||
-                cp == 0x20E3 ||
-                (cp >= 0x2300 && cp <= 0x27BF);
-
-            if (!isSymbolOrSpace)
-            {
-                break;
-            }
-
-            idx += rune.Utf16SequenceLength;
-        }
-
-        var cleaned = idx < trimmed.Length ? trimmed[idx..].Trim() : trimmed;
-        return string.IsNullOrWhiteSpace(cleaned) ? (englishDefault ?? trimmed) : cleaned;
+        var cleaned = StripLeadingDecorations(raw);
+        return string.IsNullOrWhiteSpace(cleaned) ? (englishDefault ?? raw.Trim()) : cleaned;
     }
 
     public string Format(string key, params (string Name, object? Value)[] parameters)
@@ -128,14 +106,58 @@ public sealed class LocalizationService
         return text;
     }
 
-    public string FormatClean(string key, string? englishTemplate, params (string Name, object? Value)[] parameters)
+    public string FormatClean(string key, string? englishDefault, params (string Name, object? Value)[] parameters)
     {
-        var text = GetClean(key, englishTemplate);
+        var text = GetClean(key, englishDefault);
         foreach (var (name, value) in parameters)
         {
             text = text.Replace($"{{{name}}}", value?.ToString() ?? string.Empty, StringComparison.Ordinal);
         }
         return text;
+    }
+
+    private static string StripLeadingDecorations(string raw)
+    {
+        var trimmed = raw.Trim();
+        var idx = 0;
+        while (idx < trimmed.Length)
+        {
+            var rune = System.Text.Rune.GetRuneAt(trimmed, idx);
+            var nextIdx = idx + rune.Utf16SequenceLength;
+            var afterNextIdx = nextIdx;
+            var hasVs16 = false;
+
+            if (nextIdx < trimmed.Length)
+            {
+                var nextRune = System.Text.Rune.GetRuneAt(trimmed, nextIdx);
+                if (nextRune.Value == 0xFE0F)
+                {
+                    hasVs16 = true;
+                    afterNextIdx = nextIdx + nextRune.Utf16SequenceLength;
+                }
+            }
+
+            var cat = System.Text.Rune.GetUnicodeCategory(rune);
+            var isSymbolOrSpace =
+                hasVs16 ||
+                rune.Value == 0x2139 || // ℹ INFORMATION SOURCE (OtherLetter)
+                cat == System.Globalization.UnicodeCategory.OtherSymbol ||
+                cat == System.Globalization.UnicodeCategory.ModifierSymbol ||
+                cat == System.Globalization.UnicodeCategory.Format ||
+                cat == System.Globalization.UnicodeCategory.NonSpacingMark ||
+                cat == System.Globalization.UnicodeCategory.SpaceSeparator ||
+                rune.Value == 0xFE0F ||
+                rune.Value == 0x200D;
+
+            if (!isSymbolOrSpace)
+            {
+                break;
+            }
+
+            idx = afterNextIdx;
+        }
+
+        return idx < trimmed.Length ? trimmed[idx..].Trim() : trimmed;
     }
 
     private void LoadDictionary(string code, bool isFallback)

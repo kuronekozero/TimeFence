@@ -9,7 +9,7 @@
     <RootNamespace>ActivityBlocker.Watchdog</RootNamespace>
     <AssemblyName>ActivityBlocker.Watchdog</AssemblyName>
     <ApplicationIcon>..\logo\logo_icon.ico</ApplicationIcon>
-    <Version>2.0.0</Version>
+    <Version>1.0.0</Version>
     <Product>ActivityBlocker Watchdog</Product>
   </PropertyGroup>
 </Project>

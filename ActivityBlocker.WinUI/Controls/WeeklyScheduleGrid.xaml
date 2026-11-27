@@ -4,12 +4,18 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <UserControl.Resources>
+        <!-- Custom hover-safe template for Scheduler event blocks (prevents white-wash on PointerOver) -->
         <Style x:Key="ScheduleBlockButtonStyle" TargetType="Button">
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="8,4,8,4" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border
-                            x:Name="RootBorder"
+                            x:Name="BlockRootBorder"
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
@@ -21,27 +27,33 @@
                                     <VisualState x:Name="PointerOver">
                                         <Storyboard>
                                             <DoubleAnimation
-                                                Storyboard.TargetName="RootBorder"
+                                                Storyboard.TargetName="BlockRootBorder"
                                                 Storyboard.TargetProperty="Opacity"
-                                                To="0.86"
+                                                To="0.88"
                                                 Duration="0:0:0.08" />
                                         </Storyboard>
                                     </VisualState>
                                     <VisualState x:Name="Pressed">
                                         <Storyboard>
                                             <DoubleAnimation
-                                                Storyboard.TargetName="RootBorder"
+                                                Storyboard.TargetName="BlockRootBorder"
                                                 Storyboard.TargetProperty="Opacity"
-                                                To="0.72"
-                                                Duration="0:0:0.05" />
+                                                To="0.76"
+                                                Duration="0:0:0.06" />
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <Storyboard>
+                                            <DoubleAnimation
+                                                Storyboard.TargetName="BlockRootBorder"
+                                                Storyboard.TargetProperty="Opacity"
+                                                To="0.5"
+                                                Duration="0:0:0.06" />
                                         </Storyboard>
                                     </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
                             <ContentPresenter
-                                Content="{TemplateBinding Content}"
-                                ContentTemplate="{TemplateBinding ContentTemplate}"
-                                ContentTransitions="{TemplateBinding ContentTransitions}"
                                 HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                 VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                         </Border>
@@ -50,7 +62,13 @@
             </Setter>
         </Style>
 
-        <Style x:Key="ScheduleSlotButtonStyle" TargetType="Button">
+        <!-- Custom template for empty calendar time slots -->
+        <Style x:Key="SchedulerSlotButtonStyle" TargetType="Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="Padding" Value="0" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -58,37 +76,26 @@
                             x:Name="SlotBorder"
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="{TemplateBinding CornerRadius}"
-                            Padding="{TemplateBinding Padding}">
+                            BorderThickness="{TemplateBinding BorderThickness}">
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
                                     <VisualState x:Name="Normal" />
                                     <VisualState x:Name="PointerOver">
                                         <Storyboard>
-                                            <ColorAnimation
-                                                Storyboard.TargetName="SlotBorder"
-                                                Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
-                                                To="#143B82F6"
-                                                Duration="0:0:0.08" />
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SlotBorder" Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SchedulerSlotHoverBrush}" />
+                                            </ObjectAnimationUsingKeyFrames>
                                         </Storyboard>
                                     </VisualState>
                                     <VisualState x:Name="Pressed">
                                         <Storyboard>
-                                            <ColorAnimation
-                                                Storyboard.TargetName="SlotBorder"
-                                                Storyboard.TargetProperty="(Border.Background).(SolidColorBrush.Color)"
-                                                To="#243B82F6"
-                                                Duration="0:0:0.05" />
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SlotBorder" Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SchedulerSlotPressedBrush}" />
+                                            </ObjectAnimationUsingKeyFrames>
                                         </Storyboard>
                                     </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
-                            <ContentPresenter
-                                Content="{TemplateBinding Content}"
-                                ContentTemplate="{TemplateBinding ContentTemplate}"
-                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
@@ -97,8 +104,8 @@
     </UserControl.Resources>
 
     <Border
-        Background="{StaticResource SurfaceWhiteBrush}"
-        BorderBrush="{StaticResource BorderHairlineBrush}"
+        Background="{ThemeResource SurfaceWhiteBrush}"
+        BorderBrush="{ThemeResource BorderHairlineBrush}"
         BorderThickness="1"
         CornerRadius="10">
         <Grid>
@@ -110,8 +117,8 @@
             <!-- Day Columns Header Row -->
             <Border
                 Grid.Row="0"
-                Background="{StaticResource SurfaceSubtleBrush}"
-                BorderBrush="{StaticResource BorderHairlineBrush}"
+                Background="{ThemeResource SurfaceSubtleBrush}"
+                BorderBrush="{ThemeResource BorderHairlineBrush}"
                 BorderThickness="0,0,0,1"
                 CornerRadius="9,9,0,0">
                 <Grid x:Name="HeaderGrid">
@@ -171,7 +178,7 @@
                         IsHitTestVisible="False">
                         <Border
                             Height="2"
-                            Background="{StaticResource DangerRedBrush}"
+                            Background="{ThemeResource DangerRedBrush}"
                             VerticalAlignment="Center" />
                     </Grid>
                 </Grid>
