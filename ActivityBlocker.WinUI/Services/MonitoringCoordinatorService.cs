@@ -51,6 +51,9 @@ public sealed class MonitoringCoordinatorService : IDisposable
     private DateTimeOffset _lastLoopErrorLogUtc = DateTimeOffset.MinValue;
     private readonly Dictionary<string, DateTimeOffset> _lastScheduleLogUtc = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _stateLock = new();
+    private readonly object _audioLock = new();
+    private IReadOnlyList<string> _cachedRunningAppNames = Array.Empty<string>();
+    private volatile bool _isDisposed;
 
     public PersistedAppState State { get; private set; }
     public AppSettings Settings { get; private set; }
@@ -135,6 +138,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
         }
 
         AppendLog("TimeFence started successfully", ActivityStatusKind.System);
+        AppDiagnosticLogService.RecordBreadcrumb("Coordinator", $"Monitoring started (watchdog={Settings.WatchdogEnabled})");
         IsMonitoringActive = true;
 
         _cts = new CancellationTokenSource();
@@ -765,7 +769,9 @@ public sealed class MonitoringCoordinatorService : IDisposable
 
     public IReadOnlyList<string> GetKnownTrackedAndRunningApps()
     {
-        var all = new HashSet<string>(_processMonitor.GetRunningAppNames(), StringComparer.OrdinalIgnoreCase);
+        var cachedRunning = Volatile.Read(ref _cachedRunningAppNames);
+        var runningSource = cachedRunning.Count > 0 ? cachedRunning : _processMonitor.GetRunningAppNames();
+        var all = new HashSet<string>(runningSource, StringComparer.OrdinalIgnoreCase);
         lock (_stateLock)
         {
             foreach (var app in State.AppUsage.Keys) all.Add(app);
@@ -784,7 +790,9 @@ public sealed class MonitoringCoordinatorService : IDisposable
 
     public void PrepareCleanShutdown()
     {
+        AppDiagnosticLogService.RecordBreadcrumb("App", "PrepareCleanShutdown", persistMarker: false);
         AppDiagnosticLogService.LogInfo("App", "TimeFence shutting down cleanly");
+        AppDiagnosticLogService.MarkSessionCleanExit();
 
         lock (_stateLock)
         {
@@ -835,6 +843,13 @@ public sealed class MonitoringCoordinatorService : IDisposable
 
         var foreground = _processMonitor.GetForegroundWindowSnapshot();
         var allWindows = _processMonitor.EnumerateVisibleWindowsAndProcesses();
+
+        var latestRunningNames = allWindows
+            .Select(w => w.ProcessName)
+            .Where(n => !string.IsNullOrWhiteSpace(n) && !_keywordMatcher.IsProtectedSelfProgram(n))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        Volatile.Write(ref _cachedRunningAppNames, latestRunningNames);
 
         if (foreground is not null && !string.Equals(LastForegroundApp, foreground.ProcessName, StringComparison.OrdinalIgnoreCase))
         {
@@ -1225,19 +1240,24 @@ public sealed class MonitoringCoordinatorService : IDisposable
     {
         try
         {
+            if (_isDisposed) return;
+
             var now = DateTimeOffset.UtcNow;
-            if ((now - _lastSoundPlayedUtc).TotalMilliseconds < 1500)
+            lock (_audioLock)
             {
-                return;
+                if (_isDisposed || (now - _lastSoundPlayedUtc).TotalMilliseconds < 1500)
+                {
+                    return;
+                }
+                _lastSoundPlayedUtc = now;
+
+                var path = Path.Combine(AppContext.BaseDirectory, "sounds", "notification_sound.mp3");
+                if (!File.Exists(path)) return;
+
+                _soundPlayer ??= new MediaPlayer();
+                _soundPlayer.Source = MediaSource.CreateFromUri(new Uri(path));
+                _soundPlayer.Play();
             }
-            _lastSoundPlayedUtc = now;
-
-            var path = Path.Combine(AppContext.BaseDirectory, "sounds", "notification_sound.mp3");
-            if (!File.Exists(path)) return;
-
-            _soundPlayer ??= new MediaPlayer();
-            _soundPlayer.Source = MediaSource.CreateFromUri(new Uri(path));
-            _soundPlayer.Play();
         }
         catch (Exception ex)
         {
@@ -1247,6 +1267,8 @@ public sealed class MonitoringCoordinatorService : IDisposable
 
     public void AppendLog(string message, ActivityStatusKind status)
     {
+        if (_isDisposed) return;
+
         var entry = new ActivityLogEntry
         {
             Timestamp = DateTimeOffset.Now,
@@ -1268,27 +1290,55 @@ public sealed class MonitoringCoordinatorService : IDisposable
 
     private void RaiseStateUpdated()
     {
+        if (_isDisposed) return;
         RunOnUi(() => StateUpdated?.Invoke(this, EventArgs.Empty));
     }
 
     private void RunOnUi(Action action)
     {
+        if (_isDisposed) return;
+
+        void InvokeSafely()
+        {
+            if (_isDisposed) return;
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                AppDiagnosticLogService.LogError("Coordinator.UI", "Unhandled exception in UI-dispatched callback", ex);
+            }
+        }
+
         if (_uiDispatcher is null || _uiDispatcher.HasThreadAccess)
         {
-            action();
+            InvokeSafely();
         }
         else
         {
-            _uiDispatcher.TryEnqueue(() => action());
+            _uiDispatcher.TryEnqueue(InvokeSafely);
         }
     }
 
     public void Dispose()
     {
+        if (_isDisposed) return;
+        _isDisposed = true;
+        IsMonitoringActive = false;
+
         _cts?.Cancel();
         _monitorTimer?.Dispose();
         _cts?.Dispose();
-        _soundPlayer?.Dispose();
+
+        lock (_audioLock)
+        {
+            _soundPlayer?.Dispose();
+            _soundPlayer = null;
+        }
+
+        _browserInspector.Dispose();
         _inputHook.Dispose();
+        _watchdogClient.Dispose();
     }
 }

@@ -25,6 +25,7 @@ public sealed partial class WeeklyScheduleGrid : UserControl
     private bool _isDarkMode;
     private DispatcherTimer? _nowLineTimer;
     private bool _initialScrollApplied;
+    private string? _lastRenderSignature;
 
     public event EventHandler<TimeSlotClickedArgs>? SlotClicked;
     public event EventHandler<ScheduleBlock>? BlockClicked;
@@ -55,17 +56,44 @@ public sealed partial class WeeklyScheduleGrid : UserControl
         string? limitBadgeLabel = null,
         IReadOnlyDictionary<string, AppGroup>? groups = null)
     {
+        var resolvedDayCodes = dayCodes is { Count: 7 } ? dayCodes : DefaultDayCodes;
+        var resolvedBadge = string.IsNullOrWhiteSpace(limitBadgeLabel) ? "Limit" : limitBadgeLabel;
+        var signature = BuildRenderSignature(weekStartMonday, blocks, resolvedDayCodes, isDarkMode, resolvedBadge, groups);
+        if (string.Equals(signature, _lastRenderSignature, StringComparison.Ordinal))
+        {
+            UpdateCurrentTimeIndicator();
+            return;
+        }
+
+        _lastRenderSignature = signature;
         _weekStartMonday = weekStartMonday;
         _blocks = blocks;
         _groups = groups;
-        _dayCodes = dayCodes is { Count: 7 } ? dayCodes : DefaultDayCodes;
+        _dayCodes = resolvedDayCodes;
         _isDarkMode = isDarkMode;
-        _limitBadgeLabel = string.IsNullOrWhiteSpace(limitBadgeLabel) ? "Limit" : limitBadgeLabel;
+        _limitBadgeLabel = resolvedBadge;
 
         BuildHeader();
         BuildHourLabels();
         BuildColumnsAndBlocks();
         UpdateCurrentTimeIndicator();
+    }
+
+    private static string BuildRenderSignature(
+        DateOnly weekStartMonday,
+        IReadOnlyList<ScheduleBlock> blocks,
+        IReadOnlyList<string> dayCodes,
+        bool isDarkMode,
+        string limitBadgeLabel,
+        IReadOnlyDictionary<string, AppGroup>? groups)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var groupNames = groups is null
+            ? string.Empty
+            : string.Join(";", groups.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => $"{k.Key}={k.Value.Name}"));
+        var blockSig = string.Join(";", blocks.Select(b =>
+            $"{b.Id}|{b.Date:yyyy-MM-dd}|{b.StartTime:HH:mm}|{b.EndTime:HH:mm}|{b.ColorHex}|{b.ReverseMode}|{(int)b.RuleMode}|{b.TimeLimitSeconds}|{string.Join(",", b.GroupIds)}|{string.Join(",", b.AppNames)}"));
+        return $"{weekStartMonday:yyyy-MM-dd}|{today:yyyy-MM-dd}|{isDarkMode}|{limitBadgeLabel}|{string.Join(",", dayCodes)}|{groupNames}|{blockSig}";
     }
 
     private void BuildHeader()
@@ -286,7 +314,14 @@ public sealed partial class WeeklyScheduleGrid : UserControl
 
     private void StartNowLineTimer()
     {
-        if (_nowLineTimer is not null) return;
+        if (_nowLineTimer is not null)
+        {
+            if (!_nowLineTimer.IsEnabled)
+            {
+                _nowLineTimer.Start();
+            }
+            return;
+        }
         _nowLineTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         _nowLineTimer.Tick += (_, _) => UpdateCurrentTimeIndicator();
         _nowLineTimer.Start();

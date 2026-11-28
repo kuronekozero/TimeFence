@@ -155,11 +155,13 @@
                                     Spacing="8"
                                     VerticalAlignment="Center"
                                     Visibility="{x:Bind ViewModel.IsDaysOfWeekMode, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.ActiveWeekDays}">
-                                        <ItemsRepeater.Layout>
-                                            <StackLayout Orientation="Horizontal" Spacing="6" />
-                                        </ItemsRepeater.Layout>
-                                        <ItemsRepeater.ItemTemplate>
+                                    <ItemsControl ItemsSource="{x:Bind ViewModel.ActiveWeekDays}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" Spacing="6" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:DayToggleViewModel">
                                                 <ToggleButton
                                                     Content="{x:Bind ShortLetter, Mode=OneWay}"
@@ -171,8 +173,8 @@
                                                     FontSize="12"
                                                     FontWeight="SemiBold" />
                                             </DataTemplate>
-                                        </ItemsRepeater.ItemTemplate>
-                                    </ItemsRepeater>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
 
                                     <Button
                                         Content="{x:Bind ViewModel.WeekdaysPresetText, Mode=OneWay}"
@@ -255,11 +257,13 @@
                     TextWrapping="Wrap" />
             </Border>
 
-            <ItemsRepeater ItemsSource="{x:Bind ViewModel.ApplicationGroups}">
-                <ItemsRepeater.Layout>
-                    <StackLayout Orientation="Vertical" Spacing="10" />
-                </ItemsRepeater.Layout>
-                <ItemsRepeater.ItemTemplate>
+            <ItemsControl ItemsSource="{x:Bind ViewModel.ApplicationGroups}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Vertical" Spacing="10" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:AppGroupCardViewModel">
                         <Border Style="{StaticResource SurfaceCardStyle}" Padding="18,14">
                             <StackPanel Spacing="10">
@@ -332,24 +336,26 @@
                                         Height="6"
                                         CornerRadius="3"
                                         Visibility="{x:Bind HasGroupLimit, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                    <ItemsRepeater ItemsSource="{x:Bind MemberApps}">
-                                        <ItemsRepeater.Layout>
-                                            <StackLayout Orientation="Horizontal" Spacing="6" />
-                                        </ItemsRepeater.Layout>
-                                        <ItemsRepeater.ItemTemplate>
+                                    <ItemsControl ItemsSource="{x:Bind MemberApps}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" Spacing="6" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="x:String">
                                                 <Border Background="{ThemeResource SurfaceSubtleBrush}" BorderBrush="{ThemeResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="10" Padding="10,4">
                                                     <TextBlock Text="{x:Bind}" FontSize="12" FontWeight="Medium" Foreground="{ThemeResource TextSecondaryBrush}" />
                                                 </Border>
                                             </DataTemplate>
-                                        </ItemsRepeater.ItemTemplate>
-                                    </ItemsRepeater>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
                     </DataTemplate>
-                </ItemsRepeater.ItemTemplate>
-            </ItemsRepeater>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
             <!-- Active Limits Section Header -->
             <Grid>
@@ -391,11 +397,13 @@
             </Border>
 
             <!-- Active Limit Rows -->
-            <ItemsRepeater ItemsSource="{x:Bind ViewModel.ActiveLimits}">
-                <ItemsRepeater.Layout>
-                    <StackLayout Orientation="Vertical" Spacing="12" />
-                </ItemsRepeater.Layout>
-                <ItemsRepeater.ItemTemplate>
+            <ItemsControl ItemsSource="{x:Bind ViewModel.ActiveLimits}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Vertical" Spacing="12" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:ActiveLimitRowViewModel">
                         <Border Style="{StaticResource SurfaceCardStyle}" Padding="20,16">
                             <Grid ColumnSpacing="14">
@@ -530,8 +538,8 @@
                             </Grid>
                         </Border>
                     </DataTemplate>
-                </ItemsRepeater.ItemTemplate>
-            </ItemsRepeater>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
         </StackPanel>
     </ScrollViewer>
 </Page>

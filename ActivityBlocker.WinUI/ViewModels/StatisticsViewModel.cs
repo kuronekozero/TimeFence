@@ -79,6 +79,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
     private readonly LocalizationService _localization;
     private readonly ThemeService _themeService;
     private bool _syncingDate;
+    private bool _isViewActive;
     private DateTimeOffset _lastLiveRefreshUtc = DateTimeOffset.MinValue;
 
     public ObservableCollection<TimelineBarItemViewModel> TimelineBars { get; } = new();
@@ -178,6 +179,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
 
         _coordinator.StateUpdated += (_, _) =>
         {
+            if (!_isViewActive) return;
             var today = DateOnly.FromDateTime(DateTime.Now);
             if (AnchorDate > today) return;
             if ((DateTimeOffset.UtcNow - _lastLiveRefreshUtc).TotalSeconds >= 2.0)
@@ -189,12 +191,24 @@ public sealed partial class StatisticsViewModel : ObservableObject
         _localization.LanguageChanged += (_, _) =>
         {
             RefreshLocalizedLabels();
-            Refresh();
+            if (_isViewActive) Refresh();
         };
-        _themeService.ThemeChanged += (_, _) => Refresh();
+        _themeService.ThemeChanged += (_, _) =>
+        {
+            if (_isViewActive) Refresh();
+        };
 
         RefreshLocalizedLabels();
-        Refresh();
+    }
+
+    public void SetViewActive(bool isActive)
+    {
+        _isViewActive = isActive;
+        if (isActive)
+        {
+            _lastLiveRefreshUtc = DateTimeOffset.UtcNow;
+            Refresh();
+        }
     }
 
     partial void OnSelectedDateOffsetChanged(DateTimeOffset? value)

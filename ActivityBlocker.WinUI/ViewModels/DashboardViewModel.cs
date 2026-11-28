@@ -60,6 +60,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     private readonly LocalizationService _localization;
     private readonly ThemeService _themeService;
     private readonly HashSet<string> _expandedGroupIds = new(StringComparer.OrdinalIgnoreCase);
+    private bool _isViewActive = true;
 
     public ObservableCollection<string> AvailableApps { get; } = new();
     public ObservableCollection<ActiveLimitRowViewModel> ActiveLimits { get; } = new();
@@ -138,16 +139,31 @@ public sealed partial class DashboardViewModel : ObservableObject
 
         InitWeekDays();
 
-        _coordinator.StateUpdated += (_, _) => Refresh();
+        _coordinator.StateUpdated += (_, _) =>
+        {
+            if (_isViewActive) Refresh();
+        };
         _localization.LanguageChanged += (_, _) =>
         {
             RefreshLocalizedLabels();
-            Refresh();
+            if (_isViewActive) Refresh();
         };
-        _themeService.ThemeChanged += (_, _) => Refresh();
+        _themeService.ThemeChanged += (_, _) =>
+        {
+            if (_isViewActive) Refresh();
+        };
 
         RefreshLocalizedLabels();
         Refresh();
+    }
+
+    public void SetViewActive(bool isActive)
+    {
+        _isViewActive = isActive;
+        if (isActive)
+        {
+            Refresh();
+        }
     }
 
     private void InitWeekDays()

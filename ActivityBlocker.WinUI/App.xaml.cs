@@ -27,6 +27,7 @@ public partial class App : Application
 
     public App()
     {
+        AppDiagnosticLogService.InstallCrashHandlers();
         AppDiagnosticLogService.LogInfo("App", "TimeFence starting up");
 
         UnhandledException += (_, e) =>
@@ -82,6 +83,11 @@ public partial class App : Application
                 return;
             }
 
+            var startInTray = cmdArgs
+                .Any(a => string.Equals(a, "--start-in-tray", StringComparison.OrdinalIgnoreCase));
+
+            AppDiagnosticLogService.BeginSession(startInTray);
+
             _bringToFrontEvent = new EventWaitHandle(
                 initialState: false,
                 EventResetMode.AutoReset,
@@ -99,9 +105,6 @@ public partial class App : Application
 
             MainAppWindow = _serviceProvider.GetRequiredService<MainWindow>();
             StartBringToFrontListener(MainAppWindow);
-
-            var startInTray = cmdArgs
-                .Any(a => string.Equals(a, "--start-in-tray", StringComparison.OrdinalIgnoreCase));
 
             if (!startInTray)
             {
@@ -191,14 +194,14 @@ public partial class App : Application
         services.AddTransient<ScheduleEditorViewModel>();
         services.AddTransient<ActiveLimitEditorViewModel>();
 
-        // Views & Dialogs
+        // Views & Dialogs (workspace pages are singletons to avoid repeated visual-tree/binding churn; dialogs stay transient)
         services.AddSingleton<MainWindow>();
-        services.AddTransient<DashboardPage>();
-        services.AddTransient<StatisticsPage>();
-        services.AddTransient<SchedulerPage>();
-        services.AddTransient<ActivitiesPage>();
-        services.AddTransient<SettingsPage>();
-        services.AddTransient<AboutPage>();
+        services.AddSingleton<DashboardPage>();
+        services.AddSingleton<StatisticsPage>();
+        services.AddSingleton<SchedulerPage>();
+        services.AddSingleton<ActivitiesPage>();
+        services.AddSingleton<SettingsPage>();
+        services.AddSingleton<AboutPage>();
         services.AddTransient<ScheduleEditorDialog>();
         services.AddTransient<ActiveLimitEditorDialog>();
         services.AddTransient<GroupEditorDialog>();

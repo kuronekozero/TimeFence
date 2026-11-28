@@ -44,6 +44,16 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private void NumericTextBox_BeforeTextChanging(TextBox sender, TextBoxBeforeTextChangingEventArgs args)
+    {
+        args.Cancel = args.NewText.Any(c => !char.IsDigit(c));
+    }
+
+    private void NumericTextBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        ViewModel.CommitNumericInputs();
+    }
+
     private async void ExportConfigButton_Click(object sender, RoutedEventArgs e)
     {
         try

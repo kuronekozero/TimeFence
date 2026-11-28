@@ -212,11 +212,13 @@
                             HorizontalScrollBarVisibility="Auto"
                             VerticalScrollBarVisibility="Disabled"
                             Visibility="{x:Bind ViewModel.HasTimelineData, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <ItemsRepeater ItemsSource="{x:Bind ViewModel.TimelineBars}">
-                                <ItemsRepeater.Layout>
-                                    <StackLayout Orientation="Horizontal" Spacing="6" />
-                                </ItemsRepeater.Layout>
-                                <ItemsRepeater.ItemTemplate>
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.TimelineBars}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="6" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:TimelineBarItemViewModel">
                                         <StackPanel Spacing="6" Width="{x:Bind BarWidth}" HorizontalAlignment="Center">
                                             <Button
@@ -253,8 +255,8 @@
                                                 HorizontalAlignment="Center" />
                                         </StackPanel>
                                     </DataTemplate>
-                                </ItemsRepeater.ItemTemplate>
-                            </ItemsRepeater>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </ScrollViewer>
                     </StackPanel>
                 </Border>
@@ -264,11 +266,13 @@
                     <StackPanel Spacing="12">
                         <TextBlock Text="{x:Bind ViewModel.CategoriesHeadingText, Mode=OneWay}" FontSize="16" FontWeight="Bold" Foreground="{ThemeResource TextPrimaryBrush}" />
 
-                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.CategoryRows}">
-                            <ItemsRepeater.Layout>
-                                <StackLayout Orientation="Vertical" Spacing="10" />
-                            </ItemsRepeater.Layout>
-                            <ItemsRepeater.ItemTemplate>
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.CategoryRows}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Vertical" Spacing="10" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:CategoryShareItemViewModel">
                                     <StackPanel Spacing="4">
                                         <Grid>
@@ -291,8 +295,8 @@
                                             CornerRadius="3" />
                                     </StackPanel>
                                 </DataTemplate>
-                            </ItemsRepeater.ItemTemplate>
-                        </ItemsRepeater>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </Border>
             </Grid>
@@ -353,11 +357,13 @@
                         Foreground="{ThemeResource TextMutedBrush}"
                         Visibility="{x:Bind ViewModel.HasNoApps, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
 
-                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.AppRows}">
-                        <ItemsRepeater.Layout>
-                            <StackLayout Orientation="Vertical" Spacing="8" />
-                        </ItemsRepeater.Layout>
-                        <ItemsRepeater.ItemTemplate>
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.AppRows}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Vertical" Spacing="8" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:StatAppItemViewModel">
                                 <Border Background="{ThemeResource SurfaceSubtleBrush}" BorderBrush="{ThemeResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="8" Padding="14,10">
                                     <Grid ColumnSpacing="14">
@@ -410,8 +416,8 @@
                                     </Grid>
                                 </Border>
                             </DataTemplate>
-                        </ItemsRepeater.ItemTemplate>
-                    </ItemsRepeater>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </Border>
 
@@ -429,11 +435,13 @@
                         Foreground="{ThemeResource TextMutedBrush}"
                         Visibility="{x:Bind ViewModel.HasNoWebsites, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
 
-                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.WebsiteRows}">
-                        <ItemsRepeater.Layout>
-                            <StackLayout Orientation="Vertical" Spacing="8" />
-                        </ItemsRepeater.Layout>
-                        <ItemsRepeater.ItemTemplate>
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.WebsiteRows}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Vertical" Spacing="8" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:StatWebsiteItemViewModel">
                                 <Border Background="{ThemeResource SurfaceSubtleBrush}" BorderBrush="{ThemeResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="8" Padding="14,10">
                                     <Grid ColumnSpacing="14">
@@ -476,8 +484,8 @@
                                     </Grid>
                                 </Border>
                             </DataTemplate>
-                        </ItemsRepeater.ItemTemplate>
-                    </ItemsRepeater>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </Border>
         </StackPanel>

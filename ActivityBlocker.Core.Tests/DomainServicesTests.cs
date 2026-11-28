@@ -849,4 +849,57 @@ public sealed class DomainServicesTests
             }
         }
     }
+
+    [Fact]
+    public void AppDiagnosticLogService_CapturesBreadcrumbsFirstChanceAndStaleSessionCrashRecovery()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"timefence-recovery-test-{Guid.NewGuid():N}");
+        try
+        {
+            Directory.CreateDirectory(tempDir);
+
+            // Simulate a stale marker left behind by a crashed previous PID
+            const int crashedPid = 999999;
+            var staleMarkerPath = AppDiagnosticLogService.GetSessionMarkerPath(crashedPid, tempDir);
+            File.WriteAllText(
+                staleMarkerPath,
+                $$"""{"Pid":{{crashedPid}},"StartedUtc":"2026-11-28T10:00:00Z","StartInTray":true,"LastBreadcrumb":"[Nav] -> Settings","UpdatedUtc":"2026-11-28T10:01:25Z"}""");
+
+            AppDiagnosticLogService.BeginSession(startInTray: true, customDirectory: tempDir, queryWindowsEventLog: false);
+
+            // Stale marker should be cleaned up and logged as CrashRecovery
+            Assert.False(File.Exists(staleMarkerPath));
+            var liveMarkerPath = AppDiagnosticLogService.GetSessionMarkerPath(Environment.ProcessId, tempDir);
+            Assert.True(File.Exists(liveMarkerPath));
+
+            var crashTextAfterRecovery = File.ReadAllText(AppDiagnosticLogService.GetLatestCrashPath(tempDir));
+            Assert.Contains($"PID={crashedPid}", crashTextAfterRecovery);
+            Assert.Contains("[Nav] -> Settings", crashTextAfterRecovery);
+            Assert.Contains("[CrashRecovery]", crashTextAfterRecovery);
+
+            // Breadcrumbs + FirstChance exceptions (cancels skipped) appear inside subsequent LogCrash output
+            AppDiagnosticLogService.RecordBreadcrumb("Nav", "-> Settings", customDirectory: tempDir, persistMarker: true);
+            AppDiagnosticLogService.RecordFirstChanceException(new OperationCanceledException("Ignored cancellation"));
+            AppDiagnosticLogService.RecordFirstChanceException(new InvalidDataException("Simulated first-chance error"));
+
+            AppDiagnosticLogService.LogCrash("NativeTest", new AccessViolationException("Simulated fatal crash"), "Testing ring buffers", tempDir);
+            var latestCrash = File.ReadAllText(AppDiagnosticLogService.GetLatestCrashPath(tempDir));
+            Assert.Contains("RecentBreadcrumbs", latestCrash);
+            Assert.Contains("[Nav] -> Settings", latestCrash);
+            Assert.Contains("RecentFirstChanceExceptions", latestCrash);
+            Assert.Contains("InvalidDataException", latestCrash);
+            Assert.DoesNotContain("OperationCanceledException", latestCrash);
+
+            // Clean exit removes live session marker
+            AppDiagnosticLogService.MarkSessionCleanExit(tempDir);
+            Assert.False(File.Exists(liveMarkerPath));
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
 }

@@ -11,9 +11,9 @@ public sealed record BrowserInspectionResult(
 
 /// <summary>
 /// Inspects live browser address bars and open tabs natively on Windows using UI Automation
-/// without requiring any browser extension.
+/// on a dedicated MTA worker thread with deterministic COM cleanup and bounded timeouts.
 /// </summary>
-public sealed class BrowserInspectorService
+public sealed class BrowserInspectorService : IDisposable
 {
     private const int UiaControlTypePropertyId = 30003;
     private const int UiaAutomationIdPropertyId = 30011;
@@ -23,78 +23,273 @@ public sealed class BrowserInspectorService
     private const int UiaValuePatternId = 10002;
     private const TreeScope DescendantsScope = (TreeScope)4;
     private const int MaxTabsToRead = 40;
+    private const int UiaCallTimeoutMs = 500;
+    private const long NegativeHwndCooldownMs = 15_000;
 
-    private readonly object _uiaLock = new();
-    private readonly ConcurrentDictionary<nint, IUIAutomationElement> _addressBarCache = new();
+    [DllImport("user32.dll")]
+    private static extern bool IsWindow(nint hWnd);
+
+    private abstract class WorkerRequest { }
+
+    private sealed class InspectRequest : WorkerRequest
+    {
+        public string ExeName { get; init; } = string.Empty;
+        public nint Hwnd { get; init; }
+        public bool IncludeOpenTabs { get; init; }
+        public ManualResetEventSlim Done { get; } = new(false);
+        public BrowserInspectionResult Result { get; set; } = EmptyResult;
+    }
+
+    private sealed class PruneRequest : WorkerRequest
+    {
+        public HashSet<nint> LiveHwnds { get; init; } = new();
+    }
+
+    private static readonly BrowserInspectionResult EmptyResult = new(null, Array.Empty<string>());
+
+    private readonly BlockingCollection<WorkerRequest> _queue = new(boundedCapacity: 16);
+    private readonly Dictionary<nint, IUIAutomationElement> _addressBarCache = new();
+    private readonly Dictionary<nint, long> _negativeHwndCooldownUntilMs = new();
+    private readonly Thread _workerThread;
     private IUIAutomation? _automation;
+    private volatile bool _disposed;
+    private volatile int _isWorkerBusy;
+    private long _lastTimeoutLogMs;
+
+    public BrowserInspectorService()
+    {
+        _workerThread = new Thread(RunWorkerLoop)
+        {
+            IsBackground = true,
+            Name = "ActivityBlocker.UiaWorker"
+        };
+        if (OperatingSystem.IsWindows())
+        {
+            _workerThread.SetApartmentState(ApartmentState.MTA);
+        }
+        _workerThread.Start();
+    }
 
     public BrowserInspectionResult InspectBrowserWindow(
         string? processName,
         nint hwnd,
         bool includeOpenTabs)
     {
-        if (hwnd == nint.Zero || !UsageStatisticsService.IsBrowserProcess(processName))
+        if (_disposed || hwnd == nint.Zero || !UsageStatisticsService.IsBrowserProcess(processName))
         {
-            return new BrowserInspectionResult(null, Array.Empty<string>());
+            return EmptyResult;
         }
 
-        lock (_uiaLock)
+        if (_isWorkerBusy != 0 || !IsWindow(hwnd))
         {
-            try
+            return EmptyResult;
+        }
+
+        var req = new InspectRequest
+        {
+            ExeName = Path.GetFileName(processName!.Trim()).ToLowerInvariant(),
+            Hwnd = hwnd,
+            IncludeOpenTabs = includeOpenTabs
+        };
+
+        try
+        {
+            if (!_queue.TryAdd(req))
             {
-                var uia = GetOrCreateAutomation();
-                if (uia is null)
-                {
-                    return new BrowserInspectionResult(null, Array.Empty<string>());
-                }
-
-                var exeName = Path.GetFileName(processName!.Trim()).ToLowerInvariant();
-                IUIAutomationElement? root = null;
-
-                var activeUrl = TryReadCachedAddressBar(hwnd);
-                if (activeUrl is null)
-                {
-                    root = uia.ElementFromHandle((IntPtr)hwnd);
-                    if (root is null)
-                    {
-                        return new BrowserInspectionResult(null, Array.Empty<string>());
-                    }
-
-                    activeUrl = FindAndReadAddressBar(uia, root, hwnd, exeName);
-                }
-
-                IReadOnlyList<string> openTabTitles = Array.Empty<string>();
-                if (includeOpenTabs)
-                {
-                    root ??= uia.ElementFromHandle((IntPtr)hwnd);
-                    if (root is not null)
-                    {
-                        openTabTitles = ReadOpenTabTitles(uia, root);
-                    }
-                }
-
-                return new BrowserInspectionResult(activeUrl, openTabTitles);
-            }
-            catch (COMException)
-            {
-                _addressBarCache.TryRemove(hwnd, out _);
-                return new BrowserInspectionResult(null, Array.Empty<string>());
-            }
-            catch
-            {
-                return new BrowserInspectionResult(null, Array.Empty<string>());
+                req.Done.Dispose();
+                return EmptyResult;
             }
         }
+        catch (InvalidOperationException)
+        {
+            req.Done.Dispose();
+            return EmptyResult;
+        }
+
+        if (req.Done.Wait(UiaCallTimeoutMs))
+        {
+            var res = req.Result;
+            req.Done.Dispose();
+            return res;
+        }
+
+        var nowMs = Environment.TickCount64;
+        if (nowMs - Interlocked.Read(ref _lastTimeoutLogMs) > 30_000)
+        {
+            Interlocked.Exchange(ref _lastTimeoutLogMs, nowMs);
+            AppDiagnosticLogService.LogWarning("BrowserInspector", $"UIA inspection timed out for '{req.ExeName}' (hwnd=0x{hwnd:X}); skipping tick cleanly.");
+        }
+
+        // Note: req.Done is intentionally not disposed on timeout because the worker may still call Set() when it finishes;
+        // GC finalizes the lightweight ManualResetEventSlim once the worker drops its reference.
+        return EmptyResult;
     }
 
     public void PruneStaleHandles(IEnumerable<nint> activeHwnds)
     {
-        var live = activeHwnds as HashSet<nint> ?? new HashSet<nint>(activeHwnds);
-        foreach (var cachedHwnd in _addressBarCache.Keys)
+        if (_disposed)
         {
-            if (!live.Contains(cachedHwnd))
+            return;
+        }
+
+        var live = activeHwnds as HashSet<nint> ?? new HashSet<nint>(activeHwnds);
+        try
+        {
+            _queue.TryAdd(new PruneRequest { LiveHwnds = live });
+        }
+        catch (InvalidOperationException)
+        {
+            // Shutting down
+        }
+    }
+
+    private void RunWorkerLoop()
+    {
+        try
+        {
+            foreach (var request in _queue.GetConsumingEnumerable())
             {
-                _addressBarCache.TryRemove(cachedHwnd, out _);
+                if (_disposed)
+                {
+                    if (request is InspectRequest pending)
+                    {
+                        pending.Done.Set();
+                    }
+                    break;
+                }
+
+                _isWorkerBusy = 1;
+                try
+                {
+                    switch (request)
+                    {
+                        case InspectRequest inspect:
+                            inspect.Result = ExecuteInspectOnWorker(inspect);
+                            inspect.Done.Set();
+                            break;
+                        case PruneRequest prune:
+                            ExecutePruneOnWorker(prune.LiveHwnds);
+                            break;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (request is InspectRequest failedInspect)
+                    {
+                        failedInspect.Result = EmptyResult;
+                        failedInspect.Done.Set();
+                    }
+                    AppDiagnosticLogService.LogWarning("BrowserInspector", "Unexpected UIA worker error", ex);
+                }
+                finally
+                {
+                    _isWorkerBusy = 0;
+                }
+            }
+        }
+        finally
+        {
+            ReleaseAllCachedComOnWorker();
+        }
+    }
+
+    private BrowserInspectionResult ExecuteInspectOnWorker(InspectRequest req)
+    {
+        if (!IsWindow(req.Hwnd))
+        {
+            RemoveCachedElementOnWorker(req.Hwnd);
+            _negativeHwndCooldownUntilMs.Remove(req.Hwnd);
+            return EmptyResult;
+        }
+
+        IUIAutomationElement? root = null;
+        try
+        {
+            var uia = GetOrCreateAutomation();
+            if (uia is null)
+            {
+                return EmptyResult;
+            }
+
+            var activeUrl = TryReadCachedAddressBar(req.Hwnd);
+            var nowMs = Environment.TickCount64;
+            var inNegativeCooldown = _negativeHwndCooldownUntilMs.TryGetValue(req.Hwnd, out var untilMs) && nowMs < untilMs;
+
+            if (activeUrl is null && !inNegativeCooldown)
+            {
+                root = uia.ElementFromHandle((IntPtr)req.Hwnd);
+                if (root is null)
+                {
+                    _negativeHwndCooldownUntilMs[req.Hwnd] = nowMs + NegativeHwndCooldownMs;
+                    return EmptyResult;
+                }
+
+                activeUrl = FindAndReadAddressBar(uia, root, req.Hwnd, req.ExeName);
+                if (activeUrl is null)
+                {
+                    _negativeHwndCooldownUntilMs[req.Hwnd] = nowMs + NegativeHwndCooldownMs;
+                }
+                else
+                {
+                    _negativeHwndCooldownUntilMs.Remove(req.Hwnd);
+                }
+            }
+
+            IReadOnlyList<string> openTabTitles = Array.Empty<string>();
+            if (req.IncludeOpenTabs && !inNegativeCooldown)
+            {
+                root ??= uia.ElementFromHandle((IntPtr)req.Hwnd);
+                if (root is not null)
+                {
+                    openTabTitles = ReadOpenTabTitles(uia, root);
+                }
+            }
+
+            return new BrowserInspectionResult(activeUrl, openTabTitles);
+        }
+        catch (COMException comEx)
+        {
+            RemoveCachedElementOnWorker(req.Hwnd);
+            // RpcServerUnavailable / InvalidComObject / ChangedMode -> recycle automation proxy cleanly
+            if (unchecked((uint)comEx.HResult) is 0x800706BA or 0x8001010E or 0x800401F0)
+            {
+                ReleaseComSafe(_automation);
+                _automation = null;
+            }
+            return EmptyResult;
+        }
+        catch
+        {
+            RemoveCachedElementOnWorker(req.Hwnd);
+            return EmptyResult;
+        }
+        finally
+        {
+            ReleaseComSafe(root);
+        }
+    }
+
+    private void ExecutePruneOnWorker(HashSet<nint> live)
+    {
+        if (_addressBarCache.Count > 0)
+        {
+            var staleKeys = _addressBarCache.Keys.Where(k => !live.Contains(k)).ToList();
+            foreach (var key in staleKeys)
+            {
+                RemoveCachedElementOnWorker(key);
+            }
+        }
+
+        if (_negativeHwndCooldownUntilMs.Count > 0)
+        {
+            var nowMs = Environment.TickCount64;
+            var staleNegative = _negativeHwndCooldownUntilMs
+                .Where(kvp => !live.Contains(kvp.Key) || nowMs >= kvp.Value)
+                .Select(kvp => kvp.Key)
+                .ToList();
+            foreach (var key in staleNegative)
+            {
+                _negativeHwndCooldownUntilMs.Remove(key);
             }
         }
     }
@@ -131,7 +326,7 @@ public sealed class BrowserInspectorService
         }
         catch
         {
-            _addressBarCache.TryRemove(hwnd, out _);
+            RemoveCachedElementOnWorker(hwnd);
             return null;
         }
     }
@@ -146,114 +341,175 @@ public sealed class BrowserInspectorService
 
         if (isGecko)
         {
-            var urlBarCond = uia.CreatePropertyCondition(UiaAutomationIdPropertyId, "urlbar-input");
-            var urlBar = root.FindFirst(DescendantsScope, urlBarCond);
-            if (urlBar is not null)
+            IUIAutomationCondition? urlBarCond = null;
+            IUIAutomationElement? urlBar = null;
+            try
             {
-                CacheElement(hwnd, urlBar);
-                var val = ReadElementValueOrName(urlBar);
-                if (val is not null)
+                urlBarCond = uia.CreatePropertyCondition(UiaAutomationIdPropertyId, "urlbar-input");
+                urlBar = root.FindFirst(DescendantsScope, urlBarCond);
+                if (urlBar is not null)
                 {
-                    return NormalizeCandidateUrl(val, trustedOmnibox: true);
+                    var val = ReadElementValueOrName(urlBar);
+                    CacheElementOnWorker(hwnd, urlBar);
+                    urlBar = null; // Ownership transferred to cache
+                    if (val is not null)
+                    {
+                        return NormalizeCandidateUrl(val, trustedOmnibox: true);
+                    }
                 }
+            }
+            finally
+            {
+                ReleaseComSafe(urlBar);
+                ReleaseComSafe(urlBarCond);
             }
         }
         else
         {
-            var omniboxCond = uia.CreatePropertyCondition(UiaClassNamePropertyId, "OmniboxViewViews");
-            var omnibox = root.FindFirst(DescendantsScope, omniboxCond);
-            if (omnibox is not null)
+            IUIAutomationCondition? omniboxCond = null;
+            IUIAutomationElement? omnibox = null;
+            try
             {
-                CacheElement(hwnd, omnibox);
-                var val = ReadElementValueOrName(omnibox);
-                if (val is not null)
+                omniboxCond = uia.CreatePropertyCondition(UiaClassNamePropertyId, "OmniboxViewViews");
+                omnibox = root.FindFirst(DescendantsScope, omniboxCond);
+                if (omnibox is not null)
                 {
-                    return NormalizeCandidateUrl(val, trustedOmnibox: true);
+                    var val = ReadElementValueOrName(omnibox);
+                    CacheElementOnWorker(hwnd, omnibox);
+                    omnibox = null; // Ownership transferred to cache
+                    if (val is not null)
+                    {
+                        return NormalizeCandidateUrl(val, trustedOmnibox: true);
+                    }
                 }
             }
-
-            var addrBarCond = uia.CreateAndCondition(
-                uia.CreatePropertyCondition(UiaControlTypePropertyId, UiaEditControlTypeId),
-                uia.CreatePropertyCondition(UiaAutomationIdPropertyId, "address_bar"));
-            var addrBar = root.FindFirst(DescendantsScope, addrBarCond);
-            if (addrBar is not null)
+            finally
             {
-                CacheElement(hwnd, addrBar);
-                var val = ReadElementValueOrName(addrBar);
-                if (val is not null)
+                ReleaseComSafe(omnibox);
+                ReleaseComSafe(omniboxCond);
+            }
+
+            IUIAutomationCondition? editCond = null;
+            IUIAutomationCondition? idCond = null;
+            IUIAutomationCondition? addrBarCond = null;
+            IUIAutomationElement? addrBar = null;
+            try
+            {
+                editCond = uia.CreatePropertyCondition(UiaControlTypePropertyId, UiaEditControlTypeId);
+                idCond = uia.CreatePropertyCondition(UiaAutomationIdPropertyId, "address_bar");
+                addrBarCond = uia.CreateAndCondition(editCond, idCond);
+                addrBar = root.FindFirst(DescendantsScope, addrBarCond);
+                if (addrBar is not null)
                 {
-                    return NormalizeCandidateUrl(val, trustedOmnibox: true);
+                    var val = ReadElementValueOrName(addrBar);
+                    CacheElementOnWorker(hwnd, addrBar);
+                    addrBar = null; // Ownership transferred to cache
+                    if (val is not null)
+                    {
+                        return NormalizeCandidateUrl(val, trustedOmnibox: true);
+                    }
                 }
             }
-        }
-
-        // Fallback across localized or custom browser builds: inspect Edit controls whose value is a URL
-        var editCond = uia.CreatePropertyCondition(UiaControlTypePropertyId, UiaEditControlTypeId);
-        var edits = root.FindAll(DescendantsScope, editCond);
-        if (edits is not null)
-        {
-            var limit = Math.Min(edits.Length, 12);
-            for (var i = 0; i < limit; i++)
+            finally
             {
-                var edit = edits.GetElement(i);
-                var val = ReadElementValueOrName(edit);
-                var normalized = NormalizeCandidateUrl(val, trustedOmnibox: false);
-                if (normalized is not null)
-                {
-                    CacheElement(hwnd, edit);
-                    return normalized;
-                }
+                ReleaseComSafe(addrBar);
+                ReleaseComSafe(addrBarCond);
+                ReleaseComSafe(idCond);
+                ReleaseComSafe(editCond);
             }
         }
 
         return null;
     }
 
-    private void CacheElement(nint hwnd, IUIAutomationElement element)
+    private void CacheElementOnWorker(nint hwnd, IUIAutomationElement element)
     {
-        if (_addressBarCache.Count > 64)
+        if (_addressBarCache.TryGetValue(hwnd, out var existing) && !ReferenceEquals(existing, element))
         {
-            _addressBarCache.Clear();
+            ReleaseComSafe(existing);
         }
+
+        if (_addressBarCache.Count >= 48 && !_addressBarCache.ContainsKey(hwnd))
+        {
+            var oldestKey = _addressBarCache.Keys.First();
+            RemoveCachedElementOnWorker(oldestKey);
+        }
+
         _addressBarCache[hwnd] = element;
+    }
+
+    private void RemoveCachedElementOnWorker(nint hwnd)
+    {
+        if (_addressBarCache.Remove(hwnd, out var oldElement))
+        {
+            ReleaseComSafe(oldElement);
+        }
+    }
+
+    private void ReleaseAllCachedComOnWorker()
+    {
+        foreach (var el in _addressBarCache.Values)
+        {
+            ReleaseComSafe(el);
+        }
+        _addressBarCache.Clear();
+        _negativeHwndCooldownUntilMs.Clear();
+        ReleaseComSafe(_automation);
+        _automation = null;
     }
 
     private static IReadOnlyList<string> ReadOpenTabTitles(IUIAutomation uia, IUIAutomationElement root)
     {
-        var tabCond = uia.CreatePropertyCondition(UiaControlTypePropertyId, UiaTabItemControlTypeId);
-        var tabs = root.FindAll(DescendantsScope, tabCond);
-        if (tabs is null || tabs.Length <= 0)
+        IUIAutomationCondition? tabCond = null;
+        IUIAutomationElementArray? tabs = null;
+        try
         {
-            return Array.Empty<string>();
-        }
-
-        var count = Math.Min(tabs.Length, MaxTabsToRead);
-        var titles = new List<string>(count);
-        for (var i = 0; i < count; i++)
-        {
-            try
+            tabCond = uia.CreatePropertyCondition(UiaControlTypePropertyId, UiaTabItemControlTypeId);
+            tabs = root.FindAll(DescendantsScope, tabCond);
+            if (tabs is null || tabs.Length <= 0)
             {
-                var item = tabs.GetElement(i);
-                var name = item?.CurrentName;
-                if (!string.IsNullOrWhiteSpace(name))
+                return Array.Empty<string>();
+            }
+
+            var count = Math.Min(tabs.Length, MaxTabsToRead);
+            var titles = new List<string>(count);
+            for (var i = 0; i < count; i++)
+            {
+                IUIAutomationElement? item = null;
+                try
                 {
-                    titles.Add(name.Trim());
+                    item = tabs.GetElement(i);
+                    var name = item?.CurrentName;
+                    if (!string.IsNullOrWhiteSpace(name))
+                    {
+                        titles.Add(name.Trim());
+                    }
+                }
+                catch
+                {
+                    // Ignore transient tab closures while iterating
+                }
+                finally
+                {
+                    ReleaseComSafe(item);
                 }
             }
-            catch
-            {
-                // Ignore transient tab closures while iterating
-            }
-        }
 
-        return titles;
+            return titles;
+        }
+        finally
+        {
+            ReleaseComSafe(tabs);
+            ReleaseComSafe(tabCond);
+        }
     }
 
     private static string? ReadElementValueOrName(IUIAutomationElement element)
     {
+        object? patternObj = null;
         try
         {
-            var patternObj = element.GetCurrentPattern(UiaValuePatternId);
+            patternObj = element.GetCurrentPattern(UiaValuePatternId);
             if (patternObj is IUIAutomationValuePattern valuePattern)
             {
                 var val = valuePattern.CurrentValue;
@@ -266,6 +522,10 @@ public sealed class BrowserInspectorService
         catch
         {
             // Fallback to CurrentName
+        }
+        finally
+        {
+            ReleaseComSafe(patternObj);
         }
 
         try
@@ -306,5 +566,36 @@ public sealed class BrowserInspectorService
         }
 
         return null;
+    }
+
+    private static void ReleaseComSafe(object? comObj)
+    {
+        if (comObj is null) return;
+        try
+        {
+            if (Marshal.IsComObject(comObj))
+            {
+                Marshal.ReleaseComObject(comObj);
+            }
+        }
+        catch
+        {
+            // Ignore disconnected RCW release failures
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        try
+        {
+            _queue.CompleteAdding();
+            _workerThread.Join(750);
+        }
+        catch
+        {
+            // Ignore shutdown join errors
+        }
     }
 }

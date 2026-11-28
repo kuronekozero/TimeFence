@@ -25,6 +25,7 @@ public sealed record RunningWindowInfo(
 public sealed class ProcessMonitorService
 {
     private const int DwmwaCloaked = 14;
+    private const uint ProcessQueryLimitedInformation = 0x1000;
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(
@@ -33,7 +34,17 @@ public sealed class ProcessMonitorService
         out int pvAttribute,
         int cbAttribute);
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern nint OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool QueryFullProcessImageNameW(nint hProcess, uint dwFlags, [Out] char[] lpExeName, ref uint lpdwSize);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(nint hObject);
+
     private readonly KeywordMatcherService _keywordMatcher;
+    private readonly Dictionary<int, (string ExeName, string? ProcessPath)> _processPathCache = new();
 
     public ProcessMonitorService(KeywordMatcherService keywordMatcher)
     {
@@ -77,7 +88,7 @@ public sealed class ProcessMonitorService
             using var process = Process.GetProcessById((int)pid);
             var exeName = $"{process.ProcessName}.exe";
             var title = ReadWindowTitle(hwnd);
-            var exePath = TryGetProcessPath(process);
+            var exePath = GetCachedProcessPath((int)pid, exeName);
             return new ActiveWindowSnapshot(exeName, (int)pid, title, hwnd.Value, exePath);
         }
         catch
@@ -121,38 +132,52 @@ public sealed class ProcessMonitorService
 
         var results = new List<RunningWindowInfo>();
         var processes = Process.GetProcesses();
+        var livePids = new HashSet<int>(processes.Length);
         foreach (var process in processes)
         {
             using (process)
             {
                 try
                 {
+                    var pid = process.Id;
+                    livePids.Add(pid);
                     var exeName = $"{process.ProcessName}.exe";
-                    var exePath = TryGetProcessPath(process);
-                    if (windowsByPid.TryGetValue(process.Id, out var wins) && wins.Count > 0)
+                    var exePath = GetCachedProcessPath(pid, exeName);
+                    if (windowsByPid.TryGetValue(pid, out var wins) && wins.Count > 0)
                     {
                         foreach (var (hwnd, title) in wins)
                         {
-                            results.Add(new RunningWindowInfo(exeName, process.Id, title, hwnd, exePath));
+                            results.Add(new RunningWindowInfo(exeName, pid, title, hwnd, exePath));
                         }
                     }
                     else if (!string.IsNullOrWhiteSpace(process.MainWindowTitle))
                     {
                         results.Add(new RunningWindowInfo(
                             exeName,
-                            process.Id,
+                            pid,
                             process.MainWindowTitle,
                             process.MainWindowHandle,
                             exePath));
                     }
                     else
                     {
-                        results.Add(new RunningWindowInfo(exeName, process.Id, string.Empty, nint.Zero, exePath));
+                        results.Add(new RunningWindowInfo(exeName, pid, string.Empty, nint.Zero, exePath));
                     }
                 }
                 catch
                 {
                     // Access denied or exited process
+                }
+            }
+        }
+
+        lock (_processPathCache)
+        {
+            if (_processPathCache.Count > livePids.Count)
+            {
+                foreach (var stalePid in _processPathCache.Keys.Where(id => !livePids.Contains(id)).ToList())
+                {
+                    _processPathCache.Remove(stalePid);
                 }
             }
         }
@@ -172,15 +197,54 @@ public sealed class ProcessMonitorService
         }
     }
 
-    private static string? TryGetProcessPath(Process process)
+    private string? GetCachedProcessPath(int pid, string exeName)
     {
+        if (pid <= 4)
+        {
+            return null;
+        }
+
+        lock (_processPathCache)
+        {
+            if (_processPathCache.TryGetValue(pid, out var cached) &&
+                string.Equals(cached.ExeName, exeName, StringComparison.OrdinalIgnoreCase))
+            {
+                return cached.ProcessPath;
+            }
+        }
+
+        var queriedPath = TryQueryProcessPathLimited(pid);
+        lock (_processPathCache)
+        {
+            _processPathCache[pid] = (exeName, queriedPath);
+        }
+
+        return queriedPath;
+    }
+
+    private static string? TryQueryProcessPathLimited(int pid)
+    {
+        var handle = OpenProcess(ProcessQueryLimitedInformation, bInheritHandle: false, pid);
+        if (handle == nint.Zero)
+        {
+            return null;
+        }
+
         try
         {
-            return process.MainModule?.FileName;
+            var buffer = new char[512];
+            var size = (uint)buffer.Length;
+            return QueryFullProcessImageNameW(handle, 0, buffer, ref size) && size > 0
+                ? new string(buffer, 0, (int)size)
+                : null;
         }
         catch
         {
             return null;
+        }
+        finally
+        {
+            _ = CloseHandle(handle);
         }
     }
 

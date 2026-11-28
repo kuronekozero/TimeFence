@@ -111,14 +111,22 @@
                             <TextBlock Text="{x:Bind ViewModel.AfkSubtitleText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <NumberBox
-                                Value="{x:Bind ViewModel.AfkTimeoutNumber, Mode=TwoWay}"
-                                Minimum="5"
-                                Maximum="3600"
-                                SpinButtonPlacementMode="Hidden"
+                            <TextBox
+                                Text="{x:Bind ViewModel.AfkTimeoutInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                 Width="64"
-                                Height="30"
-                                CornerRadius="8" />
+                                Height="32"
+                                Padding="6,4"
+                                TextAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                Background="{ThemeResource SurfaceSubtleBrush}"
+                                BorderBrush="{ThemeResource BorderHairlineBrush}"
+                                Foreground="{ThemeResource TextPrimaryBrush}"
+                                CornerRadius="8"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                MaxLength="4"
+                                BeforeTextChanging="NumericTextBox_BeforeTextChanging"
+                                LostFocus="NumericTextBox_LostFocus" />
                             <ToggleSwitch
                                 IsOn="{x:Bind ViewModel.AfkEnabled, Mode=TwoWay}"
                                 OnContent=""
@@ -212,10 +220,8 @@
                             <TextBlock Text="{x:Bind ViewModel.LanguageDescText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
                         </StackPanel>
                         <ComboBox
-                            ItemsSource="{x:Bind ViewModel.LanguageOptions}"
-                            SelectedValue="{x:Bind ViewModel.SelectedLanguageValue, Mode=TwoWay}"
-                            SelectedValuePath="Code"
-                            DisplayMemberPath="DisplayName"
+                            ItemsSource="{x:Bind ViewModel.LanguageDisplayNames}"
+                            SelectedIndex="{x:Bind ViewModel.SelectedLanguageIndex, Mode=TwoWay}"
                             Width="168"
                             Background="{ThemeResource SurfaceSubtleBrush}"
                             BorderBrush="{ThemeResource BorderHairlineBrush}"
@@ -294,14 +300,22 @@
                             <TextBlock Text="{x:Bind ViewModel.BlockingDelaySubtitleText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <NumberBox
-                                Value="{x:Bind ViewModel.DelayDurationNumber, Mode=TwoWay}"
-                                Minimum="1"
-                                Maximum="600"
-                                SpinButtonPlacementMode="Hidden"
+                            <TextBox
+                                Text="{x:Bind ViewModel.DelayDurationInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                 Width="64"
-                                Height="30"
-                                CornerRadius="8" />
+                                Height="32"
+                                Padding="6,4"
+                                TextAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                Background="{ThemeResource SurfaceSubtleBrush}"
+                                BorderBrush="{ThemeResource BorderHairlineBrush}"
+                                Foreground="{ThemeResource TextPrimaryBrush}"
+                                CornerRadius="8"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                MaxLength="3"
+                                BeforeTextChanging="NumericTextBox_BeforeTextChanging"
+                                LostFocus="NumericTextBox_LostFocus" />
                             <ToggleSwitch
                                 IsOn="{x:Bind ViewModel.DelayEnabled, Mode=TwoWay}"
                                 OnContent=""
@@ -314,8 +328,13 @@
 
             <!-- Warning Times Bar -->
             <Border Style="{StaticResource SubtleCardStyle}" CornerRadius="8" Padding="16,10">
-                <Grid>
-                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                         <TextBlock
                             Text="{x:Bind ViewModel.WarningTimesLabelText, Mode=OneWay}"
                             FontSize="12"
@@ -323,11 +342,13 @@
                             Foreground="{ThemeResource TextSecondaryBrush}"
                             VerticalAlignment="Center" />
 
-                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.WarningTimesMinutes}">
-                            <ItemsRepeater.Layout>
-                                <StackLayout Orientation="Horizontal" Spacing="8" />
-                            </ItemsRepeater.Layout>
-                            <ItemsRepeater.ItemTemplate>
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.WarningTimesMinutes}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="8" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="x:Int32">
                                     <Border
                                         Background="{ThemeResource SurfaceWhiteBrush}"
@@ -354,19 +375,22 @@
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>
-                            </ItemsRepeater.ItemTemplate>
-                        </ItemsRepeater>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
 
                         <TextBox
                             Text="{x:Bind ViewModel.NewWarningMinutesInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                             Width="52"
-                            Height="28"
+                            Height="30"
                             Padding="6,3"
                             TextAlignment="Center"
+                            VerticalContentAlignment="Center"
                             Background="{ThemeResource SurfaceWhiteBrush}"
                             BorderBrush="{ThemeResource BorderHairlineBrush}"
                             Foreground="{ThemeResource TextPrimaryBrush}"
-                            CornerRadius="6" />
+                            CornerRadius="6"
+                            MaxLength="4"
+                            BeforeTextChanging="NumericTextBox_BeforeTextChanging" />
 
                         <Button
                             Content="{x:Bind ViewModel.AddTimeButtonText, Mode=OneWay}"
@@ -377,10 +401,10 @@
                     </StackPanel>
 
                     <TextBlock
+                        Grid.Column="1"
                         Text="{x:Bind ViewModel.ChangesSavedTogetherText, Mode=OneWay}"
                         FontSize="11"
                         Foreground="{ThemeResource TextMutedBrush}"
-                        HorizontalAlignment="Right"
                         VerticalAlignment="Center" />
                 </Grid>
             </Border>

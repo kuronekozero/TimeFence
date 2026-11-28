@@ -37,6 +37,25 @@ public sealed partial class MainWindow : Window
     private bool _allowRealExit;
     private bool _isPromptingAuth;
     private bool _isWindowClosed;
+    private bool _isWindowVisible = true;
+    private bool _isNavigating;
+
+    private static readonly SolidColorBrush TransparentBrush = new(Colors.Transparent);
+    private static readonly SolidColorBrush WhiteBrush = new(Colors.White);
+    private static readonly SolidColorBrush LightActiveFillBrush = new(Color.FromArgb(255, 239, 246, 255));
+    private static readonly SolidColorBrush DarkActiveFillBrush = new(Color.FromArgb(255, 23, 37, 84));
+    private static readonly SolidColorBrush LightBrandBlueBrush = new(Color.FromArgb(255, 37, 99, 235));
+    private static readonly SolidColorBrush DarkBrandBlueBrush = new(Color.FromArgb(255, 59, 130, 246));
+    private static readonly SolidColorBrush LightChipInactiveBrush = new(Color.FromArgb(255, 233, 238, 245));
+    private static readonly SolidColorBrush DarkChipInactiveBrush = new(Color.FromArgb(255, 38, 51, 73));
+    private static readonly SolidColorBrush LightMutedBrush = new(Color.FromArgb(255, 102, 112, 133));
+    private static readonly SolidColorBrush DarkMutedBrush = new(Color.FromArgb(255, 148, 163, 184));
+    private static readonly SolidColorBrush LightSecondaryBrush = new(Color.FromArgb(255, 52, 64, 84));
+    private static readonly SolidColorBrush DarkSecondaryBrush = new(Color.FromArgb(255, 226, 232, 240));
+    private static readonly SolidColorBrush LightHealthyDotBrush = new(Color.FromArgb(255, 22, 134, 92));
+    private static readonly SolidColorBrush DarkHealthyDotBrush = new(Color.FromArgb(255, 52, 211, 153));
+    private static readonly SolidColorBrush LightWarnDotBrush = new(Color.FromArgb(255, 183, 121, 31));
+    private static readonly SolidColorBrush DarkWarnDotBrush = new(Color.FromArgb(255, 251, 191, 36));
 
     public MainShellViewModel ViewModel { get; }
 
@@ -171,9 +190,13 @@ public sealed partial class MainWindow : Window
 
         if (startMinimizedInTray)
         {
+            SetWindowVisibilityState(false);
             AppWindow.Hide();
+            AppDiagnosticLogService.RecordBreadcrumb("Window", "Started minimized in tray", persistMarker: true);
             return;
         }
+
+        SetWindowVisibilityState(true);
 
         if (_coordinator.Settings.PasswordEnabled && !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
         {
@@ -296,13 +319,11 @@ public sealed partial class MainWindow : Window
         var isDark = _themeService.IsDarkMode;
         if (ViewModel.IsProtectionHealthy)
         {
-            ProtectionStatusDot.Fill = new SolidColorBrush(
-                isDark ? Color.FromArgb(255, 52, 211, 153) : Color.FromArgb(255, 22, 134, 92));
+            ProtectionStatusDot.Fill = isDark ? DarkHealthyDotBrush : LightHealthyDotBrush;
         }
         else
         {
-            ProtectionStatusDot.Fill = new SolidColorBrush(
-                isDark ? Color.FromArgb(255, 251, 191, 36) : Color.FromArgb(255, 183, 121, 31));
+            ProtectionStatusDot.Fill = isDark ? DarkWarnDotBrush : LightWarnDotBrush;
         }
     }
 
@@ -310,6 +331,7 @@ public sealed partial class MainWindow : Window
     {
         try
         {
+            if (_isNavigating || _isWindowClosed) return;
             if (sender is not Button btn || btn.Tag is not string tagStr) return;
             if (!Enum.TryParse<AppPageKey>(tagStr, out var target)) return;
 
@@ -323,100 +345,134 @@ public sealed partial class MainWindow : Window
 
     public async Task NavigateToAsync(AppPageKey target)
     {
-        if (_isWindowClosed) return;
-
-        if (ViewModel.CurrentPage == AppPageKey.Settings && target != AppPageKey.Settings)
+        if (_isWindowClosed || _isNavigating) return;
+        if (ViewModel.CurrentPage == target && PageContentHost.Content is not null)
         {
-            var settingsVm = _services.GetRequiredService<SettingsViewModel>();
-            if (settingsVm.IsDirty)
+            UpdateActiveViewFlags(target, _isWindowVisible);
+            return;
+        }
+
+        _isNavigating = true;
+        try
+        {
+            if (ViewModel.CurrentPage == AppPageKey.Settings && target != AppPageKey.Settings)
             {
-                if (Content?.XamlRoot is null || !App.TryEnterDialog())
+                var settingsVm = _services.GetRequiredService<SettingsViewModel>();
+                if (settingsVm.IsDirty)
                 {
-                    return;
-                }
-
-                UnsavedChangesOutcome outcome;
-                try
-                {
-                    var confirm = new UnsavedChangesDialog(_localization)
+                    if (Content?.XamlRoot is null || !App.TryEnterDialog())
                     {
-                        XamlRoot = Content.XamlRoot,
-                        RequestedTheme = _themeService.CurrentTheme
-                    };
-                    await confirm.ShowAsync();
-                    outcome = confirm.Outcome;
-                }
-                finally
-                {
-                    App.ExitDialog();
-                }
-
-                switch (outcome)
-                {
-                    case UnsavedChangesOutcome.KeepEditing:
                         return;
-                    case UnsavedChangesOutcome.Discard:
-                        settingsVm.DiscardChanges();
-                        break;
-                    case UnsavedChangesOutcome.SaveAndLeave:
-                        if (settingsVm.RequiresPasswordConfirmationToSave())
+                    }
+
+                    UnsavedChangesOutcome outcome;
+                    try
+                    {
+                        var confirm = new UnsavedChangesDialog(_localization)
                         {
-                            var promptKey = settingsVm.PasswordEnabled
-                                ? "password_protection_setting_prompt"
-                                : "disable_password_prompt";
-                            var fallbackPrompt = settingsVm.PasswordEnabled
-                                ? "Enter your current password to modify security or protection settings."
-                                : "Enter your current password to disable protection.";
-                            var verified = await PromptPasswordAsync(_localization.GetClean(promptKey, fallbackPrompt));
-                            if (!verified)
+                            XamlRoot = Content.XamlRoot,
+                            RequestedTheme = _themeService.CurrentTheme
+                        };
+                        await confirm.ShowAsync();
+                        outcome = confirm.Outcome;
+                    }
+                    finally
+                    {
+                        App.ExitDialog();
+                    }
+
+                    switch (outcome)
+                    {
+                        case UnsavedChangesOutcome.KeepEditing:
+                            return;
+                        case UnsavedChangesOutcome.Discard:
+                            settingsVm.DiscardChanges();
+                            break;
+                        case UnsavedChangesOutcome.SaveAndLeave:
+                            if (settingsVm.RequiresPasswordConfirmationToSave())
+                            {
+                                var promptKey = settingsVm.PasswordEnabled
+                                    ? "password_protection_setting_prompt"
+                                    : "disable_password_prompt";
+                                var fallbackPrompt = settingsVm.PasswordEnabled
+                                    ? "Enter your current password to modify security or protection settings."
+                                    : "Enter your current password to disable protection.";
+                                var verified = await PromptPasswordAsync(_localization.GetClean(promptKey, fallbackPrompt));
+                                if (!verified)
+                                {
+                                    return;
+                                }
+                            }
+                            if (!settingsVm.TrySaveSettings())
                             {
                                 return;
                             }
-                        }
-                        if (!settingsVm.TrySaveSettings())
-                        {
-                            return;
-                        }
-                        break;
+                            break;
+                    }
                 }
             }
+
+            AppDiagnosticLogService.RecordBreadcrumb("Nav", $"-> {target}", persistMarker: true);
+
+            // Pause previous off-screen ViewModels before switching visual trees
+            UpdateActiveViewFlags(target, _isWindowVisible);
+            if (target == AppPageKey.Settings)
+            {
+                _services.GetRequiredService<SettingsViewModel>().RefreshOnEnter();
+            }
+
+            Page page = target switch
+            {
+                AppPageKey.Dashboard => _services.GetRequiredService<DashboardPage>(),
+                AppPageKey.Statistics => _services.GetRequiredService<StatisticsPage>(),
+                AppPageKey.Scheduler => _services.GetRequiredService<SchedulerPage>(),
+                AppPageKey.Activities => _services.GetRequiredService<ActivitiesPage>(),
+                AppPageKey.Settings => _services.GetRequiredService<SettingsPage>(),
+                AppPageKey.About => _services.GetRequiredService<AboutPage>(),
+                _ => _services.GetRequiredService<DashboardPage>()
+            };
+
+            ViewModel.CurrentPage = target;
+            PageContentHost.Content = page;
+            UpdateSidebarVisualState(target);
         }
-
-        Page page = target switch
+        finally
         {
-            AppPageKey.Dashboard => _services.GetRequiredService<DashboardPage>(),
-            AppPageKey.Statistics => _services.GetRequiredService<StatisticsPage>(),
-            AppPageKey.Scheduler => _services.GetRequiredService<SchedulerPage>(),
-            AppPageKey.Activities => _services.GetRequiredService<ActivitiesPage>(),
-            AppPageKey.Settings => _services.GetRequiredService<SettingsPage>(),
-            AppPageKey.About => _services.GetRequiredService<AboutPage>(),
-            _ => _services.GetRequiredService<DashboardPage>()
-        };
+            _isNavigating = false;
+        }
+    }
 
-        ViewModel.CurrentPage = target;
-        PageContentHost.Content = page;
-        UpdateSidebarVisualState(target);
+    private void SetWindowVisibilityState(bool visible)
+    {
+        _isWindowVisible = visible;
+        UpdateActiveViewFlags(ViewModel.CurrentPage, visible);
+    }
+
+    private void UpdateActiveViewFlags(AppPageKey activePage, bool windowVisible)
+    {
+        _services.GetRequiredService<DashboardViewModel>().SetViewActive(windowVisible && activePage == AppPageKey.Dashboard);
+        _services.GetRequiredService<StatisticsViewModel>().SetViewActive(windowVisible && activePage == AppPageKey.Statistics);
+        _services.GetRequiredService<SchedulerViewModel>().SetViewActive(windowVisible && activePage == AppPageKey.Scheduler);
+        _services.GetRequiredService<ActivitiesViewModel>().SetViewActive(windowVisible && activePage == AppPageKey.Activities);
     }
 
     private void UpdateSidebarVisualState(AppPageKey active)
     {
         var isDark = _themeService.IsDarkMode;
-        var activeFill = new SolidColorBrush(isDark ? Color.FromArgb(255, 23, 37, 84) : Color.FromArgb(255, 239, 246, 255));
-        var transparent = new SolidColorBrush(Colors.Transparent);
-        var brandBlue = new SolidColorBrush(isDark ? Color.FromArgb(255, 59, 130, 246) : Color.FromArgb(255, 37, 99, 235));
-        var chipInactive = new SolidColorBrush(isDark ? Color.FromArgb(255, 38, 51, 73) : Color.FromArgb(255, 233, 238, 245));
-        var white = new SolidColorBrush(Colors.White);
-        var muted = new SolidColorBrush(isDark ? Color.FromArgb(255, 148, 163, 184) : Color.FromArgb(255, 102, 112, 133));
-        var secondary = new SolidColorBrush(isDark ? Color.FromArgb(255, 226, 232, 240) : Color.FromArgb(255, 52, 64, 84));
+        var activeFill = isDark ? DarkActiveFillBrush : LightActiveFillBrush;
+        var brandBlue = isDark ? DarkBrandBlueBrush : LightBrandBlueBrush;
+        var chipInactive = isDark ? DarkChipInactiveBrush : LightChipInactiveBrush;
+        var muted = isDark ? DarkMutedBrush : LightMutedBrush;
+        var secondary = isDark ? DarkSecondaryBrush : LightSecondaryBrush;
 
         void Apply(AppPageKey key, Button btn, Border indicator, Border chip, TextBlock chipText, TextBlock label)
         {
             var isSelected = key == active;
-            btn.Background = isSelected ? activeFill : transparent;
+            btn.Background = isSelected ? activeFill : TransparentBrush;
             indicator.Visibility = isSelected ? Visibility.Visible : Visibility.Collapsed;
             indicator.Background = brandBlue;
             chip.Background = isSelected ? brandBlue : chipInactive;
-            chipText.Foreground = isSelected ? white : muted;
+            chipText.Foreground = isSelected ? WhiteBrush : muted;
             label.Foreground = isSelected ? brandBlue : secondary;
             label.FontWeight = isSelected ? FontWeights.SemiBold : FontWeights.Medium;
         }
@@ -431,6 +487,7 @@ public sealed partial class MainWindow : Window
 
     public async Task<bool> RestoreFromTrayAsync()
     {
+        AppDiagnosticLogService.RecordBreadcrumb("Window", "RestoreFromTray", persistMarker: true);
         var requiresPassword = _coordinator.Settings.PasswordEnabled &&
                                !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword);
 
@@ -450,11 +507,13 @@ public sealed partial class MainWindow : Window
             var unlocked = await PromptPasswordAsync(_localization.GetClean("global_password_prompt", "Enter your password to restore TimeFence."));
             if (!unlocked)
             {
+                SetWindowVisibilityState(false);
                 AppWindow.Hide();
                 return false;
             }
 
             ShellBodyGrid.Visibility = Visibility.Visible;
+            SetWindowVisibilityState(true);
             return true;
         }
 
@@ -467,6 +526,7 @@ public sealed partial class MainWindow : Window
             _ = SetForegroundWindow(hwnd);
         }
         Activate();
+        SetWindowVisibilityState(true);
         return true;
     }
 
@@ -611,7 +671,9 @@ public sealed partial class MainWindow : Window
         if (!_allowRealExit && _coordinator.Settings.RunInBackground)
         {
             args.Cancel = true;
+            SetWindowVisibilityState(false);
             AppWindow.Hide();
+            AppDiagnosticLogService.RecordBreadcrumb("Window", "Minimized to tray on close", persistMarker: true);
             return;
         }
 
@@ -635,6 +697,7 @@ public sealed partial class MainWindow : Window
         }
 
         _isWindowClosed = true;
+        SetWindowVisibilityState(false);
         _coordinator.PrepareCleanShutdown();
         _coordinator.Dispose();
         _trayIconService.Dispose();
@@ -645,6 +708,7 @@ public sealed partial class MainWindow : Window
     {
         _isWindowClosed = true;
         _allowRealExit = true;
+        SetWindowVisibilityState(false);
         _coordinator.PrepareCleanShutdown();
         _coordinator.Dispose();
         _trayIconService.Dispose();

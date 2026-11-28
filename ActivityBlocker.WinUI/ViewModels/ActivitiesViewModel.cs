@@ -25,6 +25,7 @@ public sealed partial class ActivitiesViewModel : ObservableObject
     private readonly MonitoringCoordinatorService _coordinator;
     private readonly LocalizationService _localization;
     private readonly ThemeService _themeService;
+    private bool _isViewActive;
 
     public ObservableCollection<ActivityRowViewModel> Rows { get; } = new();
 
@@ -59,16 +60,32 @@ public sealed partial class ActivitiesViewModel : ObservableObject
         _themeService = themeService;
         _sessionStartedTime = _coordinator.SessionStarted.ToString("HH:mm");
 
-        _coordinator.LogsChanged += (_, _) => SyncRows();
+        _coordinator.LogsChanged += (_, _) =>
+        {
+            if (_isViewActive) SyncRows();
+        };
         _localization.LanguageChanged += (_, _) =>
         {
             RefreshLocalizedLabels();
-            RefreshExistingRowAppearances();
+            if (_isViewActive) RefreshExistingRowAppearances();
         };
-        _themeService.ThemeChanged += (_, _) => RefreshExistingRowAppearances();
+        _themeService.ThemeChanged += (_, _) =>
+        {
+            if (_isViewActive) RefreshExistingRowAppearances();
+        };
 
         RefreshLocalizedLabels();
         SyncRows();
+    }
+
+    public void SetViewActive(bool isActive)
+    {
+        _isViewActive = isActive;
+        if (isActive)
+        {
+            SyncRows();
+            RefreshExistingRowAppearances();
+        }
     }
 
     private void RefreshLocalizedLabels()

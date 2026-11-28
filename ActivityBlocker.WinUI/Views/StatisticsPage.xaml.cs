@@ -28,7 +28,6 @@ public sealed partial class StatisticsPage : Page
         _services = services;
         _themeService = themeService;
         InitializeComponent();
-        ViewModel.Refresh();
     }
 
     private void TimelineBar_Click(object sender, RoutedEventArgs e)

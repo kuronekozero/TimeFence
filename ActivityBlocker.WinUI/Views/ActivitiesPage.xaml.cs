@@ -10,6 +10,8 @@ namespace ActivityBlocker.WinUI.Views;
 
 public sealed partial class ActivitiesPage : Page
 {
+    private bool _isLoaded;
+
     public ActivitiesViewModel ViewModel { get; }
 
     public ActivitiesPage(ActivitiesViewModel viewModel)
@@ -17,8 +19,12 @@ public sealed partial class ActivitiesPage : Page
         ViewModel = viewModel;
         InitializeComponent();
 
+        Loaded += (_, _) => _isLoaded = true;
+        Unloaded += (_, _) => _isLoaded = false;
+
         ViewModel.ScrollToTopRequested += (_, _) =>
         {
+            if (!_isLoaded) return;
             try
             {
                 if (ViewModel.Rows.Count > 0)

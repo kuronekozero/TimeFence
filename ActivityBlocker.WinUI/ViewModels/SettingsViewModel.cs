@@ -24,6 +24,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _darkModeEnabled;
     [ObservableProperty] private bool _afkEnabled;
     [ObservableProperty] private int _afkTimeoutSeconds;
+    [ObservableProperty] private string _afkTimeoutInput = "60";
     [ObservableProperty] private bool _dailyResetEnabled;
     [ObservableProperty] private string _dailyResetTimeText = "00:00";
     [ObservableProperty] private bool _passwordEnabled;
@@ -40,6 +41,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _watchdogEnabled;
     [ObservableProperty] private bool _delayEnabled;
     [ObservableProperty] private int _delayDurationSeconds;
+    [ObservableProperty] private string _delayDurationInput = "30";
     [ObservableProperty] private string _newWarningMinutesInput = "5";
 
     [ObservableProperty] private bool _isDirty;
@@ -98,41 +100,30 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<int> WarningTimesMinutes { get; } = new();
     public IReadOnlyList<LanguageOption> LanguageOptions => LocalizationService.AvailableLanguages;
+    public IReadOnlyList<string> LanguageDisplayNames { get; } =
+        LocalizationService.AvailableLanguages.Select(l => l.DisplayName).ToList();
 
-    public double AfkTimeoutNumber
+    public int SelectedLanguageIndex
     {
-        get => AfkTimeoutSeconds;
-        set
+        get
         {
-            var clamped = Math.Clamp(double.IsNaN(value) ? 60 : (int)Math.Round(value), 5, 3600);
-            if (AfkTimeoutSeconds != clamped)
+            for (var i = 0; i < LocalizationService.AvailableLanguages.Count; i++)
             {
-                AfkTimeoutSeconds = clamped;
-                OnPropertyChanged();
+                if (string.Equals(LocalizationService.AvailableLanguages[i].Code, SelectedLanguageCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
             }
+            return 0;
         }
-    }
-
-    public double DelayDurationNumber
-    {
-        get => DelayDurationSeconds;
         set
         {
-            var clamped = Math.Clamp(double.IsNaN(value) ? 30 : (int)Math.Round(value), 1, 600);
-            if (DelayDurationSeconds != clamped)
+            if (value < 0 || value >= LocalizationService.AvailableLanguages.Count)
             {
-                DelayDurationSeconds = clamped;
-                OnPropertyChanged();
+                return;
             }
-        }
-    }
 
-    public object SelectedLanguageValue
-    {
-        get => SelectedLanguageCode;
-        set
-        {
-            var code = value as string ?? "en";
+            var code = LocalizationService.AvailableLanguages[value].Code;
             if (!string.Equals(SelectedLanguageCode, code, StringComparison.Ordinal))
             {
                 SelectedLanguageCode = code;
@@ -270,7 +261,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             SoundEnabled = s.SoundEnabled;
             DarkModeEnabled = s.DarkModeEnabled;
             AfkEnabled = s.AfkEnabled;
-            AfkTimeoutSeconds = s.AfkTimeoutSeconds;
+            AfkTimeoutSeconds = Math.Clamp(s.AfkTimeoutSeconds, 5, 3600);
+            AfkTimeoutInput = AfkTimeoutSeconds.ToString();
             DailyResetEnabled = s.DailyResetEnabled;
             DailyResetTimeText = $"{s.DailyResetHour:D2}:{s.DailyResetMinute:D2}";
             PasswordEnabled = s.PasswordEnabled;
@@ -282,7 +274,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             RunInBackground = s.RunInBackground;
             WatchdogEnabled = s.WatchdogEnabled;
             DelayEnabled = s.DelayEnabled;
-            DelayDurationSeconds = s.DelayDurationSeconds;
+            DelayDurationSeconds = Math.Clamp(s.DelayDurationSeconds, 1, 600);
+            DelayDurationInput = DelayDurationSeconds.ToString();
 
             WarningTimesMinutes.Clear();
             foreach (var min in s.NotificationTimesMinutes.Distinct().OrderBy(m => m))
@@ -298,6 +291,35 @@ public sealed partial class SettingsViewModel : ObservableObject
         finally
         {
             _isReloading = false;
+        }
+    }
+
+    public void RefreshOnEnter()
+    {
+        RefreshLocalizedLabels();
+        RefreshDerivedProperties();
+    }
+
+    public void CommitNumericInputs()
+    {
+        var afk = int.TryParse(AfkTimeoutInput?.Trim(), out var parsedAfk)
+            ? Math.Clamp(parsedAfk, 5, 3600)
+            : Math.Clamp(AfkTimeoutSeconds, 5, 3600);
+        AfkTimeoutSeconds = afk;
+        var normalizedAfk = afk.ToString();
+        if (!string.Equals(AfkTimeoutInput, normalizedAfk, StringComparison.Ordinal))
+        {
+            AfkTimeoutInput = normalizedAfk;
+        }
+
+        var delay = int.TryParse(DelayDurationInput?.Trim(), out var parsedDelay)
+            ? Math.Clamp(parsedDelay, 1, 600)
+            : Math.Clamp(DelayDurationSeconds, 1, 600);
+        DelayDurationSeconds = delay;
+        var normalizedDelay = delay.ToString();
+        if (!string.Equals(DelayDurationInput, normalizedDelay, StringComparison.Ordinal))
+        {
+            DelayDurationInput = normalizedDelay;
         }
     }
 
@@ -317,6 +339,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(AfkSubtitleText));
         MarkDirtyState();
     }
+    partial void OnAfkTimeoutInputChanged(string value)
+    {
+        if (!_isReloading && int.TryParse(value?.Trim(), out var parsed))
+        {
+            AfkTimeoutSeconds = Math.Clamp(parsed, 5, 3600);
+        }
+        MarkDirtyState();
+    }
     partial void OnDailyResetEnabledChanged(bool value) => MarkDirtyState();
     partial void OnDailyResetTimeTextChanged(string value)
     {
@@ -326,7 +356,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnPasswordEnabledChanged(bool value) => MarkDirtyState();
     partial void OnNewPasswordChanged(string value) => MarkDirtyState();
     partial void OnConfirmPasswordChanged(string value) => MarkDirtyState();
-    partial void OnSelectedLanguageCodeChanged(string value) => MarkDirtyState();
+    partial void OnSelectedLanguageCodeChanged(string value)
+    {
+        OnPropertyChanged(nameof(SelectedLanguageIndex));
+        MarkDirtyState();
+    }
     partial void OnStartWithWindowsChanged(bool value) => MarkDirtyState();
     partial void OnRunInBackgroundChanged(bool value) => MarkDirtyState();
     partial void OnWatchdogEnabledChanged(bool value)
@@ -343,6 +377,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnDelayDurationSecondsChanged(int value)
     {
         OnPropertyChanged(nameof(BlockingDelaySubtitleText));
+        MarkDirtyState();
+    }
+    partial void OnDelayDurationInputChanged(string value)
+    {
+        if (!_isReloading && int.TryParse(value?.Trim(), out var parsed))
+        {
+            DelayDurationSeconds = Math.Clamp(parsed, 1, 600);
+        }
         MarkDirtyState();
     }
 
@@ -436,6 +478,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public bool TrySaveSettings()
     {
+        CommitNumericInputs();
         StatusBannerMessage = null;
         IsStatusBannerError = false;
 
@@ -534,9 +577,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private void RefreshDerivedProperties()
     {
-        OnPropertyChanged(nameof(AfkTimeoutNumber));
-        OnPropertyChanged(nameof(DelayDurationNumber));
-        OnPropertyChanged(nameof(SelectedLanguageValue));
+        OnPropertyChanged(nameof(SelectedLanguageIndex));
         OnPropertyChanged(nameof(AfkSubtitleText));
         OnPropertyChanged(nameof(DailyResetSubtitleText));
         OnPropertyChanged(nameof(BlockingDelaySubtitleText));
@@ -566,6 +607,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             SoundEnabled,
             AfkEnabled,
             AfkTimeoutSeconds,
+            AfkTimeoutInput?.Trim(),
             DailyResetEnabled,
             DailyResetTimeText,
             PasswordEnabled,
@@ -577,6 +619,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             WatchdogEnabled,
             DelayEnabled,
             DelayDurationSeconds,
+            DelayDurationInput?.Trim(),
             times);
     }
 }

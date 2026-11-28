@@ -17,6 +17,7 @@ public sealed partial class SchedulerPage : Page
     private readonly IServiceProvider _services;
     private readonly ThemeService _themeService;
     private readonly LocalizationService _localization;
+    private bool _isLoaded;
 
     public SchedulerViewModel ViewModel { get; }
 
@@ -36,11 +37,21 @@ public sealed partial class SchedulerPage : Page
 
         ViewModel.WeekScheduleUpdated += (_, _) => RenderCurrentWeek();
         _themeService.ThemeChanged += (_, _) => RenderCurrentWeek();
-        Loaded += (_, _) => RenderCurrentWeek();
+        Loaded += (_, _) =>
+        {
+            _isLoaded = true;
+            RenderCurrentWeek();
+        };
+        Unloaded += (_, _) => _isLoaded = false;
     }
 
     private void RenderCurrentWeek()
     {
+        if (!_isLoaded)
+        {
+            return;
+        }
+
         var groupsSnapshot = _coordinator.GetGroupsSnapshot()
             .ToDictionary(g => g.Id, g => g, StringComparer.OrdinalIgnoreCase);
 

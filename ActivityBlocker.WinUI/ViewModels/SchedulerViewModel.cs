@@ -11,6 +11,7 @@ public sealed partial class SchedulerViewModel : ObservableObject
 {
     private readonly MonitoringCoordinatorService _coordinator;
     private readonly LocalizationService _localization;
+    private bool _isViewActive;
 
     [ObservableProperty]
     private DateOnly _weekStartMonday;
@@ -38,15 +39,27 @@ public sealed partial class SchedulerViewModel : ObservableObject
         _coordinator = coordinator;
         _localization = localization;
         _weekStartMonday = GetMondayOfWeek(DateOnly.FromDateTime(DateTime.Now));
-        _coordinator.StateUpdated += (_, _) => RefreshWeek();
+        _coordinator.StateUpdated += (_, _) =>
+        {
+            if (_isViewActive) RefreshWeek();
+        };
         _localization.LanguageChanged += (_, _) =>
         {
             RefreshLocalizedLabels();
-            RefreshWeek();
+            if (_isViewActive) RefreshWeek();
         };
 
         RefreshLocalizedLabels();
         RefreshWeek();
+    }
+
+    public void SetViewActive(bool isActive)
+    {
+        _isViewActive = isActive;
+        if (isActive)
+        {
+            RefreshWeek();
+        }
     }
 
     private void RefreshLocalizedLabels()

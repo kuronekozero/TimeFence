@@ -50,6 +50,7 @@ internal static class Program
                 // Parent already exited
             }
 
+            int? parentExitCode = null;
             if (parentProcess is not null)
             {
                 using (parentProcess)
@@ -62,6 +63,18 @@ internal static class Program
                             return 0;
                         }
                     }
+
+                    try
+                    {
+                        if (parentProcess.HasExited)
+                        {
+                            parentExitCode = parentProcess.ExitCode;
+                        }
+                    }
+                    catch
+                    {
+                        // Ignore exit code query error
+                    }
                 }
             }
 
@@ -73,7 +86,10 @@ internal static class Program
             }
 
             // Parent terminated unexpectedly — restart TimeFence at standard user integrity
-            LogWatchdog($"Parent PID={parentPid} exited unexpectedly without clean-exit signal; relaunching '{targetExePath}'.");
+            var exitCodeDesc = parentExitCode.HasValue
+                ? $" (ExitCode=0x{unchecked((uint)parentExitCode.Value):X8} / {parentExitCode.Value})"
+                : string.Empty;
+            LogWatchdog($"Parent PID={parentPid} exited unexpectedly{exitCodeDesc} without clean-exit signal; relaunching '{targetExePath}'.");
             try
             {
                 var startInfo = new ProcessStartInfo
