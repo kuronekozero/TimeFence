@@ -10,13 +10,13 @@
     CornerRadius="12">
 
     <ContentDialog.Resources>
-        <x:Double x:Key="ContentDialogMaxWidth">900</x:Double>
-        <x:Double x:Key="ContentDialogMinWidth">800</x:Double>
+        <x:Double x:Key="ContentDialogMaxWidth">920</x:Double>
+        <x:Double x:Key="ContentDialogMinWidth">820</x:Double>
         <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
         <converters:InverseBoolConverter x:Key="InverseBoolConverter" />
     </ContentDialog.Resources>
 
-    <Grid MinWidth="760" RowSpacing="16">
+    <Grid MinWidth="780" RowSpacing="14">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -51,7 +51,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- Applications -->
+            <!-- Applications & Groups -->
             <Border Grid.Column="0" Style="{StaticResource SubtleCardStyle}" Padding="16">
                 <StackPanel Spacing="10">
                     <TextBlock Text="{x:Bind ViewModel.AppsEyebrowText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" />
@@ -77,6 +77,30 @@
                             Click="BrowseExeButton_Click" />
                     </StackPanel>
 
+                    <!-- Group selector row -->
+                    <Grid ColumnSpacing="8" Visibility="{x:Bind ViewModel.HasCandidateGroups, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox
+                            Grid.Column="0"
+                            ItemsSource="{x:Bind ViewModel.CandidateGroups}"
+                            SelectedItem="{x:Bind ViewModel.SelectedCandidateGroup, Mode=TwoWay}"
+                            DisplayMemberPath="DisplayLabel"
+                            HorizontalAlignment="Stretch"
+                            Background="{ThemeResource SurfaceWhiteBrush}"
+                            BorderBrush="{ThemeResource BorderHairlineBrush}"
+                            CornerRadius="6"
+                            PlaceholderText="{x:Bind ViewModel.GroupPlaceholderText, Mode=OneWay}" />
+                        <Button
+                            Grid.Column="1"
+                            Content="{x:Bind ViewModel.AddGroupButtonText, Mode=OneWay}"
+                            Style="{StaticResource OutlineBlueButtonStyle}"
+                            Command="{x:Bind ViewModel.AddSelectedGroupCommand}" />
+                    </Grid>
+
+                    <!-- Selected Apps Chips -->
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.SelectedApps}">
                         <ItemsRepeater.Layout>
                             <StackLayout Orientation="Horizontal" Spacing="6" />
@@ -101,6 +125,37 @@
                                             MinWidth="0"
                                             MinHeight="0"
                                             Foreground="{ThemeResource TextMutedBrush}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+
+                    <!-- Selected Group Chips -->
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.SelectedGroups}">
+                        <ItemsRepeater.Layout>
+                            <StackLayout Orientation="Horizontal" Spacing="6" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="vm:GroupChoiceItem">
+                                <Border
+                                    Background="{ThemeResource SidebarActiveFillBrush}"
+                                    BorderBrush="{ThemeResource BorderAccentSubtleBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Padding="10,4">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Text="{x:Bind DisplayLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource BrandPrimaryBrush}" />
+                                        <Button
+                                            Content="×"
+                                            Tag="{x:Bind Id}"
+                                            Click="RemoveGroupChip_Click"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Padding="2,0"
+                                            MinWidth="0"
+                                            MinHeight="0"
+                                            Foreground="{ThemeResource BrandPrimaryBrush}" />
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>
@@ -164,46 +219,69 @@
             </Border>
         </Grid>
 
-        <!-- Rule Mode Section (Full Block vs Time Limit during window) -->
+        <!-- Rule Mode Section (Full Block / Time Limit / Reverse Mode) -->
         <Border Grid.Row="2" Style="{StaticResource SubtleCardStyle}" Padding="16">
-            <Grid ColumnSpacing="20">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+            <StackPanel Spacing="10">
+                <CheckBox
+                    IsChecked="{x:Bind ViewModel.ReverseMode, Mode=TwoWay}"
+                    Content="{x:Bind ViewModel.ReverseScheduleCheckText, Mode=OneWay}"
+                    FontSize="13"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TextPrimaryBrush}" />
 
-                <StackPanel Grid.Column="0" Spacing="6">
-                    <TextBlock Text="{x:Bind ViewModel.RuleModeEyebrowText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" />
-                    <RadioButton
-                        GroupName="ScheduleRuleModeGroup"
-                        Content="{x:Bind ViewModel.FullBlockRadioText, Mode=OneWay}"
-                        IsChecked="{x:Bind ViewModel.IsFullBlockMode, Mode=TwoWay}"
-                        Foreground="{ThemeResource TextSecondaryBrush}" />
-                    <RadioButton
-                        GroupName="ScheduleRuleModeGroup"
-                        Content="{x:Bind ViewModel.TimeLimitRadioText, Mode=OneWay}"
-                        IsChecked="{x:Bind ViewModel.IsFullBlockMode, Mode=TwoWay, Converter={StaticResource InverseBoolConverter}}"
-                        Foreground="{ThemeResource TextSecondaryBrush}" />
-                </StackPanel>
-
-                <StackPanel
-                    Grid.Column="1"
-                    Spacing="6"
-                    Visibility="{x:Bind ViewModel.IsTimeLimitMode, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Border
+                    Background="{ThemeResource WarningBgBrush}"
+                    BorderBrush="{ThemeResource WarningAmberBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="10,8"
+                    Visibility="{x:Bind ViewModel.ReverseMode, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                     <TextBlock
-                        Text="{x:Bind ViewModel.AllowedTimeLimitLabelText, Mode=OneWay}"
+                        Text="{x:Bind ViewModel.ReverseScheduleHintText, Mode=OneWay}"
                         FontSize="12"
-                        FontWeight="SemiBold"
-                        Foreground="{ThemeResource TextSecondaryBrush}" />
-                    <controls:TimeBudgetInput
-                        Hours="{x:Bind ViewModel.LimitHours, Mode=TwoWay}"
-                        Minutes="{x:Bind ViewModel.LimitMinutes, Mode=TwoWay}"
-                        Seconds="{x:Bind ViewModel.LimitSeconds, Mode=TwoWay}"
-                        HoursLabel="{x:Bind ViewModel.HoursShortText, Mode=OneWay}"
-                        MinutesLabel="{x:Bind ViewModel.MinutesShortText, Mode=OneWay}"
-                        SecondsLabel="{x:Bind ViewModel.SecondsShortText, Mode=OneWay}" />
-                </StackPanel>
-            </Grid>
+                        Foreground="{ThemeResource TextSecondaryBrush}"
+                        TextWrapping="Wrap" />
+                </Border>
+
+                <Grid ColumnSpacing="20" Visibility="{x:Bind ViewModel.IsNormalRuleMode, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Spacing="6">
+                        <TextBlock Text="{x:Bind ViewModel.RuleModeEyebrowText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" />
+                        <RadioButton
+                            GroupName="ScheduleRuleModeGroup"
+                            Content="{x:Bind ViewModel.FullBlockRadioText, Mode=OneWay}"
+                            IsChecked="{x:Bind ViewModel.IsFullBlockMode, Mode=TwoWay}"
+                            Foreground="{ThemeResource TextSecondaryBrush}" />
+                        <RadioButton
+                            GroupName="ScheduleRuleModeGroup"
+                            Content="{x:Bind ViewModel.TimeLimitRadioText, Mode=OneWay}"
+                            IsChecked="{x:Bind ViewModel.IsFullBlockMode, Mode=TwoWay, Converter={StaticResource InverseBoolConverter}}"
+                            Foreground="{ThemeResource TextSecondaryBrush}" />
+                    </StackPanel>
+
+                    <StackPanel
+                        Grid.Column="1"
+                        Spacing="6"
+                        Visibility="{x:Bind ViewModel.IsTimeLimitMode, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <TextBlock
+                            Text="{x:Bind ViewModel.AllowedTimeLimitLabelText, Mode=OneWay}"
+                            FontSize="12"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TextSecondaryBrush}" />
+                        <controls:TimeBudgetInput
+                            Hours="{x:Bind ViewModel.LimitHours, Mode=TwoWay}"
+                            Minutes="{x:Bind ViewModel.LimitMinutes, Mode=TwoWay}"
+                            Seconds="{x:Bind ViewModel.LimitSeconds, Mode=TwoWay}"
+                            HoursLabel="{x:Bind ViewModel.HoursShortText, Mode=OneWay}"
+                            MinutesLabel="{x:Bind ViewModel.MinutesShortText, Mode=OneWay}"
+                            SecondsLabel="{x:Bind ViewModel.SecondsShortText, Mode=OneWay}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
         </Border>
 
         <!-- Recurrence Section (Available on Create) -->

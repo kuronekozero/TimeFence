@@ -20,7 +20,9 @@
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
     <Product>TimeFence</Product>
+    <Company>TimeFence</Company>
     <Authors>kuronekozero</Authors>
+    <Description>TimeFence — Application and website time limits, focus scheduling, and usage analytics for Windows.</Description>
   </PropertyGroup>
 
   <ItemGroup>

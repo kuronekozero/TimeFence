@@ -1,0 +1,711 @@
+import type {
+  AppGroup,
+  AppStatePayload,
+  BackupImportMode,
+  BackupInspectionSummary,
+  BackupSectionSelection,
+  BackgroundConfig,
+  ConfigBackupPackage,
+  DailyUsageSnapshot,
+  KeywordConfig,
+  ScheduleEvent,
+  SimulatedProcess,
+  TimerData,
+} from '../types';
+import {
+  buildTimerDisplayName,
+  classifyAppCategory,
+  getDisplayAppTitle,
+  isProtectedSelfApp,
+  isTimerActiveOnDate,
+  matchesKeywords,
+  shouldTimerBlockAppNow,
+} from './formatters';
+
+export const CRITICAL_SYSTEM_PROCESSES = new Set([
+  'explorer.exe',
+  'dwm.exe',
+  'csrss.exe',
+  'wininit.exe',
+  'winlogon.exe',
+  'services.exe',
+  'lsass.exe',
+  'smss.exe',
+  'svchost.exe',
+  'sihost.exe',
+  'taskhostw.exe',
+  'shellexperiencehost.exe',
+  'startmenuexperiencehost.exe',
+  'searchhost.exe',
+  'textinputhost.exe',
+  'ctfmon.exe',
+  'fontdrvhost.exe',
+  'runtimebroker.exe',
+  'conhost.exe',
+  'audiodg.exe',
+  'spoolsv.exe',
+  'applicationframehost.exe',
+  'systemsettings.exe',
+  'taskmgr.exe',
+  'lockapp.exe',
+]);
+
+export const STEAM_CORE_PROCESSES = new Set([
+  'steamservice.exe',
+  'steamwebhelper.exe',
+  'steamerrorreporter.exe',
+  'gameoverlayui.exe',
+]);
+
+export function normalizeAppKey(appName: string): string {
+  return (appName || '').trim().toLowerCase();
+}
+
+export function isProtectedFromReverseBlock(
+  appName: string,
+  protectSteamCore = true
+): boolean {
+  const norm = normalizeAppKey(appName);
+  if (!norm) return true;
+  if (isProtectedSelfApp(appName) || isProtectedSelfApp(norm)) return true;
+  if (CRITICAL_SYSTEM_PROCESSES.has(norm)) return true;
+  if (protectSteamCore && STEAM_CORE_PROCESSES.has(norm)) return true;
+  return false;
+}
+
+export function resolveTimerTargetApps(
+  timer: TimerData,
+  groups: Record<string, AppGroup> | undefined
+): string[] {
+  if (timer.target_type === 'group' && timer.group_id) {
+    const grp = groups?.[timer.group_id];
+    if (!grp) return [];
+    return Array.from(
+      new Set(grp.app_names.map((a) => a.trim()).filter(Boolean))
+    );
+  }
+  return timer.app ? [timer.app] : [];
+}
+
+export function resolveScheduleTargetApps(
+  schedule: ScheduleEvent,
+  groups: Record<string, AppGroup> | undefined
+): string[] {
+  const list = [...(schedule.app_names || [])];
+  for (const gid of schedule.group_ids || []) {
+    const grp = groups?.[gid];
+    if (grp) {
+      list.push(...grp.app_names);
+    }
+  }
+  return Array.from(new Set(list.map((a) => a.trim()).filter(Boolean)));
+}
+
+export function getTimerTargetLabel(
+  timer: TimerData,
+  groups: Record<string, AppGroup> | undefined
+): string {
+  if (timer.target_type === 'group' && timer.group_id) {
+    const grp = groups?.[timer.group_id];
+    return grp ? grp.name : timer.app || 'Group';
+  }
+  return getDisplayAppTitle(timer.app);
+}
+
+export function getEffectiveMemberKeywordConfig(
+  timer: TimerData,
+  groups: Record<string, AppGroup> | undefined,
+  timerKwConfig: KeywordConfig | undefined,
+  appName: string
+): KeywordConfig | undefined {
+  if (timer.target_type === 'group' && timer.group_id) {
+    const grp = groups?.[timer.group_id];
+    const memberRules = grp?.member_rules;
+    if (memberRules) {
+      const targetNorm = normalizeAppKey(appName);
+      for (const [key, rule] of Object.entries(memberRules)) {
+        if (normalizeAppKey(key) === targetNorm && rule?.enabled) {
+          return rule;
+        }
+      }
+    }
+  }
+  return timerKwConfig;
+}
+
+export function shouldIncrementTimerOnTick(
+  timer: TimerData,
+  runningProcesses: Record<string, SimulatedProcess>,
+  groups: Record<string, AppGroup> | undefined,
+  kwConfig: KeywordConfig | undefined,
+  bgConfig: BackgroundConfig | undefined,
+  protectSteamCore = true
+): boolean {
+  const targetApps = resolveTimerTargetApps(timer, groups);
+  if (targetApps.length === 0) return false;
+
+  const targetNormSet = new Set(targetApps.map(normalizeAppKey));
+  const runningList = Object.values(runningProcesses);
+  if (runningList.length === 0) return false;
+
+  if (timer.reverse_mode) {
+    const hasAllowableOutside = runningList.some((proc) => {
+      if (isProtectedFromReverseBlock(proc.app, protectSteamCore)) return false;
+      const inTarget = targetNormSet.has(normalizeAppKey(proc.app));
+      if (!inTarget) {
+        return Boolean(bgConfig?.enabled) || proc.isForeground;
+      }
+      const effKw = getEffectiveMemberKeywordConfig(timer, groups, kwConfig, proc.app);
+      if (effKw?.enabled && effKw.keywords.length > 0) {
+        const kwOk = matchesKeywords(effKw, proc.windowTitle);
+        if (!kwOk) {
+          return Boolean(bgConfig?.enabled) || proc.isForeground;
+        }
+      }
+      return false;
+    });
+    return hasAllowableOutside;
+  }
+
+  return runningList.some((proc) => {
+    if (!targetNormSet.has(normalizeAppKey(proc.app))) return false;
+    const effKw = getEffectiveMemberKeywordConfig(timer, groups, kwConfig, proc.app);
+    const kwOk = matchesKeywords(effKw, proc.windowTitle);
+    const bgOk = Boolean(bgConfig?.enabled) || proc.isForeground;
+    return kwOk && bgOk;
+  });
+}
+
+export interface EnforcementResult {
+  blockedApps: Set<string>;
+  reverseEnforcedApps: Set<string>;
+  isReverseActivelyEnforcing: boolean;
+  reasonsByApp: Record<string, string>;
+}
+
+export function evaluateEnforcement(params: {
+  runningProcesses: Record<string, SimulatedProcess>;
+  state: AppStatePayload;
+  nowDate: Date;
+  todayIso: string;
+  currentTimeStr: string;
+  protectSteamCore?: boolean;
+}): EnforcementResult {
+  const {
+    runningProcesses,
+    state,
+    nowDate,
+    todayIso,
+    currentTimeStr,
+    protectSteamCore = true,
+  } = params;
+
+  const groups = state.groups || {};
+  const blockedApps = new Set<string>();
+  const reverseEnforcedApps = new Set<string>();
+  const reasonsByApp: Record<string, string> = {};
+  let isReverseActivelyEnforcing = false;
+
+  const runningEntries = Object.entries(runningProcesses);
+  if (runningEntries.length === 0) {
+    return { blockedApps, reverseEnforcedApps, isReverseActivelyEnforcing, reasonsByApp };
+  }
+
+  const activeFullBlockSchedApps = new Set<string>();
+  const activeReverseSchedules: ScheduleEvent[] = [];
+
+  for (const sched of state.schedules) {
+    const isWindowActive =
+      sched.date === todayIso &&
+      sched.start_time <= currentTimeStr &&
+      currentTimeStr < sched.end_time;
+    if (!isWindowActive) continue;
+
+    if (sched.reverse_mode) {
+      activeReverseSchedules.push(sched);
+    } else if ((sched.rule_mode || 'full_block') === 'full_block') {
+      for (const appName of resolveScheduleTargetApps(sched, groups)) {
+        activeFullBlockSchedApps.add(normalizeAppKey(appName));
+      }
+    }
+  }
+
+  for (const [appName, proc] of runningEntries) {
+    if (isProtectedSelfApp(appName)) continue;
+    const norm = normalizeAppKey(appName);
+
+    if (activeFullBlockSchedApps.has(norm)) {
+      blockedApps.add(appName);
+      reasonsByApp[appName] = `Blocked by active schedule`;
+      continue;
+    }
+
+    // Normal exceeded active timers (app & group)
+    for (const timer of Object.values(state.timers)) {
+      if (timer.reverse_mode) continue;
+      if (!isTimerActiveOnDate(timer, nowDate)) continue;
+      if (state.blockedForToday[timer.id] !== todayIso) continue;
+      const targetNorms = resolveTimerTargetApps(timer, groups).map(normalizeAppKey);
+      if (!targetNorms.includes(norm)) continue;
+
+      const kwConfig = getEffectiveMemberKeywordConfig(
+        timer,
+        groups,
+        state.keywordConfigs.timers[timer.id],
+        appName
+      );
+      if (shouldTimerBlockAppNow(kwConfig, proc.windowTitle)) {
+        blockedApps.add(appName);
+        reasonsByApp[appName] = `Blocked after reaching limit of ${getTimerTargetLabel(timer, groups)}`;
+        break;
+      }
+    }
+  }
+
+  // Reverse active timers (exhausted today) & active reverse schedules
+  if (!state.reverse_blocking_paused) {
+    const exhaustedReverseTimers = Object.values(state.timers).filter(
+      (tm) =>
+        tm.reverse_mode &&
+        isTimerActiveOnDate(tm, nowDate) &&
+        state.blockedForToday[tm.id] === todayIso
+    );
+
+    if (exhaustedReverseTimers.length > 0 || activeReverseSchedules.length > 0) {
+      isReverseActivelyEnforcing = true;
+
+      for (const [appName, proc] of runningEntries) {
+        if (blockedApps.has(appName)) continue;
+        if (isProtectedFromReverseBlock(appName, protectSteamCore)) continue;
+
+        const norm = normalizeAppKey(appName);
+        let allowed = true;
+
+        for (const revSched of activeReverseSchedules) {
+          const allowedSet = new Set(
+            resolveScheduleTargetApps(revSched, groups).map(normalizeAppKey)
+          );
+          if (!allowedSet.has(norm)) {
+            allowed = false;
+            reasonsByApp[appName] = `Blocked by reverse schedule (${revSched.start_time}-${revSched.end_time})`;
+            break;
+          }
+        }
+
+        if (allowed) {
+          for (const revTimer of exhaustedReverseTimers) {
+            const allowedSet = new Set(
+              resolveTimerTargetApps(revTimer, groups).map(normalizeAppKey)
+            );
+            const effKw = getEffectiveMemberKeywordConfig(
+              revTimer,
+              groups,
+              state.keywordConfigs.timers[revTimer.id],
+              appName
+            );
+            const inAllowSet =
+              allowedSet.has(norm) &&
+              (!effKw?.enabled ||
+                effKw.keywords.length === 0 ||
+                matchesKeywords(effKw, proc.windowTitle));
+
+            if (!inAllowSet) {
+              allowed = false;
+              reasonsByApp[appName] = `Blocked by reverse limit (only ${getTimerTargetLabel(revTimer, groups)} allowed)`;
+              break;
+            }
+          }
+        }
+
+        if (!allowed) {
+          blockedApps.add(appName);
+          reverseEnforcedApps.add(appName);
+        }
+      }
+    }
+  }
+
+  return {
+    blockedApps,
+    reverseEnforcedApps,
+    isReverseActivelyEnforcing,
+    reasonsByApp,
+  };
+}
+
+export function removeGroupCleanly(
+  state: AppStatePayload,
+  groupId: string
+): AppStatePayload {
+  const nextGroups = { ...(state.groups || {}) };
+  delete nextGroups[groupId];
+
+  const nextTimers = { ...state.timers };
+  const nextTimerUsage = { ...state.timerUsage };
+  const nextBlocked = { ...state.blockedForToday };
+  const nextKwTimers = { ...state.keywordConfigs.timers };
+  const nextBgTimers = { ...state.backgroundConfigs.timers };
+
+  for (const [tid, tm] of Object.entries(nextTimers)) {
+    if (tm.target_type === 'group' && tm.group_id === groupId) {
+      delete nextTimers[tid];
+      delete nextTimerUsage[tid];
+      delete nextBlocked[tid];
+      delete nextKwTimers[tid];
+      delete nextBgTimers[tid];
+    }
+  }
+
+  const nextSchedules = state.schedules
+    .map((s) => {
+      if (!s.group_ids || !s.group_ids.includes(groupId)) return s;
+      return {
+        ...s,
+        group_ids: s.group_ids.filter((id) => id !== groupId),
+      };
+    })
+    .filter((s) => s.app_names.length > 0 || (s.group_ids?.length || 0) > 0);
+
+  return {
+    ...state,
+    groups: nextGroups,
+    timers: nextTimers,
+    timerUsage: nextTimerUsage,
+    blockedForToday: nextBlocked,
+    keywordConfigs: { ...state.keywordConfigs, timers: nextKwTimers },
+    backgroundConfigs: { ...state.backgroundConfigs, timers: nextBgTimers },
+    schedules: nextSchedules,
+  };
+}
+
+export function buildSelectiveBackupPackage(
+  state: AppStatePayload,
+  selection: BackupSectionSelection
+): ConfigBackupPackage {
+  const pkg: ConfigBackupPackage = {
+    format: 'TimeFenceConfig',
+    schema_version: 2,
+    exported_at_utc: new Date().toISOString(),
+    app_version: '2.0.0',
+  };
+
+  if (selection.includeSettings) {
+    pkg.settings = { ...state.settings };
+  }
+  if (selection.includeTimers) {
+    pkg.timers = { ...state.timers };
+  }
+  if (selection.includeGroups) {
+    const clonedGroups: Record<string, AppGroup> = {};
+    for (const [gid, g] of Object.entries(state.groups || {})) {
+      clonedGroups[gid] = {
+        ...g,
+        app_names: [...g.app_names],
+        member_rules: g.member_rules
+          ? Object.fromEntries(
+              Object.entries(g.member_rules).map(([appKey, rule]) => [
+                appKey,
+                { ...rule, keywords: [...(rule.keywords || [])] },
+              ])
+            )
+          : undefined,
+      };
+    }
+    pkg.groups = clonedGroups;
+  }
+  if (selection.includeRules) {
+    pkg.keywordConfigs = {
+      apps: { ...state.keywordConfigs.apps },
+      timers: { ...state.keywordConfigs.timers },
+    };
+    pkg.backgroundConfigs = {
+      apps: { ...state.backgroundConfigs.apps },
+      timers: { ...state.backgroundConfigs.timers },
+    };
+  }
+  if (selection.includeSchedules) {
+    pkg.schedules = [...state.schedules];
+  }
+  if (selection.includeHistory) {
+    pkg.dailyHistory = { ...(state.dailyHistory || {}) };
+  }
+
+  return pkg;
+}
+
+export function inspectConfigBackupPackage(
+  rawJson: string
+): BackupInspectionSummary | null {
+  try {
+    const parsed = JSON.parse(rawJson) as Partial<ConfigBackupPackage>;
+    const validFormat =
+      parsed?.format === 'TimeFenceConfig' ||
+      parsed?.format === 'ActivityBlockerConfig' ||
+      parsed?.format === 'TimeFenceBackup';
+
+    if (!parsed || typeof parsed !== 'object' || !validFormat) {
+      return null;
+    }
+
+    const timers = parsed.timers && typeof parsed.timers === 'object' ? parsed.timers : undefined;
+    const groups = parsed.groups && typeof parsed.groups === 'object' ? parsed.groups : undefined;
+    const schedules = Array.isArray(parsed.schedules) ? parsed.schedules : undefined;
+    const kwTimers = parsed.keywordConfigs?.timers || {};
+    const kwApps = parsed.keywordConfigs?.apps || {};
+    const bgTimers = parsed.backgroundConfigs?.timers || {};
+    const bgApps = parsed.backgroundConfigs?.apps || {};
+    const dailyHistory =
+      parsed.dailyHistory && typeof parsed.dailyHistory === 'object'
+        ? parsed.dailyHistory
+        : undefined;
+
+    const historyDates = dailyHistory ? Object.keys(dailyHistory).sort() : [];
+    const timerCount = timers ? Object.keys(timers).length : 0;
+    const groupCount = groups ? Object.keys(groups).length : 0;
+    const scheduleCount = schedules ? schedules.length : 0;
+    const groupRuleCount = Object.values(groups || {}).reduce(
+      (sum, grp) =>
+        sum +
+        Object.values(grp?.member_rules || {}).filter((r) => Boolean(r?.enabled)).length,
+      0
+    );
+    const ruleCount =
+      Object.keys(kwTimers).length +
+      Object.keys(kwApps).length +
+      Object.keys(bgTimers).length +
+      Object.keys(bgApps).length +
+      groupRuleCount;
+
+    const timersOrSchedulesReferenceGroups = Boolean(
+      groupCount > 0 &&
+        ((timers && Object.values(timers).some((t) => Boolean(t.group_id))) ||
+          (schedules && schedules.some((s) => (s.group_ids?.length || 0) > 0)))
+    );
+
+    return {
+      packageData: {
+        format: 'TimeFenceConfig',
+        schema_version: Number(parsed.schema_version || 1),
+        exported_at_utc: String(parsed.exported_at_utc || new Date().toISOString()),
+        app_version: String(parsed.app_version || '1.0.0'),
+        settings: parsed.settings,
+        timers,
+        groups,
+        keywordConfigs: parsed.keywordConfigs,
+        backgroundConfigs: parsed.backgroundConfigs,
+        schedules,
+        dailyHistory,
+      },
+      schemaVersion: Number(parsed.schema_version || 1),
+      exportedAtUtc: String(parsed.exported_at_utc || new Date().toISOString()),
+      hasSettings: Boolean(parsed.settings && typeof parsed.settings === 'object'),
+      timerCount,
+      groupCount,
+      ruleCount,
+      scheduleCount,
+      historyDaysCount: historyDates.length,
+      historyEarliestDate: historyDates[0] || null,
+      historyLatestDate: historyDates[historyDates.length - 1] || null,
+      timersOrSchedulesReferenceGroups,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function applySelectiveBackupImport(
+  currentState: AppStatePayload,
+  pkg: ConfigBackupPackage,
+  selection: BackupSectionSelection,
+  mode: BackupImportMode
+): AppStatePayload {
+  const nowSec = Date.now() / 1000;
+  let next: AppStatePayload = {
+    ...currentState,
+    timers: { ...currentState.timers },
+    groups: { ...(currentState.groups || {}) },
+    timerUsage: { ...currentState.timerUsage },
+    appUsage: { ...currentState.appUsage },
+    blockedForToday: { ...currentState.blockedForToday },
+    dailyHistory: { ...(currentState.dailyHistory || {}) },
+    keywordConfigs: {
+      apps: { ...currentState.keywordConfigs.apps },
+      timers: { ...currentState.keywordConfigs.timers },
+    },
+    backgroundConfigs: {
+      apps: { ...currentState.backgroundConfigs.apps },
+      timers: { ...currentState.backgroundConfigs.timers },
+    },
+    schedules: [...currentState.schedules],
+    settings: { ...currentState.settings },
+  };
+
+  if (selection.includeSettings && pkg.settings) {
+    next.settings = { ...next.settings, ...pkg.settings };
+  }
+
+  const effectiveIncludeGroups =
+    selection.includeGroups ||
+    ((selection.includeTimers || selection.includeSchedules) &&
+      Boolean(pkg.groups && Object.keys(pkg.groups).length > 0));
+
+  if (effectiveIncludeGroups && pkg.groups) {
+    const cloneGroup = (grp: AppGroup): AppGroup => ({
+      ...grp,
+      app_names: [...(grp.app_names || [])],
+      member_rules: grp.member_rules
+        ? Object.fromEntries(
+            Object.entries(grp.member_rules).map(([k, r]) => [
+              normalizeAppKey(k),
+              { ...r, keywords: [...(r.keywords || [])] },
+            ])
+          )
+        : undefined,
+    });
+
+    if (mode === 'replace') {
+      const replaced: Record<string, AppGroup> = {};
+      for (const [gid, grp] of Object.entries(pkg.groups)) {
+        replaced[gid] = cloneGroup(grp);
+      }
+      next.groups = replaced;
+    } else {
+      const mergedGroups: Record<string, AppGroup> = { ...(next.groups || {}) };
+      for (const [gid, rawGrp] of Object.entries(pkg.groups)) {
+        const incomingGrp = cloneGroup(rawGrp);
+        const existingGrp = mergedGroups[gid];
+        if (!existingGrp) {
+          mergedGroups[gid] = incomingGrp;
+        } else {
+          const mergedAppNames = Array.from(
+            new Set([...(existingGrp.app_names || []), ...(incomingGrp.app_names || [])])
+          );
+          const mergedMemberRules = {
+            ...(existingGrp.member_rules || {}),
+            ...(incomingGrp.member_rules || {}),
+          };
+          mergedGroups[gid] = {
+            ...existingGrp,
+            name: incomingGrp.name || existingGrp.name,
+            color: incomingGrp.color || existingGrp.color,
+            app_names: mergedAppNames,
+            member_rules:
+              Object.keys(mergedMemberRules).length > 0 ? mergedMemberRules : undefined,
+          };
+        }
+      }
+      next.groups = mergedGroups;
+    }
+  }
+
+  if (selection.includeTimers && pkg.timers) {
+    if (mode === 'replace') {
+      next.timers = { ...pkg.timers };
+    } else {
+      next.timers = { ...next.timers, ...pkg.timers };
+    }
+    for (const [tid, tm] of Object.entries(pkg.timers)) {
+      if (!next.timerUsage[tid]) {
+        next.timerUsage[tid] = { total_seconds: 0, last_update: nowSec };
+      }
+      const display = buildTimerDisplayName(
+        getTimerTargetLabel(tm, next.groups),
+        pkg.keywordConfigs?.timers?.[tid] || next.keywordConfigs.timers[tid],
+        pkg.backgroundConfigs?.timers?.[tid] || next.backgroundConfigs.timers[tid],
+        Boolean(tm.reverse_mode)
+      );
+      next.timers[tid] = { ...tm, name: tm.name || display };
+    }
+  }
+
+  if (selection.includeRules) {
+    if (pkg.keywordConfigs) {
+      next.keywordConfigs =
+        mode === 'replace'
+          ? {
+              apps: { ...(pkg.keywordConfigs.apps || {}) },
+              timers: { ...(pkg.keywordConfigs.timers || {}) },
+            }
+          : {
+              apps: { ...next.keywordConfigs.apps, ...(pkg.keywordConfigs.apps || {}) },
+              timers: { ...next.keywordConfigs.timers, ...(pkg.keywordConfigs.timers || {}) },
+            };
+    }
+    if (pkg.backgroundConfigs) {
+      next.backgroundConfigs =
+        mode === 'replace'
+          ? {
+              apps: { ...(pkg.backgroundConfigs.apps || {}) },
+              timers: { ...(pkg.backgroundConfigs.timers || {}) },
+            }
+          : {
+              apps: { ...next.backgroundConfigs.apps, ...(pkg.backgroundConfigs.apps || {}) },
+              timers: { ...next.backgroundConfigs.timers, ...(pkg.backgroundConfigs.timers || {}) },
+            };
+    }
+  }
+
+  if (selection.includeSchedules && pkg.schedules) {
+    if (mode === 'replace') {
+      next.schedules = [...pkg.schedules];
+    } else {
+      const byId = new Map(next.schedules.map((s) => [s.id, s]));
+      for (const s of pkg.schedules) {
+        byId.set(s.id, s);
+      }
+      next.schedules = Array.from(byId.values());
+    }
+  }
+
+  if (selection.includeHistory && pkg.dailyHistory) {
+    if (mode === 'replace') {
+      next.dailyHistory = { ...pkg.dailyHistory };
+    } else {
+      const mergedHistory: Record<string, DailyUsageSnapshot> = {
+        ...(next.dailyHistory || {}),
+      };
+      for (const [iso, incomingSnap] of Object.entries(pkg.dailyHistory)) {
+        const existing = mergedHistory[iso];
+        if (!existing) {
+          mergedHistory[iso] = incomingSnap;
+          continue;
+        }
+        const hourly = Array.from({ length: 24 }, (_, h) =>
+          Math.max(existing.hourly_seconds?.[h] || 0, incomingSnap.hourly_seconds?.[h] || 0)
+        );
+        const apps = { ...(existing.apps || {}) };
+        for (const [appKey, stat] of Object.entries(incomingSnap.apps || {})) {
+          const prevApp = apps[appKey];
+          if (!prevApp || stat.seconds > prevApp.seconds) {
+            apps[appKey] = {
+              ...stat,
+              category: stat.category || classifyAppCategory(stat.app),
+            };
+          }
+        }
+        const websites = { ...(existing.websites || {}) };
+        for (const [siteKey, siteStat] of Object.entries(incomingSnap.websites || {})) {
+          const prevSite = websites[siteKey];
+          if (!prevSite || siteStat.seconds > prevSite.seconds) {
+            websites[siteKey] = siteStat;
+          }
+        }
+        const total = Math.max(
+          existing.total_seconds || 0,
+          incomingSnap.total_seconds || 0,
+          Object.values(apps).reduce((acc, a) => acc + a.seconds, 0)
+        );
+        mergedHistory[iso] = {
+          date: iso,
+          total_seconds: total,
+          hourly_seconds: hourly,
+          apps,
+          websites,
+        };
+      }
+      next.dailyHistory = mergedHistory;
+    }
+  }
+
+  return next;
+}

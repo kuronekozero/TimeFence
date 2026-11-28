@@ -13,7 +13,11 @@ public sealed partial class ActiveLimitRowViewModel : ObservableObject
     public string AppName { get; init; } = string.Empty;
     public string CleanTitle { get; init; } = string.Empty;
     public string InitialLetter { get; init; } = "A";
+    public bool IsGroupTarget { get; init; }
+    public bool IsReverseMode { get; init; }
 
+    [ObservableProperty] private string _targetBadgeText = string.Empty;
+    [ObservableProperty] private string _reverseBadgeText = string.Empty;
     [ObservableProperty] private string _subtitleText = "Daily usage";
     [ObservableProperty] private string _usageText = string.Empty;
     [ObservableProperty] private double _progressRatio;
@@ -21,10 +25,27 @@ public sealed partial class ActiveLimitRowViewModel : ObservableObject
     [ObservableProperty] private string _statusBadgeText = "Active";
     [ObservableProperty] private string _statusBadgeBgHex = "#ECFDF3";
     [ObservableProperty] private string _statusBadgeFgHex = "#16865C";
-    [ObservableProperty] private string _keywordButtonLabel = "Keyword rules";
+    [ObservableProperty] private string _editButtonLabel = "Edit";
     [ObservableProperty] private string _removeButtonLabel = "Remove";
     [ObservableProperty] private bool _isBlocked;
-    [ObservableProperty] private bool _hasConfiguredRules;
+    [ObservableProperty] private bool _hasStatusBadge;
+}
+
+public sealed partial class AppGroupCardViewModel : ObservableObject
+{
+    public string GroupId { get; init; } = string.Empty;
+    public ObservableCollection<string> MemberApps { get; } = new();
+
+    [ObservableProperty] private string _name = string.Empty;
+    [ObservableProperty] private string _membersCountText = string.Empty;
+    [ObservableProperty] private bool _isExpanded;
+    [ObservableProperty] private string _chevronGlyph = "▸";
+    [ObservableProperty] private bool _hasGroupLimit;
+    [ObservableProperty] private string _combinedProgressText = string.Empty;
+    [ObservableProperty] private double _combinedProgressRatio;
+    [ObservableProperty] private string _groupLimitButtonLabel = "Set group limit";
+    [ObservableProperty] private string _editButtonLabel = "Edit";
+    [ObservableProperty] private string _deleteButtonLabel = "Delete";
 }
 
 public sealed partial class DashboardViewModel : ObservableObject
@@ -36,9 +57,11 @@ public sealed partial class DashboardViewModel : ObservableObject
     private readonly ScheduleEvaluatorService _scheduleEvaluator;
     private readonly LocalizationService _localization;
     private readonly ThemeService _themeService;
+    private readonly HashSet<string> _expandedGroupIds = new(StringComparer.OrdinalIgnoreCase);
 
     public ObservableCollection<string> AvailableApps { get; } = new();
     public ObservableCollection<ActiveLimitRowViewModel> ActiveLimits { get; } = new();
+    public ObservableCollection<AppGroupCardViewModel> ApplicationGroups { get; } = new();
     public ObservableCollection<DayToggleViewModel> ActiveWeekDays { get; } = new();
 
     [ObservableProperty] private string? _selectedApp;
@@ -48,6 +71,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private bool _includePreviousUsage = true;
     [ObservableProperty] private string? _validationError;
     [ObservableProperty] private string _appsCountBadgeText = "0 apps";
+    [ObservableProperty] private string _groupsCountBadgeText = "0 groups";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDaysOfWeekMode))]
@@ -59,9 +83,16 @@ public sealed partial class DashboardViewModel : ObservableObject
     public bool IsDaysOfWeekMode => ScheduleModeIndex == 1;
     public bool IsSpecificDateMode => ScheduleModeIndex == 2;
 
+    // Emergency Reverse Pause Banner
+    [ObservableProperty] private bool _showReverseBanner;
+    [ObservableProperty] private string _reverseBannerTitleText = string.Empty;
+    [ObservableProperty] private string _reverseBannerSubtitleText = string.Empty;
+    [ObservableProperty] private string _reverseBannerActionText = "Emergency pause";
+
     [ObservableProperty] private string _pageTitleText = "Dashboard";
     [ObservableProperty] private string _pageSubtitleText = "Set a time budget and active schedule for each application.";
     [ObservableProperty] private string _addCardEyebrowText = "ADD AN APPLICATION LIMIT";
+    [ObservableProperty] private string _advancedLimitButtonText = "Advanced / Reverse / Group limit";
     [ObservableProperty] private string _applicationLabelText = "Application";
     [ObservableProperty] private string _appPlaceholderText = "Select an application...";
     [ObservableProperty] private string _browseButtonText = "Browse for .exe";
@@ -71,8 +102,11 @@ public sealed partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private string _secondsShortText = "SECONDS";
     [ObservableProperty] private string _setLimitButtonText = "Set limit";
     [ObservableProperty] private string _includePreviousUsageText = "Include previous usage";
+    [ObservableProperty] private string _groupsHeadingText = "Application groups";
+    [ObservableProperty] private string _newGroupButtonText = "+ New group";
+    [ObservableProperty] private string _emptyGroupsText = "No application groups yet. Group apps together to track combined limits or schedule them as one.";
     [ObservableProperty] private string _activeLimitsHeadingText = "Active limits";
-    [ObservableProperty] private string _keywordHintText = "Manage keyword rules & schedules from each row";
+    [ObservableProperty] private string _keywordHintText = "Edit limits, keyword rules & schedules from each row";
     [ObservableProperty] private string _emptyStateText = "No application limits set yet. Choose an application above and click 'Set limit' to start monitoring.";
     [ObservableProperty] private string _scheduleModeLabelText = "Active schedule";
     [ObservableProperty] private string _scheduleEveryDayText = "Every day (forever)";
@@ -85,6 +119,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     public ObservableCollection<string> ScheduleModeOptions { get; } = new();
 
     public bool HasNoActiveLimits => ActiveLimits.Count == 0;
+    public bool HasNoGroups => ApplicationGroups.Count == 0;
 
     public DashboardViewModel(
         MonitoringCoordinatorService coordinator,
@@ -136,6 +171,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         PageTitleText = _localization.GetClean("nav_dashboard", "Dashboard");
         PageSubtitleText = _localization.GetClean("dashboard_subtitle", "Set a time budget and active schedule for each application.");
         AddCardEyebrowText = _localization.GetClean("dashboard_add_card_title", "ADD AN APPLICATION LIMIT");
+        AdvancedLimitButtonText = _localization.GetClean("dashboard_advanced_limit_btn", "Group / Reverse limit...");
         ApplicationLabelText = _localization.GetClean("dashboard_app_label", "Application");
         AppPlaceholderText = _localization.GetClean("dropdown_placeholder", "Select an application...");
         BrowseButtonText = _localization.GetClean("browse_button", "Browse for .exe");
@@ -145,8 +181,11 @@ public sealed partial class DashboardViewModel : ObservableObject
         SecondsShortText = _localization.GetClean("dashboard_seconds_short", "SECONDS");
         SetLimitButtonText = _localization.GetClean("set_limit_button", "Set limit");
         IncludePreviousUsageText = _localization.GetClean("keep_usage_checkbox", "Include previous usage");
+        GroupsHeadingText = _localization.GetClean("groups_heading", "Application groups");
+        NewGroupButtonText = _localization.GetClean("groups_new_btn", "+ New group");
+        EmptyGroupsText = _localization.GetClean("groups_empty_text", "No application groups yet. Group apps together to track combined limits or schedule them as one.");
         ActiveLimitsHeadingText = _localization.GetClean("active_limits_title", "Active limits");
-        KeywordHintText = _localization.GetClean("dashboard_hint_keyword_rules", "Manage keyword rules & schedules from each row");
+        KeywordHintText = _localization.GetClean("dashboard_hint_edit_rules", "Edit limits, keyword rules & schedules from each row");
         EmptyStateText = _localization.GetClean("empty_state_text", "No application limits set yet. Choose an application above and click 'Set limit' to start monitoring.");
         ScheduleModeLabelText = _localization.GetClean("dashboard_schedule_mode_label", "Active schedule");
         ScheduleEveryDayText = _localization.GetClean("dashboard_schedule_everyday", "Every day (forever)");
@@ -198,6 +237,15 @@ public sealed partial class DashboardViewModel : ObservableObject
         }
     }
 
+    public void ToggleExpandGroup(string groupId)
+    {
+        if (!_expandedGroupIds.Add(groupId))
+        {
+            _expandedGroupIds.Remove(groupId);
+        }
+        Refresh();
+    }
+
     public void Refresh()
     {
         var previousSelection = SelectedApp;
@@ -217,47 +265,123 @@ public sealed partial class DashboardViewModel : ObservableObject
             SelectedApp = AvailableApps[0];
         }
 
-        var orderedTimers = _coordinator.State.Timers.Values
-            .OrderBy(t => t.AppName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(t => t.ScheduleType)
-            .ToList();
-
-        var existingOrderMatches = ActiveLimits.Count == orderedTimers.Count &&
-            ActiveLimits.Select(r => r.TimerId).SequenceEqual(orderedTimers.Select(t => t.Id));
-
-        if (!existingOrderMatches)
+        // Reverse blocking emergency banner
+        var hasAnyReverseRules = _coordinator.State.Timers.Values.Any(t => t.ReverseMode) ||
+                                 _coordinator.State.Schedules.Any(s => s.ReverseMode);
+        ShowReverseBanner = hasAnyReverseRules || _coordinator.State.ReverseBlockingPaused || _coordinator.IsReverseBlockingActiveNow;
+        if (_coordinator.State.ReverseBlockingPaused)
         {
-            ActiveLimits.Clear();
-            for (var index = 0; index < orderedTimers.Count; index++)
-            {
-                var timer = orderedTimers[index];
-                var cleanName = timer.AppName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-                    ? timer.AppName[..^4]
-                    : timer.AppName;
-                var initial = string.IsNullOrEmpty(cleanName) ? "A" : char.ToUpperInvariant(cleanName[0]).ToString();
-
-                var row = new ActiveLimitRowViewModel
-                {
-                    TimerId = timer.Id,
-                    AppName = timer.AppName,
-                    CleanTitle = cleanName,
-                    InitialLetter = initial
-                };
-                UpdateRowState(row, timer, index);
-                ActiveLimits.Add(row);
-            }
+            ReverseBannerTitleText = _localization.GetClean("reverse_banner_paused_title", "Reverse blocking is paused (emergency recovery)");
+            ReverseBannerSubtitleText = _localization.GetClean("reverse_banner_paused_desc", "Allowlist enforcement is temporarily suspended. Resume whenever you are ready.");
+            ReverseBannerActionText = _localization.GetClean("reverse_emergency_resume", "Resume reverse blocking");
+        }
+        else if (_coordinator.IsReverseBlockingActiveNow)
+        {
+            ReverseBannerTitleText = _localization.GetClean("reverse_banner_active_title", "Reverse mode blocking active");
+            ReverseBannerSubtitleText = _localization.GetClean("reverse_banner_active_desc", "Only allowed apps/groups plus essential Windows and TimeFence processes can run right now.");
+            ReverseBannerActionText = _localization.GetClean("reverse_emergency_pause", "Emergency pause");
         }
         else
         {
-            for (var index = 0; index < orderedTimers.Count; index++)
+            ReverseBannerTitleText = _localization.GetClean("reverse_banner_armed_title", "Reverse rules armed");
+            ReverseBannerSubtitleText = _localization.GetClean("reverse_banner_armed_desc", "Reverse limits or scheduled allow-only rules are configured and monitoring.");
+            ReverseBannerActionText = _localization.GetClean("reverse_emergency_pause", "Emergency pause");
+        }
+
+        // Application Groups folder cards
+        var groupsOrdered = _coordinator.GetGroupsSnapshot();
+        ApplicationGroups.Clear();
+        foreach (var grp in groupsOrdered)
+        {
+            var expanded = _expandedGroupIds.Contains(grp.Id);
+            var groupTimer = _coordinator.State.Timers.Values.FirstOrDefault(t =>
+                t.TargetType == TimerTargetType.Group &&
+                string.Equals(t.GroupId, grp.Id, StringComparison.OrdinalIgnoreCase));
+
+            var used = 0.0;
+            var limit = 1.0;
+            var hasTimer = groupTimer is not null;
+            if (groupTimer is not null)
             {
-                UpdateRowState(ActiveLimits[index], orderedTimers[index], index);
+                _coordinator.State.TimerUsage.TryGetValue(groupTimer.Id, out var gUsage);
+                used = gUsage?.TotalSeconds ?? 0;
+                limit = Math.Max(1, groupTimer.LimitSeconds);
             }
+
+            var card = new AppGroupCardViewModel
+            {
+                GroupId = grp.Id,
+                Name = grp.Name,
+                MembersCountText = grp.AppNames.Count == 1
+                    ? _localization.FormatClean("group_member_singular", "{count} app", ("count", grp.AppNames.Count))
+                    : _localization.FormatClean("group_member_plural", "{count} apps", ("count", grp.AppNames.Count)),
+                IsExpanded = expanded,
+                ChevronGlyph = expanded ? "▾" : "▸",
+                HasGroupLimit = hasTimer,
+                CombinedProgressText = hasTimer
+                    ? $"{KeywordMatcherService.FormatBudgetDuration(used)} / {KeywordMatcherService.FormatBudgetDuration(limit)}"
+                    : _localization.GetClean("group_no_limit_yet", "No group timer set"),
+                CombinedProgressRatio = hasTimer ? Math.Clamp(used / limit, 0.0, 1.0) : 0.0,
+                GroupLimitButtonLabel = hasTimer
+                    ? _localization.GetClean("group_edit_limit_btn", "Edit limit")
+                    : _localization.GetClean("group_set_limit_btn", "Set group limit"),
+                EditButtonLabel = _localization.GetClean("dashboard_edit", "Edit"),
+                DeleteButtonLabel = _localization.GetClean("group_delete_short", "Delete")
+            };
+            foreach (var app in grp.AppNames)
+            {
+                if (grp.MemberKeywordRules.TryGetValue(app, out var mRule) &&
+                    mRule.Enabled &&
+                    mRule.Keywords.Count > 0)
+                {
+                    card.MemberApps.Add($"{app} · {mRule.Keywords.Count} kw");
+                }
+                else
+                {
+                    card.MemberApps.Add(app);
+                }
+            }
+            ApplicationGroups.Add(card);
+        }
+
+        GroupsCountBadgeText = groupsOrdered.Count == 1
+            ? _localization.FormatClean("group_count_singular", "{count} group", ("count", groupsOrdered.Count))
+            : _localization.FormatClean("group_count_plural", "{count} groups", ("count", groupsOrdered.Count));
+        OnPropertyChanged(nameof(HasNoGroups));
+
+        // Active Limit rows
+        var orderedTimers = _coordinator.State.Timers.Values
+            .OrderBy(t => t.TargetType == TimerTargetType.Group ? 0 : 1)
+            .ThenBy(t => RuleEngineService.GetTimerLabel(t, _coordinator.State.Groups), StringComparer.OrdinalIgnoreCase)
+            .ThenBy(t => t.ScheduleType)
+            .ToList();
+
+        ActiveLimits.Clear();
+        for (var index = 0; index < orderedTimers.Count; index++)
+        {
+            var timer = orderedTimers[index];
+            var resolvedTitle = RuleEngineService.GetTimerLabel(timer, _coordinator.State.Groups);
+            var cleanName = resolvedTitle.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                ? resolvedTitle[..^4]
+                : resolvedTitle;
+            var initial = string.IsNullOrEmpty(cleanName) ? "A" : char.ToUpperInvariant(cleanName[0]).ToString();
+
+            var row = new ActiveLimitRowViewModel
+            {
+                TimerId = timer.Id,
+                AppName = timer.AppName,
+                CleanTitle = cleanName,
+                InitialLetter = initial,
+                IsGroupTarget = timer.TargetType == TimerTargetType.Group,
+                IsReverseMode = timer.ReverseMode
+            };
+            UpdateRowState(row, timer, index);
+            ActiveLimits.Add(row);
         }
 
         AppsCountBadgeText = orderedTimers.Count == 1
-            ? _localization.FormatClean("dashboard_apps_count_singular", "{count} app", ("count", orderedTimers.Count))
-            : _localization.FormatClean("dashboard_apps_count_plural", "{count} apps", ("count", orderedTimers.Count));
+            ? _localization.FormatClean("dashboard_apps_count_singular", "{count} rule", ("count", orderedTimers.Count))
+            : _localization.FormatClean("dashboard_apps_count_plural", "{count} rules", ("count", orderedTimers.Count));
         OnPropertyChanged(nameof(HasNoActiveLimits));
     }
 
@@ -274,7 +398,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         var isExpired = _scheduleEvaluator.IsTimerExpired(timer, today);
         var isBlocked = isActiveToday &&
                         (_coordinator.State.BlockedForToday.ContainsKey(timer.Id) ||
-                         _coordinator.State.BlockedForToday.ContainsKey(timer.AppName) ||
+                         (timer.TargetType == TimerTargetType.App && _coordinator.State.BlockedForToday.ContainsKey(timer.AppName)) ||
                          usedSec >= limitSec);
 
         _coordinator.State.KeywordRulesByTimer.TryGetValue(timer.Id, out var kwRule);
@@ -282,55 +406,69 @@ public sealed partial class DashboardViewModel : ObservableObject
         var hasRules = (kwRule?.Enabled == true && kwRule.Keywords.Count > 0) || bgRule?.Enabled == true;
 
         var scheduleSummary = FormatTimerScheduleSummary(timer);
-        if (hasRules)
+        if (timer.TargetType == TimerTargetType.Group &&
+            !string.IsNullOrWhiteSpace(timer.GroupId) &&
+            _coordinator.State.Groups.TryGetValue(timer.GroupId, out var grp))
         {
-            var tagPart = timer.DisplayName.StartsWith(timer.AppName, StringComparison.OrdinalIgnoreCase) &&
-                          timer.DisplayName.Length > timer.AppName.Length
-                ? timer.DisplayName[timer.AppName.Length..].Trim()
-                : timer.DisplayName;
-            row.SubtitleText = string.IsNullOrEmpty(tagPart) ? scheduleSummary : $"{scheduleSummary}  ·  {tagPart}";
+            var previewMembers = string.Join(", ", grp.AppNames.Take(4));
+            if (grp.AppNames.Count > 4) previewMembers += $" +{grp.AppNames.Count - 4}";
+            scheduleSummary = string.IsNullOrWhiteSpace(previewMembers)
+                ? scheduleSummary
+                : $"{scheduleSummary} · {previewMembers}";
         }
-        else
-        {
-            row.SubtitleText = scheduleSummary;
-        }
+
+        row.SubtitleText = hasRules && kwRule?.Keywords is { Count: > 0 }
+            ? $"{scheduleSummary} · {string.Join(", ", kwRule.Keywords.Take(3))}"
+            : scheduleSummary;
+
+        row.TargetBadgeText = timer.TargetType == TimerTargetType.Group
+            ? _localization.GetClean("group_badge", "GROUP")
+            : string.Empty;
+        row.ReverseBadgeText = timer.ReverseMode
+            ? _localization.GetClean("reverse_badge", "REVERSE")
+            : string.Empty;
 
         row.UsageText = $"{KeywordMatcherService.FormatBudgetDuration(usedSec)}  /  {KeywordMatcherService.FormatBudgetDuration(limitSec)}";
         row.ProgressRatio = ratio;
         row.ProgressFillHex = isBlocked
-            ? (isDark ? "#F87171" : "#D92D20")
-            : ProgressColors[index % ProgressColors.Length];
+            ? (timer.ReverseMode ? "#D97706" : (isDark ? "#F87171" : "#D92D20"))
+            : (timer.ReverseMode ? "#D97706" : ProgressColors[index % ProgressColors.Length]);
         row.IsBlocked = isBlocked;
-        row.HasConfiguredRules = hasRules;
 
         if (isExpired)
         {
+            row.HasStatusBadge = true;
             row.StatusBadgeText = _localization.GetClean("dashboard_status_expired", "Expired");
             row.StatusBadgeBgHex = isDark ? "#1E293B" : "#F2F4F7";
             row.StatusBadgeFgHex = isDark ? "#94A3B8" : "#667085";
         }
         else if (!isActiveToday)
         {
+            row.HasStatusBadge = true;
             row.StatusBadgeText = _localization.GetClean("dashboard_status_inactive_today", "Inactive today");
             row.StatusBadgeBgHex = isDark ? "#1E293B" : "#F8FAFC";
             row.StatusBadgeFgHex = isDark ? "#94A3B8" : "#667085";
         }
         else if (isBlocked)
         {
-            row.StatusBadgeText = _localization.GetClean("dashboard_status_blocked", "Blocked");
-            row.StatusBadgeBgHex = isDark ? "#450A0A" : "#FEF3F2";
-            row.StatusBadgeFgHex = isDark ? "#F87171" : "#D92D20";
+            row.HasStatusBadge = true;
+            row.StatusBadgeText = timer.ReverseMode
+                ? _localization.GetClean("reverse_status_enforcing", "Allow-only")
+                : _localization.GetClean("dashboard_status_blocked", "Blocked");
+            row.StatusBadgeBgHex = timer.ReverseMode
+                ? (isDark ? "#451A03" : "#FFFAEB")
+                : (isDark ? "#450A0A" : "#FEF3F2");
+            row.StatusBadgeFgHex = timer.ReverseMode
+                ? (isDark ? "#FBBF24" : "#B7791F")
+                : (isDark ? "#F87171" : "#D92D20");
         }
         else
         {
-            row.StatusBadgeText = _localization.GetClean("dashboard_status_active", "Active");
-            row.StatusBadgeBgHex = isDark ? "#064E3B" : "#ECFDF3";
-            row.StatusBadgeFgHex = isDark ? "#34D399" : "#16865C";
+            row.HasStatusBadge = false;
+            row.StatusBadgeText = string.Empty;
         }
 
-        row.KeywordButtonLabel = hasRules
-            ? _localization.GetClean("dashboard_keyword_rules_on", "Keyword rules • On")
-            : _localization.GetClean("dashboard_keyword_rules", "Keyword rules");
+        row.EditButtonLabel = _localization.GetClean("dashboard_edit", "Edit");
         row.RemoveButtonLabel = _localization.GetClean("dashboard_remove", "Remove");
     }
 

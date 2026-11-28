@@ -2,6 +2,7 @@ using ActivityBlocker.Core.Services;
 using ActivityBlocker.WinUI.Dialogs;
 using ActivityBlocker.WinUI.Services;
 using ActivityBlocker.WinUI.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Storage;
@@ -13,6 +14,7 @@ namespace ActivityBlocker.WinUI.Views;
 public sealed partial class SettingsPage : Page
 {
     private readonly MonitoringCoordinatorService _coordinator;
+    private readonly IServiceProvider _services;
     private readonly ThemeService _themeService;
     private readonly LocalizationService _localization;
 
@@ -21,11 +23,13 @@ public sealed partial class SettingsPage : Page
     public SettingsPage(
         SettingsViewModel viewModel,
         MonitoringCoordinatorService coordinator,
+        IServiceProvider services,
         ThemeService themeService,
         LocalizationService localization)
     {
         ViewModel = viewModel;
         _coordinator = coordinator;
+        _services = services;
         _themeService = themeService;
         _localization = localization;
         InitializeComponent();
@@ -42,6 +46,14 @@ public sealed partial class SettingsPage : Page
     private async void ExportConfigButton_Click(object sender, RoutedEventArgs e)
     {
         if (App.MainAppWindow is null) return;
+
+        var dialog = _services.GetRequiredService<BackupTransferDialog>();
+        dialog.XamlRoot = XamlRoot;
+        dialog.RequestedTheme = _themeService.CurrentTheme;
+        dialog.PrepareForExport();
+        await dialog.ShowAsync();
+        if (!dialog.Confirmed) return;
+
         var picker = new FileSavePicker();
         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
         picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
@@ -51,7 +63,7 @@ public sealed partial class SettingsPage : Page
         var file = await picker.PickSaveFileAsync();
         if (file is not null)
         {
-            var json = _coordinator.ExportConfigurationJson();
+            var json = _coordinator.ExportConfigurationJson(dialog.Selection);
             await FileIO.WriteTextAsync(file, json);
             ViewModel.NotifyBackupExported();
         }
@@ -66,12 +78,24 @@ public sealed partial class SettingsPage : Page
         picker.FileTypeFilter.Add(".json");
 
         var file = await picker.PickSingleFileAsync();
-        if (file is not null)
+        if (file is null) return;
+
+        var json = await FileIO.ReadTextAsync(file);
+        if (!_coordinator.TryInspectBackupJson(json, out var inspection, out _) || inspection is null)
         {
-            var json = await FileIO.ReadTextAsync(file);
-            var ok = _coordinator.TryImportConfigurationJson(json, out _);
-            ViewModel.NotifyBackupImportResult(ok);
+            ViewModel.NotifyBackupImportResult(false);
+            return;
         }
+
+        var dialog = _services.GetRequiredService<BackupTransferDialog>();
+        dialog.XamlRoot = XamlRoot;
+        dialog.RequestedTheme = _themeService.CurrentTheme;
+        dialog.PrepareForImport(inspection);
+        await dialog.ShowAsync();
+        if (!dialog.Confirmed) return;
+
+        var ok = _coordinator.TryImportConfigurationJson(json, dialog.Selection, dialog.ImportMode, out _);
+        ViewModel.NotifyBackupImportResult(ok);
     }
 
     private async void SaveSettingsButton_Click(object sender, RoutedEventArgs e)

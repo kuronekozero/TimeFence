@@ -171,7 +171,9 @@ describe('config backup roundtrip', () => {
     const json = JSON.stringify(pkg);
     const restored = parseConfigBackupPackage(json);
 
-    assert.ok(restored);
+    assert.ok(restored?.settings);
+    assert.ok(restored?.timers);
+    assert.ok(restored?.schedules);
     assert.equal(restored.settings.dark_mode_enabled, true);
     assert.equal(restored.settings.warning_widget_enabled, false);
     assert.equal(Object.keys(restored.timers).length, Object.keys(initial.timers).length);
@@ -254,4 +256,382 @@ describe('schedule colors, activity statuses, and protected self-apps', () => {
     assert.equal(getAppAvatarLetter('Steam.exe'), 'S');
     assert.equal(getAppAvatarLetter('msedge.exe'), 'M');
   });
+
+  it('includes ALLOW ONLY tag when reverseMode is enabled', () => {
+    assert.equal(
+      buildTimerDisplayName('Work Apps', undefined, { enabled: true }, true),
+      'Work Apps tracker [ALLOW ONLY, BG]'
+    );
+  });
 });
+
+describe('ruleEngine: groups, reverse mode, and selective v2 backup', async () => {
+  const {
+    applySelectiveBackupImport,
+    buildSelectiveBackupPackage,
+    evaluateEnforcement,
+    inspectConfigBackupPackage,
+    isProtectedFromReverseBlock,
+    removeGroupCleanly,
+    shouldIncrementTimerOnTick,
+  } = await import('./ruleEngine.ts');
+
+  it('tracks group timer at most once per tick and cleanly deletes group & orphans', () => {
+    const state = createFallbackInitialState();
+    const grpId = 'grp-games';
+    const grpTimerId = 'timer-games-grp';
+
+    state.timers[grpTimerId] = {
+      id: grpTimerId,
+      app: 'Games',
+      target_type: 'group',
+      group_id: grpId,
+      limit: 1800,
+      usage_offset: 0,
+      name: 'Games',
+      schedule_type: 'every_day',
+      active_days: [],
+      specific_date: null,
+    };
+    state.timerUsage[grpTimerId] = { total_seconds: 1800, last_update: 0 };
+    state.blockedForToday[grpTimerId] = '2026-11-28';
+
+    const running = {
+      'Steam.exe': { app: 'Steam.exe', windowTitle: 'Steam', isForeground: true },
+      'Roblox.exe': { app: 'Roblox.exe', windowTitle: 'Roblox', isForeground: false },
+    };
+
+    assert.equal(
+      shouldIncrementTimerOnTick(
+        state.timers[grpTimerId],
+        running,
+        state.groups,
+        undefined,
+        { enabled: true }
+      ),
+      true
+    );
+
+    const evalRes = evaluateEnforcement({
+      runningProcesses: running,
+      state,
+      nowDate: new Date('2026-11-28T12:00:00'),
+      todayIso: '2026-11-28',
+      currentTimeStr: '12:00',
+    });
+    assert.equal(evalRes.blockedApps.has('Steam.exe'), true);
+    assert.equal(evalRes.blockedApps.has('Roblox.exe'), true);
+
+    const cleaned = removeGroupCleanly(state, grpId);
+    assert.equal(cleaned.groups?.[grpId], undefined);
+    assert.equal(cleaned.timers[grpTimerId], undefined);
+    assert.equal(cleaned.schedules.some((s) => s.group_ids?.includes(grpId)), false);
+  });
+
+  it('enforces reverse mode with OS/self/Steam protection, normal-block precedence, and emergency pause', () => {
+    const state = createFallbackInitialState();
+    state.timers = {
+      'rev-work': {
+        id: 'rev-work',
+        app: 'Code.exe',
+        target_type: 'app',
+        limit: 600,
+        usage_offset: 0,
+        name: 'ALLOW ONLY: Code.exe',
+        schedule_type: 'every_day',
+        active_days: [],
+        specific_date: null,
+        reverse_mode: true,
+      },
+    };
+    state.timerUsage = { 'rev-work': { total_seconds: 600, last_update: 0 } };
+    state.blockedForToday = { 'rev-work': '2026-11-28' };
+    state.schedules = [
+      {
+        id: 'block-code-window',
+        app_names: ['Code.exe'],
+        date: '2026-11-28',
+        start_time: '14:00',
+        end_time: '15:00',
+        is_recurring: false,
+        color: '#356FE3',
+        rule_mode: 'full_block',
+        reverse_mode: false,
+      },
+    ];
+
+    assert.equal(isProtectedFromReverseBlock('explorer.exe'), true);
+    assert.equal(isProtectedFromReverseBlock('steamservice.exe'), true);
+    assert.equal(isProtectedFromReverseBlock('TimeFence.exe'), true);
+    assert.equal(isProtectedFromReverseBlock('chrome.exe'), false);
+
+    const procs = {
+      'Code.exe': { app: 'Code.exe', windowTitle: 'main.ts', isForeground: true },
+      'chrome.exe': { app: 'chrome.exe', windowTitle: 'Reddit', isForeground: false },
+      'explorer.exe': { app: 'explorer.exe', windowTitle: 'Desktop', isForeground: false },
+    };
+
+    const res12 = evaluateEnforcement({
+      runningProcesses: procs,
+      state,
+      nowDate: new Date('2026-11-28T12:00:00'),
+      todayIso: '2026-11-28',
+      currentTimeStr: '12:00',
+    });
+    assert.equal(res12.isReverseActivelyEnforcing, true);
+    assert.equal(res12.blockedApps.has('chrome.exe'), true);
+    assert.equal(res12.blockedApps.has('Code.exe'), false);
+    assert.equal(res12.blockedApps.has('explorer.exe'), false);
+
+    // Explicit normal block overrides reverse allowlist at 14:30
+    const res1430 = evaluateEnforcement({
+      runningProcesses: procs,
+      state,
+      nowDate: new Date('2026-11-28T14:30:00'),
+      todayIso: '2026-11-28',
+      currentTimeStr: '14:30',
+    });
+    assert.equal(res1430.blockedApps.has('Code.exe'), true);
+    assert.equal(res1430.blockedApps.has('chrome.exe'), true);
+
+    // Emergency pause stops reverse blocking immediately
+    state.reverse_blocking_paused = true;
+    const pausedRes = evaluateEnforcement({
+      runningProcesses: procs,
+      state,
+      nowDate: new Date('2026-11-28T14:30:00'),
+      todayIso: '2026-11-28',
+      currentTimeStr: '14:30',
+    });
+    assert.equal(pausedRes.isReverseActivelyEnforcing, false);
+    assert.equal(pausedRes.blockedApps.has('Code.exe'), true);
+    assert.equal(pausedRes.blockedApps.has('chrome.exe'), false);
+  });
+
+  it('builds, inspects, and selectively merges v2 backups including group dependencies and dailyHistory', () => {
+    const source = createFallbackInitialState();
+    source.settings.language = 'jp';
+    source.timers['t-grp'] = {
+      id: 't-grp',
+      app: 'Games',
+      target_type: 'group',
+      group_id: 'grp-games',
+      limit: 2400,
+      usage_offset: 0,
+      name: 'Games',
+      schedule_type: 'every_day',
+      active_days: [],
+      specific_date: null,
+    };
+
+    const pkg = buildSelectiveBackupPackage(source, {
+      includeSettings: true,
+      includeTimers: true,
+      includeGroups: true,
+      includeRules: true,
+      includeSchedules: true,
+      includeHistory: true,
+    });
+    assert.equal(pkg.schema_version, 2);
+
+    const inspection = inspectConfigBackupPackage(JSON.stringify(pkg));
+    assert.ok(inspection);
+    assert.equal(inspection.timersOrSchedulesReferenceGroups, true);
+    assert.ok(inspection.historyDaysCount >= 1);
+
+    const target = createFallbackInitialState();
+    target.groups = {};
+    target.timers = {};
+    target.settings.language = 'en';
+
+    const merged = applySelectiveBackupImport(
+      target,
+      inspection.packageData,
+      {
+        includeSettings: false,
+        includeTimers: true,
+        includeGroups: false, // should still auto-import grp-games because t-grp references it
+        includeRules: false,
+        includeSchedules: false,
+        includeHistory: true,
+      },
+      'merge'
+    );
+    assert.equal(merged.settings.language, 'en');
+    assert.ok(merged.groups?.['grp-games']);
+    assert.ok(merged.timers['t-grp']);
+  });
+
+  it('enforces per-member keyword rules inside groups across tracking, blocking, reverse mode, and v2 backup merge', () => {
+    const state = createFallbackInitialState();
+    const grpId = 'grp-media';
+    const grpTimerId = 'timer-media-grp';
+
+    state.groups = {
+      [grpId]: {
+        id: grpId,
+        name: 'Media & Chat',
+        app_names: ['msedge.exe', 'Discord.exe'],
+        member_rules: {
+          'msedge.exe': {
+            keywords: ['youtube.com'],
+            case_sensitive: false,
+            block_mode: 'keyword_only',
+            enabled: true,
+            reverse_keywords: false,
+          },
+        },
+        color: '#2563EB',
+        created_at_utc: '2026-11-28T00:00:00.000Z',
+      },
+    };
+    state.timers[grpTimerId] = {
+      id: grpTimerId,
+      app: 'Media & Chat',
+      target_type: 'group',
+      group_id: grpId,
+      limit: 1800,
+      usage_offset: 0,
+      name: 'Media & Chat',
+      schedule_type: 'every_day',
+      active_days: [],
+      specific_date: null,
+    };
+
+    // Member with keyword rule does not tick on non-matching window
+    assert.equal(
+      shouldIncrementTimerOnTick(
+        state.timers[grpTimerId],
+        {
+          'msedge.exe': { app: 'msedge.exe', windowTitle: 'Wikipedia — Microsoft Edge', isForeground: true },
+        },
+        state.groups,
+        undefined,
+        { enabled: true }
+      ),
+      false
+    );
+
+    // Member with keyword rule DOES tick when window matches keyword; unrestricted member also ticks
+    assert.equal(
+      shouldIncrementTimerOnTick(
+        state.timers[grpTimerId],
+        {
+          'msedge.exe': { app: 'msedge.exe', windowTitle: 'Music - youtube.com - Microsoft Edge', isForeground: true },
+        },
+        state.groups,
+        undefined,
+        { enabled: true }
+      ),
+      true
+    );
+    assert.equal(
+      shouldIncrementTimerOnTick(
+        state.timers[grpTimerId],
+        {
+          'Discord.exe': { app: 'Discord.exe', windowTitle: '#general - Discord', isForeground: true },
+        },
+        state.groups,
+        undefined,
+        { enabled: true }
+      ),
+      true
+    );
+
+    // Exhausted group timer blocks Discord.exe (full_app) and matching msedge.exe, leaves non-matching msedge.exe alone
+    state.timerUsage[grpTimerId] = { total_seconds: 1805, last_update: 0 };
+    state.blockedForToday[grpTimerId] = '2026-11-28';
+    const evalNonMatchEdge = evaluateEnforcement({
+      runningProcesses: {
+        'msedge.exe': { app: 'msedge.exe', windowTitle: 'Wikipedia — Microsoft Edge', isForeground: true },
+        'Discord.exe': { app: 'Discord.exe', windowTitle: '#general - Discord', isForeground: false },
+      },
+      state,
+      nowDate: new Date('2026-11-28T12:00:00'),
+      todayIso: '2026-11-28',
+      currentTimeStr: '12:00',
+    });
+    assert.equal(evalNonMatchEdge.blockedApps.has('Discord.exe'), true);
+    assert.equal(evalNonMatchEdge.blockedApps.has('msedge.exe'), false);
+
+    const evalMatchEdge = evaluateEnforcement({
+      runningProcesses: {
+        'msedge.exe': { app: 'msedge.exe', windowTitle: 'Music - youtube.com - Microsoft Edge', isForeground: true },
+      },
+      state,
+      nowDate: new Date('2026-11-28T12:00:00'),
+      todayIso: '2026-11-28',
+      currentTimeStr: '12:00',
+    });
+    assert.equal(evalMatchEdge.blockedApps.has('msedge.exe'), true);
+
+    // Reverse mode on group respects member_rules: allows matching msedge.exe + Discord.exe, blocks non-matching msedge.exe & Steam.exe
+    state.timers[grpTimerId].reverse_mode = true;
+    const evalRevMatch = evaluateEnforcement({
+      runningProcesses: {
+        'msedge.exe': { app: 'msedge.exe', windowTitle: 'Course - youtube.com', isForeground: true },
+        'Discord.exe': { app: 'Discord.exe', windowTitle: 'Team Chat', isForeground: false },
+        'Steam.exe': { app: 'Steam.exe', windowTitle: 'Steam', isForeground: false },
+      },
+      state,
+      nowDate: new Date('2026-11-28T12:00:00'),
+      todayIso: '2026-11-28',
+      currentTimeStr: '12:00',
+    });
+    assert.equal(evalRevMatch.blockedApps.has('msedge.exe'), false);
+    assert.equal(evalRevMatch.blockedApps.has('Discord.exe'), false);
+    assert.equal(evalRevMatch.blockedApps.has('Steam.exe'), true);
+
+    const evalRevMismatch = evaluateEnforcement({
+      runningProcesses: {
+        'msedge.exe': { app: 'msedge.exe', windowTitle: 'Reddit Home', isForeground: true },
+      },
+      state,
+      nowDate: new Date('2026-11-28T12:00:00'),
+      todayIso: '2026-11-28',
+      currentTimeStr: '12:00',
+    });
+    assert.equal(evalRevMismatch.blockedApps.has('msedge.exe'), true);
+
+    // v2 backup roundtrip & merge preserves member_rules
+    const pkg = buildSelectiveBackupPackage(state, {
+      includeSettings: false,
+      includeTimers: true,
+      includeGroups: true,
+      includeRules: true,
+      includeSchedules: false,
+      includeHistory: false,
+    });
+    const inspected = inspectConfigBackupPackage(JSON.stringify(pkg));
+    assert.ok(inspected);
+    assert.ok(inspected.ruleCount >= 1);
+
+    const target = createFallbackInitialState();
+    target.groups = {
+      [grpId]: {
+        id: grpId,
+        name: 'Media & Chat',
+        app_names: ['msedge.exe'],
+        color: '#2563EB',
+        created_at_utc: '2026-11-28T00:00:00.000Z',
+      },
+    };
+    const merged = applySelectiveBackupImport(
+      target,
+      inspected.packageData,
+      {
+        includeSettings: false,
+        includeTimers: true,
+        includeGroups: true,
+        includeRules: true,
+        includeSchedules: false,
+        includeHistory: false,
+      },
+      'merge'
+    );
+    assert.deepEqual(merged.groups?.[grpId]?.member_rules?.['msedge.exe']?.keywords, ['youtube.com']);
+    assert.equal(merged.groups?.[grpId]?.member_rules?.['msedge.exe']?.block_mode, 'keyword_only');
+  });
+});
+
+

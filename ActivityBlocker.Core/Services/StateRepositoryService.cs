@@ -40,6 +40,13 @@ public sealed class StateRepositoryService
                 if (loaded is not null)
                 {
                     loaded.Timers ??= new();
+                    loaded.Groups = new Dictionary<string, AppGroup>(
+                        loaded.Groups ?? new Dictionary<string, AppGroup>(),
+                        StringComparer.OrdinalIgnoreCase);
+                    foreach (var g in loaded.Groups.Values)
+                    {
+                        g.AppNames ??= new();
+                    }
                     loaded.TimerUsage ??= new();
                     loaded.ScheduleLimitUsage ??= new();
                     loaded.AppUsage = new Dictionary<string, AppUsageRecord>(
@@ -72,6 +79,7 @@ public sealed class StateRepositoryService
                     foreach (var s in loaded.Schedules)
                     {
                         s.AppNames ??= new();
+                        s.GroupIds ??= new();
                     }
                     return loaded;
                 }

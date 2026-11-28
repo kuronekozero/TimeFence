@@ -66,13 +66,15 @@ public partial class App : Application
         var localization = _serviceProvider.GetRequiredService<LocalizationService>();
         var coordinator = _serviceProvider.GetRequiredService<MonitoringCoordinatorService>();
         var themeService = _serviceProvider.GetRequiredService<ThemeService>();
+        var steamworks = _serviceProvider.GetRequiredService<SteamworksService>();
+        steamworks.InitializeIfLaunchedFromSteam(cmdArgs);
         localization.SetLanguage(coordinator.Settings.Language);
         themeService.Initialize(coordinator.Settings.DarkModeEnabled);
 
         MainAppWindow = _serviceProvider.GetRequiredService<MainWindow>();
         StartBringToFrontListener(MainAppWindow);
 
-        var startInTray = Environment.GetCommandLineArgs()
+        var startInTray = cmdArgs
             .Any(a => string.Equals(a, "--start-in-tray", StringComparison.OrdinalIgnoreCase));
 
         if (!startInTray)
@@ -108,6 +110,7 @@ public partial class App : Application
         // Core Domain Services
         services.AddSingleton<KeywordMatcherService>();
         services.AddSingleton<ScheduleEvaluatorService>();
+        services.AddSingleton<RuleEngineService>();
         services.AddSingleton<DelayManagerService>();
         services.AddSingleton<NotificationTrackerService>();
         services.AddSingleton<CryptoSettingsService>();
@@ -118,6 +121,7 @@ public partial class App : Application
 
         // Windows Native & Background Services
         services.AddSingleton<ThemeService>();
+        services.AddSingleton<SteamworksService>();
         services.AddSingleton<ProcessMonitorService>();
         services.AddSingleton<BrowserInspectorService>();
         services.AddSingleton<GlobalInputHookService>();
@@ -134,8 +138,8 @@ public partial class App : Application
         services.AddSingleton<ActivitiesViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<AboutViewModel>();
-        services.AddTransient<KeywordRulesViewModel>();
         services.AddTransient<ScheduleEditorViewModel>();
+        services.AddTransient<ActiveLimitEditorViewModel>();
 
         // Views & Dialogs
         services.AddSingleton<MainWindow>();
@@ -145,8 +149,10 @@ public partial class App : Application
         services.AddTransient<ActivitiesPage>();
         services.AddTransient<SettingsPage>();
         services.AddTransient<AboutPage>();
-        services.AddTransient<KeywordRulesDialog>();
         services.AddTransient<ScheduleEditorDialog>();
+        services.AddTransient<ActiveLimitEditorDialog>();
+        services.AddTransient<GroupEditorDialog>();
+        services.AddTransient<BackupTransferDialog>();
 
         return services.BuildServiceProvider();
     }

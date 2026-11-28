@@ -201,9 +201,13 @@ export function shouldTimerBlockAppNow(
 export function buildTimerDisplayName(
   app: string,
   kwConfig?: KeywordConfig,
-  bgConfig?: BackgroundConfig
+  bgConfig?: BackgroundConfig,
+  reverseMode = false
 ): string {
   const parts: string[] = [];
+  if (reverseMode) {
+    parts.push('ALLOW ONLY');
+  }
   if (bgConfig?.enabled) {
     parts.push('BG');
   }

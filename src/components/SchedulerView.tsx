@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { ScheduleEvent } from '../types';
+import type { AppGroup, ScheduleEvent } from '../types';
 import {
   formatBudgetDuration,
   formatIsoDate,
@@ -10,6 +10,7 @@ import {
 
 interface SchedulerViewProps {
   schedules: ScheduleEvent[];
+  groups?: Record<string, AppGroup>;
   onCreateSlotClick: (date: string, startTime: string, endTime: string) => void;
   onEditScheduleClick: (schedule: ScheduleEvent) => void;
   tClean: (key: string, params?: Record<string, string | number>) => string;
@@ -47,6 +48,7 @@ function parseMinutes(hhmm: string): number {
 
 export const SchedulerView: React.FC<SchedulerViewProps> = ({
   schedules,
+  groups,
   onCreateSlotClick,
   onEditScheduleClick,
   tClean,
@@ -224,17 +226,23 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
                         24,
                         ((endMin - startMin) / 60) * HOUR_HEIGHT
                       );
-                      const firstApp = getDisplayAppTitle(
-                        sched.app_names[0] || 'App'
-                      );
-                      const appText =
-                        sched.app_names.length > 1
-                          ? `${firstApp} (+${sched.app_names.length - 1})`
-                          : firstApp;
-                      const palette = pickScheduleColor(
-                        sched.app_names,
-                        sched.color
-                      );
+                      const labels = [
+                        ...(sched.group_ids || []).map((gid) =>
+                          groups?.[gid] ? `[${groups[gid].name}]` : `[Group]`
+                        ),
+                        ...sched.app_names.map((a) => getDisplayAppTitle(a)),
+                      ];
+                      const firstLabel = labels[0] || 'App';
+                      const rawTitle =
+                        labels.length > 1
+                          ? `${firstLabel} (+${labels.length - 1})`
+                          : firstLabel;
+                      const appText = sched.reverse_mode
+                        ? `${tClean('reverse_badge')}: ${rawTitle}`
+                        : rawTitle;
+                      const palette = sched.reverse_mode
+                        ? { bg: '#D97706', hoverBg: '#B45309' }
+                        : pickScheduleColor(sched.app_names, sched.color);
                       const isTimeLimit =
                         sched.rule_mode === 'time_limit' &&
                         (sched.time_limit_seconds ?? 0) > 0;

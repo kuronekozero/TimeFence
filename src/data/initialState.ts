@@ -122,37 +122,60 @@ export function createFallbackInitialState(): AppStatePayload {
   const timer2Id = '07f98cfd-7847-48f7-ae39-e26f8e42396a';
   const timer3Id = '8b72b04a-98bd-4cba-b10a-759704d515d0';
 
+  const gamesGroupId = 'grp-games';
+  const socialGroupId = 'grp-social';
+
   return {
+    groups: {
+      [gamesGroupId]: {
+        id: gamesGroupId,
+        name: 'Games',
+        app_names: ['Steam.exe', 'Roblox.exe'],
+        color: '#8B5CF6',
+      },
+      [socialGroupId]: {
+        id: socialGroupId,
+        name: 'Social Media',
+        app_names: ['Discord.exe', 'Telegram.exe'],
+        color: '#16865C',
+      },
+    },
     timers: {
       [timer1Id]: {
         id: timer1Id,
         app: 'Steam.exe',
+        target_type: 'app',
         limit: 7200,
         usage_offset: 0,
         name: 'Steam tracker [kw:community+3]',
         schedule_type: 'every_day',
         active_days: [0, 1, 2, 3, 4, 5, 6],
         specific_date: null,
+        reverse_mode: false,
       },
       [timer2Id]: {
         id: timer2Id,
         app: 'Discord.exe',
+        target_type: 'app',
         limit: 3600,
         usage_offset: 0,
         name: 'Discord tracker',
         schedule_type: 'days_of_week',
         active_days: [0, 1, 2, 3, 4],
         specific_date: null,
+        reverse_mode: false,
       },
       [timer3Id]: {
         id: timer3Id,
         app: 'chrome.exe',
+        target_type: 'app',
         limit: 2700,
         usage_offset: 0,
         name: 'Chrome tracker [kw:reddit]',
         schedule_type: 'every_day',
         active_days: [0, 1, 2, 3, 4, 5, 6],
         specific_date: null,
+        reverse_mode: false,
       },
     },
     timerUsage: {
@@ -170,10 +193,12 @@ export function createFallbackInitialState(): AppStatePayload {
       'Code.exe': { total_seconds: 5400, last_used: nowSec - 500 },
       'Obsidian.exe': { total_seconds: 1800, last_used: nowSec - 600 },
       'anki.exe': { total_seconds: 600, last_used: nowSec - 700 },
+      'Roblox.exe': { total_seconds: 0, last_used: nowSec - 800 },
     },
     dailyHistory: buildSeedDailyHistory(),
     blockedForToday: {},
     scheduleLimitUsage: {},
+    reverse_blocking_paused: false,
     keywordConfigs: {
       apps: {},
       timers: {
@@ -212,6 +237,7 @@ export function createFallbackInitialState(): AppStatePayload {
       {
         id: 'sched-steam-mon',
         app_names: ['Steam.exe'],
+        group_ids: [],
         date: formatIsoDate(monday),
         start_time: '17:00',
         end_time: '19:00',
@@ -219,10 +245,12 @@ export function createFallbackInitialState(): AppStatePayload {
         color: '#356FE3',
         rule_mode: 'full_block',
         time_limit_seconds: 0,
+        reverse_mode: false,
       },
       {
         id: 'sched-discord-tue',
         app_names: ['Discord.exe'],
+        group_ids: [],
         date: formatIsoDate(tuesday),
         start_time: '18:00',
         end_time: '19:00',
@@ -231,10 +259,12 @@ export function createFallbackInitialState(): AppStatePayload {
         color: '#8064D9',
         rule_mode: 'full_block',
         time_limit_seconds: 0,
+        reverse_mode: false,
       },
       {
         id: 'sched-games-wed',
-        app_names: ['Games'],
+        app_names: [],
+        group_ids: [gamesGroupId],
         date: formatIsoDate(wednesday),
         start_time: '16:00',
         end_time: '18:00',
@@ -242,10 +272,12 @@ export function createFallbackInitialState(): AppStatePayload {
         color: '#16865C',
         rule_mode: 'time_limit',
         time_limit_seconds: 1800,
+        reverse_mode: false,
       },
       {
         id: 'sched-steam-fri',
         app_names: ['Steam.exe'],
+        group_ids: [],
         date: formatIsoDate(friday),
         start_time: '18:00',
         end_time: '20:00',
@@ -253,10 +285,12 @@ export function createFallbackInitialState(): AppStatePayload {
         color: '#356FE3',
         rule_mode: 'full_block',
         time_limit_seconds: 0,
+        reverse_mode: false,
       },
       {
         id: 'sched-browser-sat',
         app_names: ['chrome.exe'],
+        group_ids: [],
         date: formatIsoDate(saturday),
         start_time: '12:00',
         end_time: '14:00',
@@ -264,6 +298,7 @@ export function createFallbackInitialState(): AppStatePayload {
         color: '#64748B',
         rule_mode: 'full_block',
         time_limit_seconds: 0,
+        reverse_mode: false,
       },
     ],
     settings: {

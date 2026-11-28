@@ -32,16 +32,23 @@ public sealed partial class ScheduleEditorDialog : ContentDialog
 
     public void AttachHostWindow(nint hwnd) => _hostHwnd = hwnd;
 
-    public void PrepareCreate(DateOnly date, TimeOnly startTime, IReadOnlyList<string> knownApps)
+    public void PrepareCreate(
+        DateOnly date,
+        TimeOnly startTime,
+        IReadOnlyList<string> knownApps,
+        IReadOnlyList<AppGroup>? knownGroups = null)
     {
         Outcome = ScheduleDialogOutcome.Cancelled;
-        ViewModel.InitializeForCreate(date, startTime, knownApps);
+        ViewModel.InitializeForCreate(date, startTime, knownApps, knownGroups);
     }
 
-    public void PrepareEdit(ScheduleBlock block, IReadOnlyList<string> knownApps)
+    public void PrepareEdit(
+        ScheduleBlock block,
+        IReadOnlyList<string> knownApps,
+        IReadOnlyList<AppGroup>? knownGroups = null)
     {
         Outcome = ScheduleDialogOutcome.Cancelled;
-        ViewModel.InitializeForEdit(block, knownApps);
+        ViewModel.InitializeForEdit(block, knownApps, knownGroups);
     }
 
     private async void BrowseExeButton_Click(object sender, RoutedEventArgs e)
@@ -64,6 +71,14 @@ public sealed partial class ScheduleEditorDialog : ContentDialog
         if (sender is Button btn && btn.Tag is string app)
         {
             ViewModel.RemoveApp(app);
+        }
+    }
+
+    private void RemoveGroupChip_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is string groupId)
+        {
+            ViewModel.RemoveGroup(groupId);
         }
     }
 

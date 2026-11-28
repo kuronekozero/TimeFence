@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type {
   AppCategory,
+  AppGroup,
   DailyUsageSnapshot,
   KeywordConfig,
   ScheduleEvent,
@@ -15,10 +16,16 @@ import {
   getTodayIsoDate,
   shiftAnchorDateIso,
 } from '../utils/formatters';
+import {
+  normalizeAppKey,
+  resolveScheduleTargetApps,
+  resolveTimerTargetApps,
+} from '../utils/ruleEngine';
 
 interface StatisticsViewProps {
   dailyHistory?: Record<string, DailyUsageSnapshot>;
   timers: Record<string, TimerData>;
+  groups?: Record<string, AppGroup>;
   schedules: ScheduleEvent[];
   keywordConfigs: Record<string, KeywordConfig>;
   onQuickLimitApp: (appName: string) => void;
@@ -49,6 +56,7 @@ type BreakdownFilter = 'all' | 'programs' | 'browsers' | 'websites';
 export const StatisticsView: React.FC<StatisticsViewProps> = ({
   dailyHistory,
   timers,
+  groups,
   schedules,
   keywordConfigs,
   onQuickLimitApp,
@@ -78,23 +86,29 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
     [dailyHistory, range, anchorDateIso, dayNames]
   );
 
+  const todayIso = getTodayIsoDate();
+  const isViewingLivePeriod =
+    todayIso >= stats.periodStartIso && todayIso <= stats.periodEndIso;
+
   const limitedAppsSet = useMemo(() => {
     const set = new Set<string>();
     for (const tm of Object.values(timers)) {
-      set.add(tm.app.toLowerCase());
+      for (const appName of resolveTimerTargetApps(tm, groups)) {
+        set.add(normalizeAppKey(appName));
+      }
     }
     return set;
-  }, [timers]);
+  }, [timers, groups]);
 
   const scheduledAppsSet = useMemo(() => {
     const set = new Set<string>();
     for (const s of schedules) {
-      for (const app of s.app_names) {
-        set.add(app.toLowerCase());
+      for (const appName of resolveScheduleTargetApps(s, groups)) {
+        set.add(normalizeAppKey(appName));
       }
     }
     return set;
-  }, [schedules]);
+  }, [schedules, groups]);
 
   const limitedSiteSet = useMemo(() => {
     const set = new Set<string>();
@@ -104,8 +118,16 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
         if (word.trim()) set.add(word.trim().toLowerCase());
       }
     }
+    for (const grp of Object.values(groups || {})) {
+      for (const rule of Object.values(grp.member_rules || {})) {
+        if (!rule?.enabled) continue;
+        for (const word of rule.keywords || []) {
+          if (word.trim()) set.add(word.trim().toLowerCase());
+        }
+      }
+    }
     return set;
-  }, [keywordConfigs]);
+  }, [keywordConfigs, groups]);
 
   const controlledAppsCount = useMemo(
     () =>
@@ -201,9 +223,17 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
       {/* Header + Controls */}
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4 shrink-0">
         <div>
-          <h1 className="text-[28px] font-bold text-[#182230] dark:text-[#F1F5F9] leading-tight">
-            {tClean('stats_title')}
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-[28px] font-bold text-[#182230] dark:text-[#F1F5F9] leading-tight">
+              {tClean('stats_title')}
+            </h1>
+            {isViewingLivePeriod && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECFDF3] dark:bg-[#064E3B] border border-[#A7F3D0] dark:border-[#047857] text-[#16865C] dark:text-[#34D399] text-[11px] font-bold">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#16865C] dark:bg-[#34D399] animate-pulse" />
+                {tClean('stats_live_badge')}
+              </span>
+            )}
+          </div>
           <p className="text-[14px] text-[#667085] dark:text-[#94A3B8] mt-1">
             {tClean('stats_subtitle')}
           </p>
@@ -632,13 +662,19 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
                           </div>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => onQuickLimitApp(item.app)}
-                          className="px-3 h-8 rounded-[8px] bg-white dark:bg-[#0F172A] border border-[#BFD3FF] dark:border-[#3B82F6]/50 hover:bg-[#EFF6FF] dark:hover:bg-[#1E3A8A]/40 text-[#2563EB] dark:text-[#60A5FA] text-[12px] font-semibold transition-colors cursor-pointer"
-                        >
-                          {tClean('stats_action_set_limit')}
-                        </button>
+                        {hasLimit ? (
+                          <span className="px-3 h-8 inline-flex items-center text-[12px] font-semibold text-[#16865C] dark:text-[#34D399]">
+                            {tClean('stats_action_kw_configured')}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onQuickLimitApp(item.app)}
+                            className="px-3 h-8 rounded-[8px] bg-white dark:bg-[#0F172A] border border-[#BFD3FF] dark:border-[#3B82F6]/50 hover:bg-[#EFF6FF] dark:hover:bg-[#1E3A8A]/40 text-[#2563EB] dark:text-[#60A5FA] text-[12px] font-semibold transition-colors cursor-pointer"
+                          >
+                            {tClean('stats_action_set_limit')}
+                          </button>
+                        )}
                       </div>
                     </div>
                   );

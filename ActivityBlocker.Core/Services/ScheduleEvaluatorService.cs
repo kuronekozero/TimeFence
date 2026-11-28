@@ -69,11 +69,14 @@ public sealed partial class ScheduleEvaluatorService
         IReadOnlyCollection<DayOfWeek> repeatDays,
         int horizonWeeks = 8,
         ScheduleRuleMode ruleMode = ScheduleRuleMode.FullBlock,
-        int timeLimitSeconds = 0)
+        int timeLimitSeconds = 0,
+        IEnumerable<string>? groupIds = null,
+        bool reverseMode = false)
     {
-        var apps = appNames.Where(a => !string.IsNullOrWhiteSpace(a)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var groupId = Guid.NewGuid().ToString();
-        var color = PickColorForApps(apps);
+        var apps = appNames.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var groups = (groupIds ?? Array.Empty<string>()).Where(g => !string.IsNullOrWhiteSpace(g)).Select(g => g.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var recGroupId = Guid.NewGuid().ToString();
+        var color = reverseMode ? "#D97706" : PickColorForApps(apps.Count > 0 ? apps : groups);
         var result = new List<ScheduleBlock>();
 
         var totalDays = horizonWeeks * 7;
@@ -86,14 +89,16 @@ public sealed partial class ScheduleEvaluatorService
                 {
                     Id = Guid.NewGuid().ToString(),
                     AppNames = new List<string>(apps),
+                    GroupIds = new List<string>(groups),
                     Date = date,
                     StartTime = startTime,
                     EndTime = endTime,
                     IsRecurring = true,
-                    RecurringGroupId = groupId,
+                    RecurringGroupId = recGroupId,
                     ColorHex = color,
-                    RuleMode = ruleMode,
-                    TimeLimitSeconds = ruleMode == ScheduleRuleMode.TimeLimit ? Math.Max(1, timeLimitSeconds) : 0
+                    RuleMode = reverseMode ? ScheduleRuleMode.FullBlock : ruleMode,
+                    TimeLimitSeconds = (!reverseMode && ruleMode == ScheduleRuleMode.TimeLimit) ? Math.Max(1, timeLimitSeconds) : 0,
+                    ReverseMode = reverseMode
                 });
             }
         }
@@ -110,18 +115,57 @@ public sealed partial class ScheduleEvaluatorService
             .ToList();
     }
 
-    public HashSet<string> GetAppsBlockedAt(IEnumerable<ScheduleBlock> schedules, DateTime localNow)
+    public HashSet<string> ResolveScheduleTargets(
+        ScheduleBlock block,
+        IReadOnlyDictionary<string, AppGroup>? groups = null)
+    {
+        var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (block.AppNames is not null)
+        {
+            foreach (var app in block.AppNames)
+            {
+                if (!string.IsNullOrWhiteSpace(app))
+                {
+                    targets.Add(app.Trim());
+                }
+            }
+        }
+
+        if (groups is not null && block.GroupIds is not null)
+        {
+            foreach (var gid in block.GroupIds)
+            {
+                if (!string.IsNullOrWhiteSpace(gid) && groups.TryGetValue(gid, out var group))
+                {
+                    foreach (var member in group.AppNames)
+                    {
+                        if (!string.IsNullOrWhiteSpace(member))
+                        {
+                            targets.Add(member.Trim());
+                        }
+                    }
+                }
+            }
+        }
+
+        return targets;
+    }
+
+    public HashSet<string> GetAppsBlockedAt(
+        IEnumerable<ScheduleBlock> schedules,
+        DateTime localNow,
+        IReadOnlyDictionary<string, AppGroup>? groups = null)
     {
         var blocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var sched in GetActiveBlocksAt(schedules, localNow))
         {
-            if (sched.RuleMode != ScheduleRuleMode.FullBlock)
+            if (sched.ReverseMode || sched.RuleMode != ScheduleRuleMode.FullBlock)
             {
                 continue;
             }
 
-            foreach (var app in sched.AppNames)
+            foreach (var app in ResolveScheduleTargets(sched, groups))
             {
                 blocked.Add(app);
             }
@@ -130,15 +174,23 @@ public sealed partial class ScheduleEvaluatorService
         return blocked;
     }
 
-    public IReadOnlyList<ScheduleBlock> GetActiveTimeLimitBlocksAt(IEnumerable<ScheduleBlock> schedules, DateTime localNow)
+    public IReadOnlyList<ScheduleBlock> GetActiveReverseSchedulesAt(IEnumerable<ScheduleBlock> schedules, DateTime localNow)
     {
         return GetActiveBlocksAt(schedules, localNow)
-            .Where(s => s.RuleMode == ScheduleRuleMode.TimeLimit && s.TimeLimitSeconds > 0)
+            .Where(s => s.ReverseMode)
             .ToList();
     }
 
-    public static string PickColorForApps(IReadOnlyList<string> apps)
+    public IReadOnlyList<ScheduleBlock> GetActiveTimeLimitBlocksAt(IEnumerable<ScheduleBlock> schedules, DateTime localNow)
     {
+        return GetActiveBlocksAt(schedules, localNow)
+            .Where(s => !s.ReverseMode && s.RuleMode == ScheduleRuleMode.TimeLimit && s.TimeLimitSeconds > 0)
+            .ToList();
+    }
+
+    public static string PickColorForApps(IReadOnlyList<string> apps, bool reverseMode = false)
+    {
+        if (reverseMode) return "#D97706";
         if (apps.Count == 0) return PaletteColors[0];
         var hash = Math.Abs(apps[0].ToLowerInvariant().GetHashCode());
         return PaletteColors[hash % PaletteColors.Length];

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { ScheduleEvent, ScheduleRuleMode } from '../types';
+import type { AppGroup, ScheduleEvent, ScheduleRuleMode } from '../types';
 import {
   getDisplayAppTitle,
   isProtectedSelfApp,
@@ -9,6 +9,7 @@ import {
 interface ScheduleEventModalProps {
   isOpen: boolean;
   trackedApps: string[];
+  groups: Record<string, AppGroup>;
   prefilledDate?: string;
   prefilledStartTime?: string;
   prefilledEndTime?: string;
@@ -16,6 +17,8 @@ interface ScheduleEventModalProps {
   onClose: () => void;
   onSave: (payload: {
     appNames: string[];
+    groupIds: string[];
+    reverseMode: boolean;
     date: string;
     startTime: string;
     endTime: string;
@@ -48,6 +51,7 @@ const DAY_KEYS = [
 export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
   isOpen,
   trackedApps,
+  groups,
   prefilledDate,
   prefilledStartTime,
   prefilledEndTime,
@@ -58,7 +62,10 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
   onShowAlert,
   tClean,
 }) => {
-  const [selectedApps, setSelectedApps] = useState<string[]>(['']);
+  const [selectedApps, setSelectedApps] = useState<string[]>([]);
+  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
+  const [groupToAdd, setGroupToAdd] = useState<string>('');
+  const [reverseMode, setReverseMode] = useState(false);
   const [date, setDate] = useState('');
   const [startTime, setStartTime] = useState('18:00');
   const [endTime, setEndTime] = useState('20:00');
@@ -79,16 +86,22 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
   ]);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const groupList = Object.values(groups).sort((a, b) => a.name.localeCompare(b.name));
 
   useEffect(() => {
     if (!isOpen) return;
     setShowDeleteConfirm(false);
+    setGroupToAdd(groupList[0]?.id || '');
     if (existingSchedule) {
       setSelectedApps(
         existingSchedule.app_names.length > 0
           ? [...existingSchedule.app_names]
-          : [trackedApps[0] || '']
+          : (existingSchedule.group_ids?.length || 0) > 0
+            ? []
+            : [trackedApps[0] || '']
       );
+      setSelectedGroupIds([...(existingSchedule.group_ids || [])]);
+      setReverseMode(Boolean(existingSchedule.reverse_mode));
       setDate(existingSchedule.date);
       setStartTime(existingSchedule.start_time);
       setEndTime(existingSchedule.end_time);
@@ -102,6 +115,8 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
       setRepeatDays([true, true, true, true, true, false, false]);
     } else {
       setSelectedApps([trackedApps[0] || '']);
+      setSelectedGroupIds([]);
+      setReverseMode(false);
       setDate(prefilledDate || new Date().toISOString().slice(0, 10));
       setStartTime(prefilledStartTime || '18:00');
       setEndTime(prefilledEndTime || '20:00');
@@ -120,7 +135,7 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
     prefilledStartTime,
     prefilledEndTime,
     trackedApps,
-  ]);
+  ]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!isOpen) return null;
 
@@ -157,7 +172,10 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
     const validApps = Array.from(
       new Set(selectedApps.map((a) => a.trim()).filter(Boolean))
     );
-    if (validApps.length === 0) {
+    const validGroupIds = Array.from(
+      new Set(selectedGroupIds.filter((gid) => Boolean(groups[gid])))
+    );
+    if (validApps.length === 0 && validGroupIds.length === 0) {
       onShowAlert(
         tClean('error_title'),
         tClean('select_one_app_error'),
@@ -244,6 +262,8 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
 
     onSave({
       appNames: validApps,
+      groupIds: validGroupIds,
+      reverseMode,
       date,
       startTime: normStart,
       endTime: normEnd,
@@ -279,16 +299,17 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
         {/* Form Body */}
         <form
           onSubmit={handleSubmit}
-          className="flex-1 overflow-y-auto px-6 py-5 space-y-4"
+          className="flex flex-col flex-1 min-h-0"
         >
+          <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Left Box: APPLICATIONS */}
+            {/* Left Box: APPLICATIONS & GROUPS */}
             <div className="bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] p-4 space-y-2.5">
               <div className="text-[11px] font-bold uppercase tracking-[0.6px] text-[#667085] dark:text-[#94A3B8]">
-                {tClean('scheduler_apps_to_block')}
+                {tClean('scheduler_apps_and_groups')}
               </div>
 
-              <div className="space-y-2 max-h-[120px] overflow-y-auto">
+              <div className="space-y-2 max-h-[110px] overflow-y-auto">
                 {selectedApps.map((appVal, idx) => (
                   <div key={idx} className="flex items-center gap-2">
                     <select
@@ -308,22 +329,50 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                         </option>
                       ))}
                     </select>
-                    {selectedApps.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelectedApps((prev) =>
-                            prev.filter((_, i) => i !== idx)
-                          )
-                        }
-                        className="w-8 h-9 rounded-[6px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[#667085] dark:text-[#94A3B8] hover:text-[#D92D20] text-[13px] cursor-pointer"
-                      >
-                        ×
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedApps((prev) =>
+                          prev.filter((_, i) => i !== idx)
+                        )
+                      }
+                      className="w-8 h-9 rounded-[6px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[#667085] dark:text-[#94A3B8] hover:text-[#D92D20] text-[13px] cursor-pointer"
+                    >
+                      ×
+                    </button>
                   </div>
                 ))}
               </div>
+
+              {selectedGroupIds.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {selectedGroupIds.map((gid) => {
+                    const grp = groups[gid];
+                    if (!grp) return null;
+                    return (
+                      <span
+                        key={gid}
+                        className="inline-flex items-center gap-1.5 px-2.5 h-6 rounded-full bg-[#F3E8FF] dark:bg-[#4C1D95]/60 text-[#7C3AED] dark:text-[#DDD6FE] text-[11px] font-semibold"
+                      >
+                        <span>
+                          [{tClean('group_badge')}] {grp.name}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedGroupIds((prev) =>
+                              prev.filter((id) => id !== gid)
+                            )
+                          }
+                          className="hover:text-[#D92D20] cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
 
               <input
                 ref={fileInputRef}
@@ -333,24 +382,52 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                 onChange={handleBrowseFile}
               />
 
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() =>
                     setSelectedApps((prev) => [...prev, trackedApps[0] || ''])
                   }
-                  className="px-3.5 h-8 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#BFD3FF] dark:border-[#3B82F6]/50 hover:bg-[#EFF6FF] dark:hover:bg-[#1E3A8A]/40 text-[#2563EB] dark:text-[#60A5FA] font-semibold text-[12px] cursor-pointer"
+                  className="px-3 h-8 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#BFD3FF] dark:border-[#3B82F6]/50 hover:bg-[#EFF6FF] dark:hover:bg-[#1E3A8A]/40 text-[#2563EB] dark:text-[#60A5FA] font-semibold text-[12px] cursor-pointer"
                 >
                   {tClean('scheduler_add_app')}
                 </button>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-3.5 h-8 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] hover:bg-[#EEF2F6] dark:hover:bg-[#334155] text-[#667085] dark:text-[#CBD5E1] font-semibold text-[12px] cursor-pointer"
+                  className="px-3 h-8 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] hover:bg-[#EEF2F6] dark:hover:bg-[#334155] text-[#667085] dark:text-[#CBD5E1] font-semibold text-[12px] cursor-pointer"
                 >
                   {tClean('scheduler_browse_exe')}
                 </button>
               </div>
+
+              {groupList.length > 0 && (
+                <div className="flex items-center gap-2 pt-1">
+                  <select
+                    aria-label={tClean('group_label')}
+                    value={groupToAdd}
+                    onChange={(e) => setGroupToAdd(e.target.value)}
+                    className="flex-1 h-8 px-2.5 rounded-[7px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[12px] text-[#344054] dark:text-[#F1F5F9]"
+                  >
+                    {groupList.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name} ({g.app_names.length})
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (groupToAdd && !selectedGroupIds.includes(groupToAdd)) {
+                        setSelectedGroupIds((prev) => [...prev, groupToAdd]);
+                      }
+                    }}
+                    className="px-3 h-8 rounded-[7px] bg-[#F3E8FF] dark:bg-[#4C1D95]/60 text-[#7C3AED] dark:text-[#DDD6FE] font-semibold text-[12px] cursor-pointer"
+                  >
+                    {tClean('scheduler_add_group')}
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Right Box: DATE & TIME */}
@@ -484,6 +561,29 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                 </div>
               </div>
             )}
+
+            <div
+              className={`pt-2.5 mt-2 border-t border-[#E4E7EC] dark:border-[#334155] ${
+                reverseMode ? 'bg-[#FFFBEB] dark:bg-[#451A03]/45 p-2.5 rounded-[7px]' : ''
+              }`}
+            >
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={reverseMode}
+                  onChange={(e) => setReverseMode(e.target.checked)}
+                  className="w-4 h-4 mt-0.5 rounded accent-[#D97706] cursor-pointer"
+                />
+                <div>
+                  <div className="text-[12.5px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
+                    {tClean('scheduler_reverse_check')}
+                  </div>
+                  <div className="text-[11px] text-[#667085] dark:text-[#94A3B8]">
+                    {tClean('scheduler_reverse_hint')}
+                  </div>
+                </div>
+              </label>
+            </div>
           </div>
 
           {/* Repeat Controls */}
@@ -596,8 +696,10 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
             </div>
           )}
 
+          </div>
+
           {/* Footer Buttons */}
-          <div className="pt-3 border-t border-[#E4E7EC] dark:border-[#334155] flex items-center justify-end gap-2.5">
+          <div className="px-6 py-3.5 border-t border-[#E4E7EC] dark:border-[#334155] bg-white dark:bg-[#1E293B] flex items-center justify-end gap-2.5 shrink-0">
             {existingSchedule && !showDeleteConfirm && (
               <button
                 type="button"

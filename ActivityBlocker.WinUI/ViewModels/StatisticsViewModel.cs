@@ -48,7 +48,9 @@ public sealed class StatAppItemViewModel
     public string ShareText { get; init; } = string.Empty;
     public double Percentage { get; init; }
     public bool IsControlled { get; init; }
-    public bool CanQuickLimit => !IsControlled;
+    public bool IsLimited { get; init; }
+    public bool HasActiveRule => IsLimited;
+    public bool CanQuickLimit => !IsLimited;
     public string StatusLabel { get; init; } = string.Empty;
     public string ActionButtonLabel { get; init; } = string.Empty;
 }
@@ -77,6 +79,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
     private readonly LocalizationService _localization;
     private readonly ThemeService _themeService;
     private bool _syncingDate;
+    private DateTimeOffset _lastLiveRefreshUtc = DateTimeOffset.MinValue;
 
     public ObservableCollection<TimelineBarItemViewModel> TimelineBars { get; } = new();
     public ObservableCollection<CategoryShareItemViewModel> CategoryRows { get; } = new();
@@ -125,7 +128,11 @@ public sealed partial class StatisticsViewModel : ObservableObject
     [ObservableProperty] private string _filterProgramsText = "Programs";
     [ObservableProperty] private string _filterBrowsersText = "Browsers";
     [ObservableProperty] private string _filterWebsitesText = "Websites";
+    [ObservableProperty] private string _liveTrackingText = "Live";
     [ObservableProperty] private string? _statusBannerMessage;
+
+    public bool IsViewingLiveToday => AnchorDate == DateOnly.FromDateTime(DateTime.Now) ||
+                                      (RangeMode != StatsRangeMode.Day && AnchorDate >= DateOnly.FromDateTime(DateTime.Now).AddDays(-6));
 
     public bool IsDayRange => RangeMode == StatsRangeMode.Day;
     public bool IsWeekRange => RangeMode == StatsRangeMode.Week;
@@ -177,7 +184,16 @@ public sealed partial class StatisticsViewModel : ObservableObject
         _localization = localization;
         _themeService = themeService;
 
-        _coordinator.StateUpdated += (_, _) => Refresh();
+        _coordinator.StateUpdated += (_, _) =>
+        {
+            var today = DateOnly.FromDateTime(DateTime.Now);
+            if (AnchorDate > today) return;
+            if ((DateTimeOffset.UtcNow - _lastLiveRefreshUtc).TotalSeconds >= 2.0)
+            {
+                _lastLiveRefreshUtc = DateTimeOffset.UtcNow;
+                Refresh();
+            }
+        };
         _localization.LanguageChanged += (_, _) =>
         {
             RefreshLocalizedLabels();
@@ -249,13 +265,18 @@ public sealed partial class StatisticsViewModel : ObservableObject
         }
     }
 
-    public void NotifySiteLimited(string browserApp, string site)
+    public void NotifyLimitSaved(string targetLabel, string? site = null)
     {
-        StatusBannerMessage = _localization.FormatClean(
-            "stats_site_limit_added",
-            "30 min daily keyword limit added for {site} in {browser}.",
-            ("site", site),
-            ("browser", CleanAppTitle(browserApp)));
+        StatusBannerMessage = !string.IsNullOrWhiteSpace(site)
+            ? _localization.FormatClean(
+                "stats_site_limit_saved",
+                "Active limit saved for {site} in {browser}.",
+                ("site", site),
+                ("browser", CleanAppTitle(targetLabel)))
+            : _localization.FormatClean(
+                "stats_app_limit_saved",
+                "Active limit saved for {app}.",
+                ("app", CleanAppTitle(targetLabel)));
         Refresh();
     }
 
@@ -345,6 +366,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
         FilterProgramsText = _localization.GetClean("stats_filter_programs", "Programs");
         FilterBrowsersText = _localization.GetClean("stats_filter_browsers", "Browsers");
         FilterWebsitesText = _localization.GetClean("stats_filter_websites", "Websites");
+        LiveTrackingText = _localization.GetClean("stats_live_badge", "Live");
     }
 
     public void Refresh()
@@ -398,13 +420,25 @@ public sealed partial class StatisticsViewModel : ObservableObject
             : _localization.GetClean("stats_kpi_no_data", "No activity yet");
 
         var limitedApps = _coordinator.State.Timers.Values
-            .Select(t => t.AppName)
+            .SelectMany(t => RuleEngineService.ResolveTimerTargetApps(t, _coordinator.State.Groups))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var scheduledApps = _coordinator.State.Schedules
-            .SelectMany(s => s.AppNames)
+            .SelectMany(s =>
+            {
+                var set = new List<string>(s.AppNames);
+                foreach (var gid in s.GroupIds)
+                {
+                    if (_coordinator.State.Groups.TryGetValue(gid, out var g))
+                    {
+                        set.AddRange(g.AppNames);
+                    }
+                }
+                return set;
+            })
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var controlledCount = agg.Apps.Count(a => limitedApps.Contains(a.App) || scheduledApps.Contains(a.App));
         KpiCoverageValueText = $"{controlledCount} / {agg.Apps.Count}";
+        OnPropertyChanged(nameof(IsViewingLiveToday));
         KpiCoverageSubtitleText = _localization.FormatClean(
             "stats_kpi_peak_hour",
             "Peak at {hour}",
@@ -476,8 +510,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
 
         // Filtered app rows
         var setLimitBtnText = _localization.GetClean("stats_action_set_limit", "+ Set limit");
-        var limitedTag = _localization.GetClean("stats_badge_limited", "Limited");
-        var scheduledTag = _localization.GetClean("stats_badge_scheduled", "Scheduled");
+        var ruleActiveTag = _localization.GetClean("stats_action_kw_configured", "Rule active");
 
         var appsFiltered = FilterModeIndex switch
         {
@@ -509,7 +542,8 @@ public sealed partial class StatisticsViewModel : ObservableObject
                 ShareText = $"{app.Percentage:0.#}%",
                 Percentage = app.Percentage,
                 IsControlled = isLimited || isScheduled,
-                StatusLabel = isLimited ? limitedTag : isScheduled ? scheduledTag : string.Empty,
+                IsLimited = isLimited,
+                StatusLabel = isLimited ? ruleActiveTag : string.Empty,
                 ActionButtonLabel = setLimitBtnText
             });
         }
@@ -518,6 +552,10 @@ public sealed partial class StatisticsViewModel : ObservableObject
         var limitedKeywords = _coordinator.State.KeywordRulesByTimer.Values
             .Where(k => k.Enabled)
             .SelectMany(k => k.Keywords)
+            .Concat(_coordinator.State.Groups.Values
+                .SelectMany(g => g.MemberKeywordRules.Values)
+                .Where(k => k.Enabled)
+                .SelectMany(k => k.Keywords))
             .Select(w => w.Trim().ToLowerInvariant())
             .Where(w => !string.IsNullOrEmpty(w))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -541,7 +579,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
                 ShareText = $"{site.Percentage:0.#}%",
                 Percentage = site.Percentage,
                 IsControlled = isSiteLimited,
-                StatusLabel = limitedTag,
+                StatusLabel = ruleActiveTag,
                 ActionButtonLabel = limitSiteBtnText
             });
         }

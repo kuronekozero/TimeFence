@@ -1,0 +1,19 @@
+"DepotBuildConfig"
+{
+	// Replace 0000001 with your real Windows 64-bit DepotID
+	"DepotID" "0000001"
+
+	"FileMapping"
+	{
+		"LocalPath" "*"
+		"DepotPath" "."
+		"recursive" "1"
+	}
+
+	// Never ship debug symbols, dev steam_appid overrides, or local logs
+	"FileExclusion" "*.pdb"
+	"FileExclusion" "steam_appid.txt"
+	"FileExclusion" "steam_appid.dev.txt"
+	"FileExclusion" "*.log"
+	"FileExclusion" "logs\*"
+}

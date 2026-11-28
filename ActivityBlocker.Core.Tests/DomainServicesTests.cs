@@ -358,4 +358,344 @@ public sealed class DomainServicesTests
             "https://learn.microsoft.com",
             new[] { "Lo-Fi Stream - YouTube", "API Docs" }));
     }
+
+    [Fact]
+    public void RuleEngine_TracksGroupOncePerTickAndRemovesGroupCleanly()
+    {
+        var matcher = new KeywordMatcherService();
+        var evaluator = new ScheduleEvaluatorService();
+        var engine = new RuleEngineService(matcher, evaluator);
+
+        var grp = new AppGroup
+        {
+            Id = "grp-games",
+            Name = "Games",
+            AppNames = new List<string> { "Steam.exe", "Roblox.exe" }
+        };
+
+        var timer = new AppTimer
+        {
+            Id = "tm-games",
+            AppName = "Games",
+            TargetType = TimerTargetType.Group,
+            GroupId = grp.Id,
+            LimitSeconds = 1800
+        };
+
+        var state = new PersistedAppState
+        {
+            Groups = { [grp.Id] = grp },
+            Timers = { [timer.Id] = timer },
+            TimerUsage = { [timer.Id] = new TimerUsageState { TotalSeconds = 1805 } },
+            BlockedForToday = { [timer.Id] = "2026-11-28" },
+            Schedules =
+            {
+                new ScheduleBlock
+                {
+                    Id = "s-grp-only",
+                    GroupIds = new List<string> { grp.Id },
+                    Date = new DateOnly(2026, 11, 28),
+                    StartTime = new TimeOnly(9, 0),
+                    EndTime = new TimeOnly(17, 0)
+                }
+            }
+        };
+
+        // Combined group timer increments only once per tick even when both members are running in background
+        var running = new List<ActiveWindowSnapshotLite>
+        {
+            new("Steam.exe", 101, "Steam", 10),
+            new("Roblox.exe", 102, "Roblox", 20)
+        };
+        Assert.True(engine.ShouldIncrementTimerOnTick(
+            timer,
+            state.Groups,
+            null,
+            new BackgroundDetectionConfig { Enabled = true },
+            foreground: running[0],
+            allWindows: running,
+            isAfk: false,
+            explicitlyBlockedApps: new HashSet<string>()));
+
+        // Exhausted group timer blocks both members simultaneously
+        var decision = engine.EvaluateEnforcement(
+            state,
+            new DateTime(2026, 11, 28, 12, 0, 0),
+            running,
+            new HashSet<string>(),
+            reverseBlockingPaused: false);
+        Assert.Contains("Steam.exe", decision.CloseWholeProcessApps);
+        Assert.Contains("Roblox.exe", decision.CloseWholeProcessApps);
+
+        // Clean deletion removes group, timer, usage, blocked flag, and group-only schedule
+        Assert.True(RuleEngineService.RemoveGroupCleanly(state, grp.Id));
+        Assert.Empty(state.Groups);
+        Assert.Empty(state.Timers);
+        Assert.Empty(state.TimerUsage);
+        Assert.Empty(state.BlockedForToday);
+        Assert.Empty(state.Schedules);
+    }
+
+    [Fact]
+    public void RuleEngine_EnforcesReverseModeWithNormalBlockPrecedenceAndOsProtection()
+    {
+        var matcher = new KeywordMatcherService();
+        var evaluator = new ScheduleEvaluatorService();
+        var engine = new RuleEngineService(matcher, evaluator);
+
+        var reverseTimer = new AppTimer
+        {
+            Id = "rev-code",
+            AppName = "Code.exe",
+            LimitSeconds = 600,
+            ReverseMode = true
+        };
+
+        var state = new PersistedAppState
+        {
+            Timers = { [reverseTimer.Id] = reverseTimer },
+            TimerUsage = { [reverseTimer.Id] = new TimerUsageState { TotalSeconds = 605 } },
+            BlockedForToday = { [reverseTimer.Id] = "2026-11-28" },
+            Schedules =
+            {
+                // Explicit normal full-block schedule on Code.exe must override reverse allowlist
+                new ScheduleBlock
+                {
+                    Id = "normal-block-code",
+                    AppNames = new List<string> { "Code.exe" },
+                    Date = new DateOnly(2026, 11, 28),
+                    StartTime = new TimeOnly(14, 0),
+                    EndTime = new TimeOnly(15, 0),
+                    RuleMode = ScheduleRuleMode.FullBlock,
+                    ReverseMode = false
+                }
+            }
+        };
+
+        // Outside app increments reverse timer toward its budget; target app & OS processes do not
+        Assert.True(engine.ShouldIncrementTimerOnTick(
+            reverseTimer, state.Groups, null, null,
+            new ActiveWindowSnapshotLite("chrome.exe", 200, "News", 30),
+            Array.Empty<ActiveWindowSnapshotLite>(),
+            isAfk: false, explicitlyBlockedApps: new HashSet<string>()));
+        Assert.False(engine.ShouldIncrementTimerOnTick(
+            reverseTimer, state.Groups, null, null,
+            new ActiveWindowSnapshotLite("Code.exe", 201, "App.tsx", 31),
+            Array.Empty<ActiveWindowSnapshotLite>(),
+            isAfk: false, explicitlyBlockedApps: new HashSet<string>()));
+        Assert.False(engine.ShouldIncrementTimerOnTick(
+            reverseTimer, state.Groups, null, null,
+            new ActiveWindowSnapshotLite("explorer.exe", 202, "Explorer", 32),
+            Array.Empty<ActiveWindowSnapshotLite>(),
+            isAfk: false, explicitlyBlockedApps: new HashSet<string>()));
+
+        var openWindows = new List<ActiveWindowSnapshotLite>
+        {
+            new("Code.exe", 1, "App.tsx", 11),
+            new("chrome.exe", 2, "Reddit", 12),
+            new("explorer.exe", 3, "Desktop", 13),
+            new("steamwebhelper.exe", 4, "Steam Helper", 14),
+            new("TimeFence.WinUI.exe", 5, "TimeFence", 15)
+        };
+
+        // At 12:00 normal block is inactive -> Code.exe, explorer.exe, steamwebhelper.exe, TimeFence stay open; chrome.exe is closed
+        var midDay = engine.EvaluateEnforcement(
+            state, new DateTime(2026, 11, 28, 12, 0, 0), openWindows, new HashSet<string>(), reverseBlockingPaused: false);
+        Assert.True(midDay.ReverseModeActive);
+        Assert.Contains("chrome.exe", midDay.CloseWholeProcessApps);
+        Assert.DoesNotContain("Code.exe", midDay.CloseWholeProcessApps);
+        Assert.DoesNotContain("explorer.exe", midDay.CloseWholeProcessApps);
+        Assert.DoesNotContain("steamwebhelper.exe", midDay.CloseWholeProcessApps);
+        Assert.DoesNotContain("TimeFence.WinUI.exe", midDay.CloseWholeProcessApps);
+
+        // At 14:30 explicit normal block on Code.exe overrides reverse allowlist
+        var overlap = engine.EvaluateEnforcement(
+            state, new DateTime(2026, 11, 28, 14, 30, 0), openWindows, new HashSet<string>(), reverseBlockingPaused: false);
+        Assert.Contains("Code.exe", overlap.CloseWholeProcessApps);
+        Assert.Contains("chrome.exe", overlap.CloseWholeProcessApps);
+
+        // Emergency pause disables reverse blocking immediately while normal block remains enforced
+        var paused = engine.EvaluateEnforcement(
+            state, new DateTime(2026, 11, 28, 14, 30, 0), openWindows, new HashSet<string>(), reverseBlockingPaused: true);
+        Assert.False(paused.ReverseModeActive);
+        Assert.Contains("Code.exe", paused.CloseWholeProcessApps);
+        Assert.DoesNotContain("chrome.exe", paused.CloseWholeProcessApps);
+    }
+
+    [Fact]
+    public void ConfigBackupV2_SelectiveExportImportMergeAndDependencyResolution()
+    {
+        var backup = new ConfigBackupService();
+        var grp = new AppGroup { Id = "g1", Name = "Work", AppNames = new List<string> { "Code.exe" } };
+        var timer = new AppTimer { Id = "t1", AppName = "Work", TargetType = TimerTargetType.Group, GroupId = "g1", LimitSeconds = 3600 };
+
+        var sourceState = new PersistedAppState
+        {
+            Groups = { [grp.Id] = grp },
+            Timers = { [timer.Id] = timer }
+        };
+        UsageStatisticsService.RecordUsageTick(sourceState, "Code.exe", "Main.cs", new DateTime(2026, 11, 27, 10, 0, 0), 500);
+        UsageStatisticsService.RecordUsageTick(sourceState, "chrome.exe", "YouTube - Google Chrome", new DateTime(2026, 11, 28, 11, 0, 0), 300);
+
+        var json = backup.ExportJson(new AppSettings { Language = "fr" }, sourceState, BackupSelection.All);
+        Assert.True(backup.TryInspectJson(json, out var inspection, out var err));
+        Assert.Null(err);
+        Assert.NotNull(inspection);
+        Assert.Equal(2, inspection!.HistoryDaysCount);
+        Assert.Equal("2026-11-27 — 2026-11-28", inspection.HistoryDateRange);
+        Assert.True(inspection.TimersOrSchedulesReferenceGroups);
+
+        // Importing only timers (without checking Groups) still auto-imports referenced group dependency
+        var destState = new PersistedAppState();
+        UsageStatisticsService.RecordUsageTick(destState, "Code.exe", "Main.cs", new DateTime(2026, 11, 27, 10, 0, 0), 200);
+
+        var partialSel = new BackupSelection
+        {
+            IncludeSettings = false,
+            IncludeTimers = true,
+            IncludeGroups = false,
+            IncludeKeywordAndBackgroundRules = false,
+            IncludeSchedules = false,
+            IncludeDailyHistory = true
+        };
+
+        var (nextSettings, nextState) = backup.ApplyImport(
+            new AppSettings { Language = "en" },
+            destState,
+            inspection.Package,
+            partialSel,
+            BackupImportMode.Merge);
+
+        Assert.Equal("en", nextSettings.Language);
+        Assert.True(nextState.Groups.ContainsKey("g1"));
+        Assert.True(nextState.Timers.ContainsKey("t1"));
+        Assert.Equal(2, nextState.DailyHistory.Count);
+        Assert.Equal(500, nextState.DailyHistory["2026-11-27"].TotalSeconds);
+    }
+
+    [Fact]
+    public void RuleEngine_And_BackupV2_SupportGroupMemberKeywordRules()
+    {
+        var matcher = new KeywordMatcherService();
+        var evaluator = new ScheduleEvaluatorService();
+        var engine = new RuleEngineService(matcher, evaluator);
+
+        var grp = new AppGroup
+        {
+            Id = "grp-media",
+            Name = "Media & Chat",
+            AppNames = new List<string> { "msedge.exe", "Discord.exe" },
+            MemberKeywordRules = new Dictionary<string, KeywordRuleConfig>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["msedge.exe"] = new KeywordRuleConfig
+                {
+                    Enabled = true,
+                    CaseSensitive = false,
+                    ReverseMatching = false,
+                    BlockMode = KeywordBlockMode.KeywordOnly,
+                    Keywords = new List<string> { "youtube.com" }
+                }
+            }
+        };
+
+        var timer = new AppTimer
+        {
+            Id = "tm-media",
+            AppName = "Media & Chat",
+            TargetType = TimerTargetType.Group,
+            GroupId = grp.Id,
+            LimitSeconds = 1800
+        };
+
+        var state = new PersistedAppState
+        {
+            Groups = { [grp.Id] = grp },
+            Timers = { [timer.Id] = timer }
+        };
+
+        // msedge.exe with non-matching URL/title does NOT tick; matching youtube.com or unrestricted Discord.exe DOES tick
+        var nonMatchingEdge = new ActiveWindowSnapshotLite("msedge.exe", 10, "Wikipedia - Microsoft Edge", 101, "https://en.wikipedia.org");
+        var matchingEdge = new ActiveWindowSnapshotLite("msedge.exe", 10, "Saved Tab - Microsoft Edge", 102, "https://www.youtube.com/watch?v=1");
+        var discordWin = new ActiveWindowSnapshotLite("Discord.exe", 11, "#general - Discord", 103);
+
+        Assert.False(engine.ShouldIncrementTimerOnTick(
+            timer, state.Groups, null, new BackgroundDetectionConfig { Enabled = false },
+            nonMatchingEdge, new[] { nonMatchingEdge }, isAfk: false, explicitlyBlockedApps: new HashSet<string>()));
+
+        Assert.True(engine.ShouldIncrementTimerOnTick(
+            timer, state.Groups, null, new BackgroundDetectionConfig { Enabled = false },
+            matchingEdge, new[] { matchingEdge }, isAfk: false, explicitlyBlockedApps: new HashSet<string>()));
+
+        Assert.True(engine.ShouldIncrementTimerOnTick(
+            timer, state.Groups, null, new BackgroundDetectionConfig { Enabled = false },
+            discordWin, new[] { discordWin }, isAfk: false, explicitlyBlockedApps: new HashSet<string>()));
+
+        // Exhausted group timer blocks Discord.exe whole process and only matching msedge.exe window HWND 102
+        state.TimerUsage[timer.Id] = new TimerUsageState { TotalSeconds = 1805 };
+        state.BlockedForToday[timer.Id] = "2026-11-28";
+
+        var decision = engine.EvaluateEnforcement(
+            state,
+            new DateTime(2026, 11, 28, 12, 0, 0),
+            new[] { nonMatchingEdge, matchingEdge, discordWin },
+            new HashSet<string>(),
+            reverseBlockingPaused: false);
+
+        Assert.Contains("Discord.exe", decision.CloseWholeProcessApps);
+        Assert.DoesNotContain("msedge.exe", decision.CloseWholeProcessApps);
+        Assert.True(decision.CloseSpecificWindowsByApp.TryGetValue("msedge.exe", out var blockedEdgeHwnds));
+        Assert.Contains((nint)102, blockedEdgeHwnds);
+        Assert.DoesNotContain((nint)101, blockedEdgeHwnds);
+
+        // Reverse mode with group member rules: allows matchingEdge + discordWin, closes nonMatchingEdge HWND 101 & Steam.exe
+        timer.ReverseMode = true;
+        var steamWin = new ActiveWindowSnapshotLite("Steam.exe", 12, "Steam", 104);
+        var revDecision = engine.EvaluateEnforcement(
+            state,
+            new DateTime(2026, 11, 28, 12, 0, 0),
+            new[] { nonMatchingEdge, matchingEdge, discordWin, steamWin },
+            new HashSet<string>(),
+            reverseBlockingPaused: false);
+
+        Assert.True(revDecision.ReverseModeActive);
+        Assert.Contains("Steam.exe", revDecision.CloseWholeProcessApps);
+        Assert.DoesNotContain("Discord.exe", revDecision.CloseWholeProcessApps);
+        Assert.True(revDecision.CloseSpecificWindowsByApp.TryGetValue("msedge.exe", out var revBlockedHwnds));
+        Assert.Contains((nint)101, revBlockedHwnds);
+        Assert.DoesNotContain((nint)102, revBlockedHwnds);
+
+        // ConfigBackup v2 roundtrip & merge preserves MemberKeywordRules
+        var backup = new ConfigBackupService();
+        var json = backup.ExportJson(new AppSettings(), state, BackupSelection.All);
+        Assert.True(backup.TryInspectJson(json, out var inspection, out var err));
+        Assert.Null(err);
+        Assert.NotNull(inspection);
+        Assert.True(inspection!.RulesCount >= 1);
+
+        var destState = new PersistedAppState
+        {
+            Groups =
+            {
+                [grp.Id] = new AppGroup
+                {
+                    Id = grp.Id,
+                    Name = "Media & Chat",
+                    AppNames = new List<string> { "msedge.exe" }
+                }
+            }
+        };
+
+        var (_, mergedState) = backup.ApplyImport(
+            new AppSettings(),
+            destState,
+            inspection.Package,
+            BackupSelection.All,
+            BackupImportMode.Merge);
+
+        Assert.True(mergedState.Groups[grp.Id].MemberKeywordRules.TryGetValue("msedge.exe", out var restoredRule));
+        Assert.True(restoredRule!.Enabled);
+        Assert.Equal(KeywordBlockMode.KeywordOnly, restoredRule.BlockMode);
+        Assert.Contains("youtube.com", restoredRule.Keywords);
+    }
 }
+

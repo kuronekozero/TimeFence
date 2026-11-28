@@ -7,6 +7,9 @@ param(
 
     [string]$Version = "1.0.0",
 
+    [ValidateSet("All", "Installer", "Steam")]
+    [string]$TargetMode = "All",
+
     [switch]$SkipTests
 )
 
@@ -20,12 +23,13 @@ $WinUiProjPath = Join-Path $RepoRoot "ActivityBlocker.WinUI\ActivityBlocker.WinU
 $StagingDir = Join-Path $PSScriptRoot "staging\$Runtime"
 $WatchdogStageTemp = Join-Path $PSScriptRoot "staging\watchdog-$Runtime"
 $DistDir = Join-Path $RepoRoot "dist"
+$SteamStagingDir = Join-Path $DistDir "steam-staging"
 $IssScriptPath = Join-Path $PSScriptRoot "ActivityBlocker.iss"
 
 $Platform = if ($Runtime -eq "win-arm64") { "ARM64" } else { "x64" }
 
-Write-Host "=== TimeFence Windows Installer Builder ===" -ForegroundColor Cyan
-Write-Host "Configuration: $Configuration | Runtime: $Runtime ($Platform) | Version: $Version"
+Write-Host "=== TimeFence Windows Build & Packaging ===" -ForegroundColor Cyan
+Write-Host "Configuration: $Configuration | Runtime: $Runtime ($Platform) | Version: $Version | Mode: $TargetMode"
 
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
     throw ".NET SDK (dotnet) was not found in PATH. Install .NET 8 SDK first."
@@ -87,7 +91,7 @@ foreach ($folder in @("languages", "logo", "sounds")) {
     }
 }
 
-# Verify critical files before creating installer
+# Verify critical files before creating packages
 $RequiredFiles = @(
     "ActivityBlocker.WinUI.exe",
     "ActivityBlocker.Watchdog.exe",
@@ -102,33 +106,56 @@ foreach ($rel in $RequiredFiles) {
     }
 }
 
-# Always generate portable ZIP archive cleanly
-$PortableZip = Join-Path $DistDir "TimeFence-$Version-$Runtime-portable.zip"
-if (Test-Path $PortableZip) { Remove-Item -Force $PortableZip }
-Compress-Archive -Path (Join-Path $StagingDir "*") -DestinationPath $PortableZip -CompressionLevel Optimal
-Write-Host "Portable package created: $PortableZip" -ForegroundColor Green
+# Build SteamPipe clean depot staging directory
+if ($TargetMode -eq "All" -or $TargetMode -eq "Steam") {
+    Write-Host "`n[Steam] Preparing clean SteamPipe staging folder..." -ForegroundColor Yellow
+    if (Test-Path $SteamStagingDir) { Remove-Item -Recurse -Force $SteamStagingDir }
+    New-Item -ItemType Directory -Force -Path $SteamStagingDir | Out-Null
+    Copy-Item -Path (Join-Path $StagingDir "*") -Destination $SteamStagingDir -Recurse -Force
 
-Write-Host "`n[5/5] Compiling Windows Setup Wizard (.exe) with Inno Setup..." -ForegroundColor Yellow
-$IsccCandidates = @(
-    (Get-Command iscc -ErrorAction SilentlyContinue | ForEach-Object { $_.Source }),
-    "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
-    "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
-    "${env:LOCALAPPDATA}\Programs\Inno Setup 6\ISCC.exe"
-) | Where-Object { $_ -and (Test-Path $_) }
+    # Strip debug symbols and dev-only steam_appid overrides
+    Get-ChildItem -Path $SteamStagingDir -Filter "*.pdb" -Recurse | Remove-Item -Force
+    $DevAppId = Join-Path $SteamStagingDir "steam_appid.txt"
+    if (Test-Path $DevAppId) { Remove-Item -Force $DevAppId }
 
-$IsccExe = $IsccCandidates | Select-Object -First 1
-if (-not $IsccExe) {
-    Write-Warning "Inno Setup 6 (ISCC.exe) was not found. Install Inno Setup 6 (e.g. 'winget install JRSoftware.InnoSetup' or 'choco install innosetup') to build the Setup .exe."
-    Write-Host "Portable archive is ready at: $PortableZip" -ForegroundColor Green
-    exit 0
+    # Bundle steam_api64.dll automatically if developer placed it in steam/
+    $BundledSteamDll = Join-Path $RepoRoot "steam\steam_api64.dll"
+    if (Test-Path $BundledSteamDll) {
+        Copy-Item -Force $BundledSteamDll (Join-Path $SteamStagingDir "steam_api64.dll")
+    }
+
+    Write-Host "Steam depot staging folder ready: $SteamStagingDir" -ForegroundColor Green
 }
 
-& $IsccExe `
-    "/DMyAppVersion=$Version" `
-    "/DMyRuntime=$Runtime" `
-    "/DStagingDir=$StagingDir" `
-    $IssScriptPath
-if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
+if ($TargetMode -eq "All" -or $TargetMode -eq "Installer") {
+    # Generate portable ZIP archive cleanly
+    $PortableZip = Join-Path $DistDir "TimeFence-$Version-$Runtime-portable.zip"
+    if (Test-Path $PortableZip) { Remove-Item -Force $PortableZip }
+    Compress-Archive -Path (Join-Path $StagingDir "*") -DestinationPath $PortableZip -CompressionLevel Optimal
+    Write-Host "Portable package created: $PortableZip" -ForegroundColor Green
 
-$SetupExe = Join-Path $DistDir "TimeFence-Setup-$Version-$Runtime.exe"
-Write-Host "`nSUCCESS! Windows Installer created at:`n  $SetupExe" -ForegroundColor Green
+    Write-Host "`n[5/5] Compiling Windows Setup Wizard (.exe) with Inno Setup..." -ForegroundColor Yellow
+    $IsccCandidates = @(
+        (Get-Command iscc -ErrorAction SilentlyContinue | ForEach-Object { $_.Source }),
+        "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+        "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
+        "${env:LOCALAPPDATA}\Programs\Inno Setup 6\ISCC.exe"
+    ) | Where-Object { $_ -and (Test-Path $_) }
+
+    $IsccExe = $IsccCandidates | Select-Object -First 1
+    if (-not $IsccExe) {
+        Write-Warning "Inno Setup 6 (ISCC.exe) was not found. Install Inno Setup 6 (e.g. 'winget install JRSoftware.InnoSetup' or 'choco install innosetup') to build the Setup .exe."
+        Write-Host "Portable archive is ready at: $PortableZip" -ForegroundColor Green
+        exit 0
+    }
+
+    & $IsccExe `
+        "/DMyAppVersion=$Version" `
+        "/DMyRuntime=$Runtime" `
+        "/DStagingDir=$StagingDir" `
+        $IssScriptPath
+    if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
+
+    $SetupExe = Join-Path $DistDir "TimeFence-Setup-$Version-$Runtime.exe"
+    Write-Host "`nSUCCESS! Windows Installer created at:`n  $SetupExe" -ForegroundColor Green
+}

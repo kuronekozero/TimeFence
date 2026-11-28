@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AboutView } from './components/AboutView';
+import { ActiveLimitModal, type ActiveLimitSavePayload } from './components/ActiveLimitModal';
 import { ActivitiesView } from './components/ActivitiesView';
+import { BackupTransferModal } from './components/BackupTransferModal';
 import { CustomDialogModal } from './components/CustomDialogModal';
 import { DashboardView } from './components/DashboardView';
-import { KeywordConfigModal } from './components/KeywordConfigModal';
+import { GroupEditorModal } from './components/GroupEditorModal';
 import { PasswordModal } from './components/PasswordModal';
 import { ScheduleEventModal } from './components/ScheduleEventModal';
 import { SchedulerView } from './components/SchedulerView';
@@ -13,11 +15,16 @@ import { StatisticsView } from './components/StatisticsView';
 import { createFallbackInitialState } from './data/initialState';
 import { useTranslations } from './hooks/useTranslations';
 import type {
+  ActiveLimitEditorDraft,
   ActivityLogEntry,
   ActivityStatusKind,
+  AppGroup,
   AppSettings,
   AppStatePayload,
   AppView,
+  BackupImportMode,
+  BackupInspectionSummary,
+  BackupSectionSelection,
   BackgroundConfig,
   DailyUsageSnapshot,
   DialogRequest,
@@ -28,7 +35,6 @@ import type {
   TimerScheduleType,
 } from './types';
 import {
-  buildConfigBackupPackage,
   buildTimerDisplayName,
   classifyAppCategory,
   extractWebsiteFromTitle,
@@ -39,11 +45,19 @@ import {
   hashPasswordSha256,
   isProtectedSelfApp,
   isTimerActiveOnDate,
-  matchesKeywords,
-  parseConfigBackupPackage,
   pickScheduleColor,
-  shouldTimerBlockAppNow,
 } from './utils/formatters';
+import {
+  applySelectiveBackupImport,
+  buildSelectiveBackupPackage,
+  evaluateEnforcement,
+  getTimerTargetLabel,
+  inspectConfigBackupPackage,
+  normalizeAppKey,
+  removeGroupCleanly,
+  resolveScheduleTargetApps,
+  shouldIncrementTimerOnTick,
+} from './utils/ruleEngine';
 
 const STORAGE_KEY = 'timefence_state_v1';
 const LEGACY_STORAGE_KEY = 'activity_blocker_state_v2';
@@ -65,6 +79,12 @@ function loadLocalState(): AppStatePayload | null {
     }
     if (parsed && !parsed.dailyHistory) {
       parsed.dailyHistory = createFallbackInitialState().dailyHistory;
+    }
+    if (parsed && !parsed.groups) {
+      parsed.groups = createFallbackInitialState().groups || {};
+    }
+    if (parsed && parsed.reverse_blocking_paused === undefined) {
+      parsed.reverse_blocking_paused = false;
     }
     return parsed;
   } catch {
@@ -104,9 +124,6 @@ export default function App() {
   const notifiedThresholdsRef = useRef<Set<string>>(new Set());
 
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
-  const [keywordModalTimerId, setKeywordModalTimerId] = useState<string | null>(
-    null
-  );
   const [scheduleModalState, setScheduleModalState] = useState<{
     isOpen: boolean;
     date?: string;
@@ -121,10 +138,16 @@ export default function App() {
     error: string | null;
     onSuccess: () => void;
   } | null>(null);
-  const [quickSelectApp, setQuickSelectApp] = useState<{
-    app: string;
-    nonce: number;
-  } | null>(null);
+  const [activeLimitDraft, setActiveLimitDraft] =
+    useState<ActiveLimitEditorDraft | null>(null);
+  const [groupModalState, setGroupModalState] = useState<{
+    isOpen: boolean;
+    existingGroup: AppGroup | null;
+  }>({ isOpen: false, existingGroup: null });
+  const [backupModalState, setBackupModalState] = useState<{
+    mode: 'export' | 'import' | null;
+    inspection: BackupInspectionSummary | null;
+  }>({ mode: null, inspection: null });
   const [warningToasts, setWarningToasts] = useState<
     { id: string; appName: string; message: string; subtitle: string }[]
   >([]);
@@ -336,37 +359,23 @@ export default function App() {
       const runningApps = Object.keys(simulatedProcesses);
       if (runningApps.length === 0 || currentlyAfk) return;
 
-      // Full-block schedules
-      for (const sched of state.schedules) {
-        if (
-          (sched.rule_mode || 'full_block') === 'full_block' &&
-          sched.date === todayIso &&
-          sched.start_time <= currentTimeStr &&
-          currentTimeStr < sched.end_time
-        ) {
-          for (const appName of sched.app_names) {
-            if (simulatedProcesses[appName]) {
-              setSimulatedProcesses((prev) => {
-                const next = { ...prev };
-                delete next[appName];
-                return next;
-              });
-              appendActivityLog(
-                `Blocked ${appName} via active schedule (${sched.start_time}-${sched.end_time}).`,
-                'blocked'
-              );
-              showAlert(
-                tClean('app_blocked_title'),
-                `${appName} (${sched.start_time} - ${sched.end_time})`,
-                'warning'
-              );
-            }
-          }
-        }
-      }
+      const enforcement = evaluateEnforcement({
+        runningProcesses: simulatedProcesses,
+        state,
+        nowDate,
+        todayIso,
+        currentTimeStr,
+      });
 
       const newlyBlocked: { timerId: string; app: string; limit: number }[] = [];
-      const toCloseApps = new Set<string>();
+      const toCloseApps = new Set<string>(enforcement.blockedApps);
+
+      for (const appName of enforcement.blockedApps) {
+        appendActivityLog(
+          enforcement.reasonsByApp[appName] || `Blocked ${appName}`,
+          'blocked'
+        );
+      }
 
       setState((prev) => {
         const nextTimerUsage = { ...prev.timerUsage };
@@ -436,7 +445,7 @@ export default function App() {
         }
         nextDailyHistory[todayIso] = nextSnap;
 
-        // Scheduled time-limit blocks
+        // Scheduled time-limit blocks (apps & groups)
         for (const sched of prev.schedules) {
           if (
             sched.rule_mode === 'time_limit' &&
@@ -445,9 +454,9 @@ export default function App() {
             sched.start_time <= currentTimeStr &&
             currentTimeStr < sched.end_time
           ) {
-            for (const appName of sched.app_names) {
+            for (const appName of resolveScheduleTargetApps(sched, prev.groups)) {
               if (!simulatedProcesses[appName]) continue;
-              const usageKey = `${sched.id}:${appName}`;
+              const usageKey = `${sched.id}:${normalizeAppKey(appName)}`;
               const cur =
                 nextSchedLimitUsage[usageKey]?.date === todayIso
                   ? nextSchedLimitUsage[usageKey].seconds_used
@@ -469,24 +478,21 @@ export default function App() {
           }
         }
 
+        // Active Limits (single-app, combined group, & reverse)
         for (const timer of Object.values(prev.timers)) {
           if (!isTimerActiveOnDate(timer, nowDate)) continue;
-          const simProc = simulatedProcesses[timer.app];
-          if (!simProc) continue;
+          if (nextBlocked[timer.id] === todayIso) continue;
 
           const kwConfig = prev.keywordConfigs.timers[timer.id];
           const bgConfig = prev.backgroundConfigs.timers[timer.id];
-
-          if (nextBlocked[timer.id] === todayIso) {
-            if (shouldTimerBlockAppNow(kwConfig, simProc.windowTitle)) {
-              toCloseApps.add(timer.app);
-            }
-            continue;
-          }
-
-          const kwOk = matchesKeywords(kwConfig, simProc.windowTitle);
-          const bgOk = Boolean(bgConfig?.enabled) || simProc.isForeground;
-          if (!kwOk || !bgOk) continue;
+          const shouldTick = shouldIncrementTimerOnTick(
+            timer,
+            simulatedProcesses,
+            prev.groups,
+            kwConfig,
+            bgConfig
+          );
+          if (!shouldTick) continue;
 
           const curUsage = nextTimerUsage[timer.id]?.total_seconds ?? 0;
           const updatedTotal = curUsage + 1;
@@ -500,6 +506,7 @@ export default function App() {
             updatedTotal - (timer.usage_offset || 0)
           );
           const remainingSec = timer.limit - usageTowardsLimit;
+          const targetLabel = getTimerTargetLabel(timer, prev.groups);
 
           if (prev.settings.notifications_enabled && remainingSec > 0) {
             for (const warnMin of prev.settings.notification_times) {
@@ -512,9 +519,9 @@ export default function App() {
                 notifiedThresholdsRef.current.add(notifyKey);
                 const minsLeft = Math.max(1, Math.ceil(remainingSec / 60));
                 pushWarningToast(
-                  timer.app,
+                  targetLabel,
                   tClean('warning_toast_will_block', {
-                    app: getDisplayAppTitle(timer.app),
+                    app: targetLabel,
                     count: minsLeft,
                     unit: tClean('settings_min_unit'),
                   })
@@ -527,12 +534,9 @@ export default function App() {
             nextBlocked[timer.id] = todayIso;
             newlyBlocked.push({
               timerId: timer.id,
-              app: timer.app,
+              app: targetLabel,
               limit: timer.limit,
             });
-            if (shouldTimerBlockAppNow(kwConfig, simProc.windowTitle)) {
-              toCloseApps.add(timer.app);
-            }
           }
         }
 
@@ -580,12 +584,7 @@ export default function App() {
   }, [
     isAuthenticated,
     simulatedProcesses,
-    state.settings.afk_enabled,
-    state.settings.afk_timeout,
-    state.settings.daily_reset_enabled,
-    state.settings.daily_reset_hour,
-    state.settings.daily_reset_minute,
-    state.schedules,
+    state,
     appendActivityLog,
     playNotificationSound,
     pushWarningToast,
@@ -635,37 +634,31 @@ export default function App() {
     setCurrentView(target);
   };
 
-  const handleSetLimit = (
-    appName: string,
-    hoursStr: string,
-    minutesStr: string,
-    secondsStr: string,
-    keepUsage: boolean,
-    scheduleType: TimerScheduleType,
-    activeDays: number[],
-    specificDate: string
-  ): boolean => {
-    if (!appName) {
-      showAlert(
-        tClean('error_title'),
-        tClean('error_select_app'),
-        'error'
-      );
-      return false;
-    }
-    if (isProtectedSelfApp(appName)) {
-      showAlert(
-        tClean('error_title'),
-        tClean('error_cannot_block_self', { app_name: appName }),
-        'error'
-      );
-      return false;
+  const handleSaveActiveLimit = (payload: ActiveLimitSavePayload): boolean => {
+    if (payload.targetType === 'group') {
+      if (!payload.groupId || !state.groups?.[payload.groupId]) {
+        showAlert(tClean('error_title'), tClean('group_select_error'), 'error');
+        return false;
+      }
+    } else {
+      if (!payload.appName) {
+        showAlert(tClean('error_title'), tClean('error_select_app'), 'error');
+        return false;
+      }
+      if (isProtectedSelfApp(payload.appName)) {
+        showAlert(
+          tClean('error_title'),
+          tClean('error_cannot_block_self', { app_name: payload.appName }),
+          'error'
+        );
+        return false;
+      }
     }
 
     if (
-      !/^\d+$/.test(hoursStr) ||
-      !/^\d+$/.test(minutesStr) ||
-      !/^\d+$/.test(secondsStr)
+      !/^\d+$/.test(payload.hours) ||
+      !/^\d+$/.test(payload.minutes) ||
+      !/^\d+$/.test(payload.seconds)
     ) {
       showAlert(
         tClean('error_invalid_input_title'),
@@ -675,9 +668,9 @@ export default function App() {
       return false;
     }
 
-    const h = parseInt(hoursStr, 10);
-    const m = parseInt(minutesStr, 10);
-    const s = parseInt(secondsStr, 10);
+    const h = parseInt(payload.hours, 10);
+    const m = parseInt(payload.minutes, 10);
+    const s = parseInt(payload.seconds, 10);
 
     if (h < 0 || m < 0 || s < 0 || m >= 60 || s >= 60 || h + m + s === 0) {
       showAlert(
@@ -688,129 +681,410 @@ export default function App() {
       return false;
     }
 
-    if (scheduleType === 'days_of_week' && activeDays.length === 0) {
-      showAlert(
-        tClean('error_title'),
-        tClean('select_one_day_error'),
-        'error'
-      );
+    if (
+      payload.scheduleType === 'days_of_week' &&
+      payload.activeDays.length === 0
+    ) {
+      showAlert(tClean('error_title'), tClean('select_one_day_error'), 'error');
       return false;
     }
 
     const totalSeconds = h * 3600 + m * 60 + s;
-    const timerId = crypto.randomUUID ? crypto.randomUUID() : `t-${Date.now()}`;
-    const prevUsage = keepUsage
-      ? state.appUsage[appName]?.total_seconds || 0
-      : 0;
     const nowSec = Date.now() / 1000;
+    const todayIso = getTodayIsoDate();
+    const effectiveKwConfig: KeywordConfig =
+      payload.targetType === 'group'
+        ? {
+            enabled: false,
+            keywords: [],
+            case_sensitive: false,
+            block_mode: 'full_app',
+            reverse_keywords: false,
+          }
+        : payload.keywordConfig;
 
-    setState((prev) => ({
-      ...prev,
-      timers: {
-        ...prev.timers,
-        [timerId]: {
-          id: timerId,
-          app: appName,
-          limit: totalSeconds,
-          usage_offset: 0,
-          name: `${getDisplayAppTitle(appName)} tracker`,
-          schedule_type: scheduleType,
-          active_days:
-            scheduleType === 'days_of_week'
-              ? activeDays
-              : [0, 1, 2, 3, 4, 5, 6],
-          specific_date: scheduleType === 'specific_date' ? specificDate : null,
-        },
-      },
-      timerUsage: {
-        ...prev.timerUsage,
-        [timerId]: { total_seconds: prevUsage, last_update: nowSec },
-      },
-      appUsage: {
-        ...prev.appUsage,
-        [appName]: prev.appUsage[appName] || {
+    let editingId = payload.editingTimerId || null;
+    if (!editingId && !effectiveKwConfig.enabled) {
+      const dedupMatch = Object.values(state.timers).find((tm) => {
+        if ((tm.target_type || 'app') !== payload.targetType) return false;
+        if (Boolean(tm.reverse_mode) !== Boolean(payload.reverseMode)) return false;
+        if (state.keywordConfigs.timers[tm.id]?.enabled) return false;
+        if (payload.targetType === 'group') {
+          return (
+            Boolean(payload.groupId) &&
+            (tm.group_id || '').toLowerCase() === (payload.groupId || '').toLowerCase()
+          );
+        }
+        return normalizeAppKey(tm.app) === normalizeAppKey(payload.appName);
+      });
+      if (dedupMatch) {
+        editingId = dedupMatch.id;
+      }
+    }
+
+    const targetDisplayName =
+      payload.targetType === 'group' && payload.groupId
+        ? state.groups?.[payload.groupId]?.name || 'Group'
+        : getDisplayAppTitle(payload.appName);
+    const trackerName = buildTimerDisplayName(
+      targetDisplayName,
+      effectiveKwConfig,
+      payload.backgroundConfig,
+      payload.reverseMode
+    );
+
+    if (editingId && state.timers[editingId]) {
+      const existing = state.timers[editingId];
+      const existingTotal = state.timerUsage[editingId]?.total_seconds ?? 0;
+      const usedTowardsLimit = Math.max(
+        0,
+        existingTotal - (existing.usage_offset || 0)
+      );
+
+      setState((prev) => {
+        const nextBlocked = { ...prev.blockedForToday };
+        if (usedTowardsLimit < totalSeconds) {
+          delete nextBlocked[editingId!];
+        } else {
+          nextBlocked[editingId!] = todayIso;
+        }
+        return {
+          ...prev,
+          timers: {
+            ...prev.timers,
+            [editingId!]: {
+              ...existing,
+              target_type: payload.targetType,
+              app: payload.targetType === 'app' ? payload.appName : '',
+              group_id: payload.targetType === 'group' ? payload.groupId : null,
+              limit: totalSeconds,
+              name: trackerName,
+              schedule_type: payload.scheduleType,
+              active_days:
+                payload.scheduleType === 'days_of_week'
+                  ? payload.activeDays
+                  : [0, 1, 2, 3, 4, 5, 6],
+              specific_date:
+                payload.scheduleType === 'specific_date'
+                  ? payload.specificDate
+                  : null,
+              reverse_mode: payload.reverseMode,
+            },
+          },
+          blockedForToday: nextBlocked,
+          keywordConfigs: {
+            ...prev.keywordConfigs,
+            timers: {
+              ...prev.keywordConfigs.timers,
+              [editingId!]: effectiveKwConfig,
+            },
+          },
+          backgroundConfigs: {
+            ...prev.backgroundConfigs,
+            timers: {
+              ...prev.backgroundConfigs.timers,
+              [editingId!]: payload.backgroundConfig,
+            },
+          },
+        };
+      });
+      appendActivityLog(
+        `Updated active limit for ${targetDisplayName} to ${formatTimeDisplay(totalSeconds)}`,
+        'settings'
+      );
+      return true;
+    }
+
+    const timerId = crypto.randomUUID ? crypto.randomUUID() : `t-${Date.now()}`;
+    const prevUsage =
+      payload.keepUsage && !payload.reverseMode && payload.targetType === 'app'
+        ? state.appUsage[payload.appName]?.total_seconds || 0
+        : 0;
+
+    setState((prev) => {
+      const nextAppUsage = { ...prev.appUsage };
+      if (payload.targetType === 'app' && payload.appName) {
+        nextAppUsage[payload.appName] = nextAppUsage[payload.appName] || {
           total_seconds: 0,
           last_used: nowSec,
+        };
+      }
+      const nextBlocked = { ...prev.blockedForToday };
+      if (prevUsage >= totalSeconds) {
+        nextBlocked[timerId] = todayIso;
+      }
+      return {
+        ...prev,
+        timers: {
+          ...prev.timers,
+          [timerId]: {
+            id: timerId,
+            target_type: payload.targetType,
+            app: payload.targetType === 'app' ? payload.appName : '',
+            group_id: payload.targetType === 'group' ? payload.groupId : null,
+            limit: totalSeconds,
+            usage_offset: 0,
+            name: trackerName,
+            schedule_type: payload.scheduleType,
+            active_days:
+              payload.scheduleType === 'days_of_week'
+                ? payload.activeDays
+                : [0, 1, 2, 3, 4, 5, 6],
+            specific_date:
+              payload.scheduleType === 'specific_date'
+                ? payload.specificDate
+                : null,
+            reverse_mode: payload.reverseMode,
+          },
         },
-      },
-    }));
+        timerUsage: {
+          ...prev.timerUsage,
+          [timerId]: { total_seconds: prevUsage, last_update: nowSec },
+        },
+        appUsage: nextAppUsage,
+        blockedForToday: nextBlocked,
+        keywordConfigs: {
+          ...prev.keywordConfigs,
+          timers: {
+            ...prev.keywordConfigs.timers,
+            [timerId]: effectiveKwConfig,
+          },
+        },
+        backgroundConfigs: {
+          ...prev.backgroundConfigs,
+          timers: {
+            ...prev.backgroundConfigs.timers,
+            [timerId]: payload.backgroundConfig,
+          },
+        },
+      };
+    });
 
     appendActivityLog(
-      `${getDisplayAppTitle(appName)} limit set to ${formatTimeDisplay(totalSeconds)}`,
+      `${targetDisplayName} limit set to ${formatTimeDisplay(totalSeconds)}`,
       'settings'
     );
     return true;
   };
 
+  const handleSetLimit = (
+    appName: string,
+    hoursStr: string,
+    minutesStr: string,
+    secondsStr: string,
+    keepUsage: boolean,
+    scheduleType: TimerScheduleType,
+    activeDays: number[],
+    specificDate: string
+  ): boolean =>
+    handleSaveActiveLimit({
+      targetType: 'app',
+      appName,
+      groupId: null,
+      hours: hoursStr,
+      minutes: minutesStr,
+      seconds: secondsStr,
+      keepUsage,
+      scheduleType,
+      activeDays,
+      specificDate,
+      reverseMode: false,
+      keywordConfig: {
+        keywords: [],
+        case_sensitive: false,
+        block_mode: 'full_app',
+        enabled: false,
+        reverse_keywords: false,
+      },
+      backgroundConfig: { enabled: false },
+    });
+
   const handleRemoveTimer = (timerId: string) => {
     const timer = state.timers[timerId];
     if (!timer) return;
+    const removeFn = () => {
+      const targetName = getTimerTargetLabel(timer, state.groups);
+      setState((prev) => {
+        const nextTimers = { ...prev.timers };
+        delete nextTimers[timerId];
+        const nextTimerUsage = { ...prev.timerUsage };
+        delete nextTimerUsage[timerId];
+        const nextBlocked = { ...prev.blockedForToday };
+        delete nextBlocked[timerId];
+        const nextKwTimers = { ...prev.keywordConfigs.timers };
+        delete nextKwTimers[timerId];
+        const nextBgTimers = { ...prev.backgroundConfigs.timers };
+        delete nextBgTimers[timerId];
+        return {
+          ...prev,
+          timers: nextTimers,
+          timerUsage: nextTimerUsage,
+          blockedForToday: nextBlocked,
+          keywordConfigs: { ...prev.keywordConfigs, timers: nextKwTimers },
+          backgroundConfigs: { ...prev.backgroundConfigs, timers: nextBgTimers },
+        };
+      });
+      appendActivityLog(`Removed limit for ${targetName}`, 'settings');
+    };
+    if (state.settings.password_enabled && state.settings.hashed_password) {
+      setPasswordActionModal({
+        isOpen: true,
+        title: tClean('password_required_title'),
+        prompt: tClean('password_remove_limit_prompt'),
+        error: null,
+        onSuccess: removeFn,
+      });
+      return;
+    }
+    removeFn();
+  };
+
+  const handleOpenEditLimit = (timerId: string) => {
+    const tm = state.timers[timerId];
+    if (!tm) return;
+    const h = Math.floor(tm.limit / 3600);
+    const m = Math.floor((tm.limit % 3600) / 60);
+    const s = tm.limit % 60;
+    setActiveLimitDraft({
+      mode: 'edit',
+      editingTimerId: tm.id,
+      source: 'dashboard',
+      initialTargetType: tm.target_type === 'group' ? 'group' : 'app',
+      initialApp: tm.app,
+      initialGroupId: tm.group_id || null,
+      initialHours: String(h).padStart(2, '0'),
+      initialMinutes: String(m).padStart(2, '0'),
+      initialSeconds: String(s).padStart(2, '0'),
+      initialReverseMode: Boolean(tm.reverse_mode),
+      initialKeywordConfig: state.keywordConfigs.timers[tm.id],
+      initialBackgroundConfig: state.backgroundConfigs.timers[tm.id],
+      initialScheduleType: tm.schedule_type || 'every_day',
+      initialActiveDays: tm.active_days || [0, 1, 2, 3, 4],
+      initialSpecificDate: tm.specific_date || getTodayIsoDate(),
+    });
+  };
+
+  const handleSaveGroup = (payload: {
+    id?: string;
+    name: string;
+    appNames: string[];
+    memberRules?: Record<string, KeywordConfig>;
+  }) => {
+    const gid =
+      payload.id || (crypto.randomUUID ? crypto.randomUUID() : `grp-${Date.now()}`);
+    const nowSec = Date.now() / 1000;
+    const cleanedMemberRules: Record<string, KeywordConfig> = {};
+    if (payload.memberRules) {
+      for (const appName of payload.appNames) {
+        const norm = normalizeAppKey(appName);
+        const match = Object.entries(payload.memberRules).find(
+          ([k]) => normalizeAppKey(k) === norm
+        )?.[1];
+        if (match && (match.enabled || (match.keywords && match.keywords.length > 0))) {
+          cleanedMemberRules[appName] = {
+            enabled: Boolean(match.enabled),
+            keywords: (match.keywords || [])
+              .map((k) => k.trim())
+              .filter(Boolean),
+            case_sensitive: Boolean(match.case_sensitive),
+            block_mode: match.block_mode || 'full_app',
+            reverse_keywords: Boolean(match.reverse_keywords),
+          };
+        }
+      }
+    }
+
     setState((prev) => {
+      const nextGroups = {
+        ...(prev.groups || {}),
+        [gid]: {
+          id: gid,
+          name: payload.name,
+          app_names: payload.appNames,
+          member_rules: cleanedMemberRules,
+          color: prev.groups?.[gid]?.color || '#8B5CF6',
+          created_at_utc:
+            prev.groups?.[gid]?.created_at_utc || new Date().toISOString(),
+        },
+      };
       const nextTimers = { ...prev.timers };
-      delete nextTimers[timerId];
-      const nextTimerUsage = { ...prev.timerUsage };
-      delete nextTimerUsage[timerId];
-      const nextBlocked = { ...prev.blockedForToday };
-      delete nextBlocked[timerId];
-      const nextKwTimers = { ...prev.keywordConfigs.timers };
-      delete nextKwTimers[timerId];
-      const nextBgTimers = { ...prev.backgroundConfigs.timers };
-      delete nextBgTimers[timerId];
+      for (const [tid, tm] of Object.entries(nextTimers)) {
+        if (tm.target_type === 'group' && tm.group_id === gid) {
+          nextTimers[tid] = {
+            ...tm,
+            name: buildTimerDisplayName(
+              payload.name,
+              prev.keywordConfigs.timers[tid],
+              prev.backgroundConfigs.timers[tid],
+              Boolean(tm.reverse_mode)
+            ),
+          };
+        }
+      }
+      const nextAppUsage = { ...prev.appUsage };
+      for (const appName of payload.appNames) {
+        if (!nextAppUsage[appName]) {
+          nextAppUsage[appName] = { total_seconds: 0, last_used: nowSec };
+        }
+      }
       return {
         ...prev,
+        groups: nextGroups,
         timers: nextTimers,
-        timerUsage: nextTimerUsage,
-        blockedForToday: nextBlocked,
-        keywordConfigs: { ...prev.keywordConfigs, timers: nextKwTimers },
-        backgroundConfigs: { ...prev.backgroundConfigs, timers: nextBgTimers },
+        appUsage: nextAppUsage,
       };
     });
     appendActivityLog(
-      `Removed limit for ${getDisplayAppTitle(timer.app)}`,
+      `${payload.id ? 'Updated' : 'Created'} application group "${payload.name}" (${payload.appNames.length} apps)`,
       'settings'
     );
   };
 
-  const handleSaveKeywordConfig = (
-    timerId: string,
-    kwConfig: KeywordConfig,
-    bgConfig: BackgroundConfig
-  ) => {
-    const timer = state.timers[timerId];
-    if (!timer) return;
-    const updatedName = buildTimerDisplayName(timer.app, kwConfig, bgConfig);
-
-    setState((prev) => ({
-      ...prev,
-      timers: {
-        ...prev.timers,
-        [timerId]: { ...prev.timers[timerId], name: updatedName },
-      },
-      keywordConfigs: {
-        ...prev.keywordConfigs,
-        timers: {
-          ...prev.keywordConfigs.timers,
-          [timerId]: kwConfig,
-        },
-      },
-      backgroundConfigs: {
-        ...prev.backgroundConfigs,
-        timers: {
-          ...prev.backgroundConfigs.timers,
-          [timerId]: bgConfig,
-        },
-      },
-    }));
-
-    setKeywordModalTimerId(null);
-    appendActivityLog(
-      `Keyword rules updated for ${getDisplayAppTitle(timer.app)}`,
-      'settings'
-    );
+  const handleDeleteGroup = (groupId: string) => {
+    const grp = state.groups?.[groupId];
+    if (!grp) return;
+    const performDelete = () => {
+      setState((prev) => removeGroupCleanly(prev, groupId));
+      appendActivityLog(`Deleted application group "${grp.name}"`, 'settings');
+    };
+    if (state.settings.password_enabled && state.settings.hashed_password) {
+      setPasswordActionModal({
+        isOpen: true,
+        title: tClean('password_required_title'),
+        prompt: tClean('password_remove_group_prompt'),
+        error: null,
+        onSuccess: performDelete,
+      });
+      return;
+    }
+    performDelete();
   };
+
+  const handleToggleReverseBlockingPaused = () => {
+    if (!state.reverse_blocking_paused && state.settings.password_enabled && state.settings.hashed_password) {
+      setPasswordActionModal({
+        isOpen: true,
+        title: tClean('password_required_title'),
+        prompt: tClean('reverse_pause_password_prompt'),
+        error: null,
+        onSuccess: () => {
+          setState((prev) => ({ ...prev, reverse_blocking_paused: true }));
+          appendActivityLog('Reverse blocking temporarily paused.', 'warning');
+        },
+      });
+      return;
+    }
+    setState((prev) => {
+      const nextPaused = !prev.reverse_blocking_paused;
+      return { ...prev, reverse_blocking_paused: nextPaused };
+    });
+  };
+
 
   const handleSaveSchedule = (payload: {
     appNames: string[];
+    groupIds: string[];
+    reverseMode: boolean;
     date: string;
     startTime: string;
     endTime: string;
@@ -821,18 +1095,34 @@ export default function App() {
     repeatDays: number[];
     existingSchedule?: ScheduleEvent | null;
   }) => {
-    const color = pickScheduleColor(payload.appNames).bg;
+    const firstGroupName = payload.groupIds[0]
+      ? state.groups?.[payload.groupIds[0]]?.name
+      : undefined;
+    const color = payload.reverseMode
+      ? '#D97706'
+      : pickScheduleColor(
+          payload.appNames.length > 0
+            ? payload.appNames
+            : [firstGroupName || 'group']
+        ).bg;
+
+    const labelSummary = [
+      ...payload.groupIds.map((gid) => state.groups?.[gid]?.name || gid),
+      ...payload.appNames,
+    ].join(', ');
 
     if (payload.existingSchedule) {
       const updated: ScheduleEvent = {
         ...payload.existingSchedule,
         app_names: payload.appNames,
+        group_ids: payload.groupIds,
+        reverse_mode: payload.reverseMode,
         date: payload.date,
         start_time: payload.startTime,
         end_time: payload.endTime,
         rule_mode: payload.ruleMode,
         time_limit_seconds: payload.timeLimitSeconds,
-        color: payload.existingSchedule.color || color,
+        color,
       };
       setState((prev) => ({
         ...prev,
@@ -841,7 +1131,7 @@ export default function App() {
         ),
       }));
       appendActivityLog(
-        `Updated schedule for ${payload.appNames.join(', ')} (${payload.date} ${payload.startTime}-${payload.endTime})`,
+        `Updated schedule for ${labelSummary} (${payload.date} ${payload.startTime}-${payload.endTime})`,
         'settings'
       );
     } else if (payload.isRecurring) {
@@ -863,6 +1153,8 @@ export default function App() {
           generated.push({
             id: `${groupId}-${offset}`,
             app_names: payload.appNames,
+            group_ids: payload.groupIds,
+            reverse_mode: payload.reverseMode,
             date: formatIsoDate(d),
             start_time: payload.startTime,
             end_time: payload.endTime,
@@ -880,13 +1172,15 @@ export default function App() {
         schedules: [...prev.schedules, ...generated],
       }));
       appendActivityLog(
-        `Created recurring schedule for ${payload.appNames.join(', ')} (${generated.length} blocks)`,
+        `Created recurring schedule for ${labelSummary} (${generated.length} blocks)`,
         'settings'
       );
     } else {
       const newEvent: ScheduleEvent = {
         id: crypto.randomUUID ? crypto.randomUUID() : `sched-${Date.now()}`,
         app_names: payload.appNames,
+        group_ids: payload.groupIds,
+        reverse_mode: payload.reverseMode,
         date: payload.date,
         start_time: payload.startTime,
         end_time: payload.endTime,
@@ -900,7 +1194,7 @@ export default function App() {
         schedules: [...prev.schedules, newEvent],
       }));
       appendActivityLog(
-        `Created schedule for ${payload.appNames.join(', ')} (${payload.startTime}-${payload.endTime})`,
+        `Created schedule for ${labelSummary} (${payload.startTime}-${payload.endTime})`,
         'settings'
       );
     }
@@ -956,16 +1250,6 @@ export default function App() {
     });
   };
 
-  const handleUpdateSimulatedTitle = (appName: string, title: string) => {
-    setSimulatedProcesses((prev) => {
-      if (!prev[appName]) return prev;
-      return {
-        ...prev,
-        [appName]: { ...prev[appName], windowTitle: title },
-      };
-    });
-  };
-
   const handleClearActivities = () => {
     if (state.activityLog.length === 0) return;
     setDialog({
@@ -994,86 +1278,58 @@ export default function App() {
         },
       },
     }));
-    setQuickSelectApp({ app: appName, nonce: Date.now() });
-    setCurrentView('dashboard');
+    setActiveLimitDraft({
+      mode: 'create',
+      source: 'statistics',
+      lockTarget: true,
+      initialTargetType: 'app',
+      initialApp: appName,
+      initialHours: '00',
+      initialMinutes: '30',
+      initialSeconds: '00',
+    });
   };
 
   const handleQuickLimitSite = (browserApp: string, site: string) => {
     const targetApp = browserApp || 'chrome.exe';
     if (isProtectedSelfApp(targetApp)) return;
 
-    const timerId = crypto.randomUUID ? crypto.randomUUID() : `t-${Date.now()}`;
     const baseName = site.replace(/\.[a-z.]+$/i, '');
     const keywords = Array.from(
       new Set([site.toLowerCase(), baseName.toLowerCase()].filter(Boolean))
     );
-    const kwConfig: KeywordConfig = {
-      keywords,
-      case_sensitive: false,
-      block_mode: 'keyword_only',
-      enabled: true,
-      reverse_keywords: false,
-    };
-    const bgConfig: BackgroundConfig = { enabled: false };
-    const nowSec = Date.now() / 1000;
-
-    setState((prev) => ({
-      ...prev,
-      timers: {
-        ...prev.timers,
-        [timerId]: {
-          id: timerId,
-          app: targetApp,
-          limit: 1800,
-          usage_offset: 0,
-          name: buildTimerDisplayName(targetApp, kwConfig, bgConfig),
-          schedule_type: 'every_day',
-          active_days: [0, 1, 2, 3, 4, 5, 6],
-          specific_date: null,
-        },
+    setActiveLimitDraft({
+      mode: 'create',
+      source: 'statistics',
+      lockTarget: true,
+      initialTargetType: 'app',
+      initialApp: targetApp,
+      initialHours: '00',
+      initialMinutes: '30',
+      initialSeconds: '00',
+      initialKeywordConfig: {
+        keywords,
+        case_sensitive: false,
+        block_mode: 'keyword_only',
+        enabled: true,
+        reverse_keywords: false,
       },
-      timerUsage: {
-        ...prev.timerUsage,
-        [timerId]: { total_seconds: 0, last_update: nowSec },
-      },
-      keywordConfigs: {
-        ...prev.keywordConfigs,
-        timers: {
-          ...prev.keywordConfigs.timers,
-          [timerId]: kwConfig,
-        },
-      },
-      backgroundConfigs: {
-        ...prev.backgroundConfigs,
-        timers: {
-          ...prev.backgroundConfigs.timers,
-          [timerId]: bgConfig,
-        },
-      },
-    }));
-
-    appendActivityLog(
-      `Site limit (30m) set for ${site} on ${getDisplayAppTitle(targetApp)}`,
-      'settings'
-    );
-    showAlert(
-      tClean('stats_title'),
-      tClean('stats_site_limit_added', {
-        site,
-        browser: getDisplayAppTitle(targetApp),
-      }),
-      'info'
-    );
+      initialBackgroundConfig: { enabled: false },
+    });
   };
 
   const handleExportConfig = () => {
-    const pkg = buildConfigBackupPackage(state);
+    setBackupModalState({ mode: 'export', inspection: null });
+  };
+
+  const handleConfirmSelectiveExport = (selection: BackupSectionSelection) => {
+    const pkg = buildSelectiveBackupPackage(state, selection);
     const json = JSON.stringify(pkg, null, 2);
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `timefence_config_${getTodayIsoDate()}.json`;
+    link.download = `timefence_backup_${getTodayIsoDate()}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1086,8 +1342,8 @@ export default function App() {
   };
 
   const handleImportConfig = (rawJson: string) => {
-    const pkg = parseConfigBackupPackage(rawJson);
-    if (!pkg) {
+    const inspection = inspectConfigBackupPackage(rawJson);
+    if (!inspection) {
       showAlert(
         tClean('error_title'),
         tClean('settings_backup_invalid'),
@@ -1095,25 +1351,26 @@ export default function App() {
       );
       return;
     }
-    const nowSec = Date.now() / 1000;
-    setState((prev) => {
-      const nextTimerUsage = { ...prev.timerUsage };
-      for (const timerId of Object.keys(pkg.timers)) {
-        if (!nextTimerUsage[timerId]) {
-          nextTimerUsage[timerId] = { total_seconds: 0, last_update: nowSec };
-        }
-      }
-      return {
-        ...prev,
-        settings: { ...prev.settings, ...pkg.settings },
-        timers: pkg.timers,
-        timerUsage: nextTimerUsage,
-        keywordConfigs: pkg.keywordConfigs,
-        backgroundConfigs: pkg.backgroundConfigs,
-        schedules: pkg.schedules,
-      };
-    });
-    appendActivityLog('Imported TimeFence configuration backup.', 'settings');
+    setBackupModalState({ mode: 'import', inspection });
+  };
+
+  const handleConfirmSelectiveImport = (
+    selection: BackupSectionSelection,
+    importMode: BackupImportMode
+  ) => {
+    if (!backupModalState.inspection) return;
+    setState((prev) =>
+      applySelectiveBackupImport(
+        prev,
+        backupModalState.inspection!.packageData,
+        selection,
+        importMode
+      )
+    );
+    appendActivityLog(
+      `Imported TimeFence configuration backup (${importMode}).`,
+      'settings'
+    );
     showAlert(
       tClean('settings_backup_title'),
       tClean('settings_backup_imported'),
@@ -1129,9 +1386,31 @@ export default function App() {
     [state.appUsage]
   );
 
-  const activeKeywordTimer = keywordModalTimerId
-    ? state.timers[keywordModalTimerId]
-    : null;
+  const isReverseEnforcingNow = useMemo(() => {
+    if (state.reverse_blocking_paused) return false;
+    const now = new Date();
+    const todayIso = getTodayIsoDate();
+    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const hasRevSched = state.schedules.some(
+      (s) =>
+        s.reverse_mode &&
+        s.date === todayIso &&
+        s.start_time <= hhmm &&
+        hhmm < s.end_time
+    );
+    const hasRevTimer = Object.values(state.timers).some(
+      (tm) =>
+        tm.reverse_mode &&
+        isTimerActiveOnDate(tm, now) &&
+        state.blockedForToday[tm.id] === todayIso
+    );
+    return hasRevSched || hasRevTimer;
+  }, [
+    state.reverse_blocking_paused,
+    state.schedules,
+    state.timers,
+    state.blockedForToday,
+  ]);
 
   return (
     <div className="h-screen w-screen overflow-hidden bg-white dark:bg-[#0F172A] text-[#182230] dark:text-[#F1F5F9] flex transition-colors">
@@ -1161,15 +1440,16 @@ export default function App() {
         {currentView === 'dashboard' && (
           <DashboardView
             timers={state.timers}
+            groups={state.groups || {}}
+            schedules={state.schedules}
             timerUsage={state.timerUsage}
             appUsage={state.appUsage}
             blockedForToday={state.blockedForToday}
+            reverseBlockingPaused={Boolean(state.reverse_blocking_paused)}
+            isReverseEnforcingNow={isReverseEnforcingNow}
             keywordConfigs={state.keywordConfigs.timers}
             backgroundConfigs={state.backgroundConfigs.timers}
             includePreviousUsage={state.settings.include_previous_usage}
-            simulatedProcesses={simulatedProcesses}
-            onToggleSimulateProcess={(app) => handleToggleSimulateProcess(app)}
-            onUpdateSimulatedTitle={handleUpdateSimulatedTitle}
             onToggleIncludePreviousUsage={(val) =>
               setState((prev) => ({
                 ...prev,
@@ -1177,8 +1457,20 @@ export default function App() {
               }))
             }
             onSetLimit={handleSetLimit}
+            onOpenCreateAdvancedLimit={(defaultApp) =>
+              setActiveLimitDraft({
+                mode: 'create',
+                source: 'dashboard',
+                lockTarget: false,
+                initialTargetType: 'app',
+                initialApp: defaultApp || trackedAppNames[0] || '',
+                initialHours: '01',
+                initialMinutes: '00',
+                initialSeconds: '00',
+              })
+            }
+            onOpenEditLimit={handleOpenEditLimit}
             onRemoveTimer={handleRemoveTimer}
-            onOpenKeywordConfig={(timerId) => setKeywordModalTimerId(timerId)}
             onAddCustomApp={(appName) => {
               const nowSec = Date.now() / 1000;
               setState((prev) => ({
@@ -1192,7 +1484,30 @@ export default function App() {
                 },
               }));
             }}
-            quickSelectApp={quickSelectApp}
+            onOpenCreateGroup={() =>
+              setGroupModalState({ isOpen: true, existingGroup: null })
+            }
+            onOpenEditGroup={(grp) =>
+              setGroupModalState({ isOpen: true, existingGroup: grp })
+            }
+            onDeleteGroup={handleDeleteGroup}
+            onOpenGroupLimit={(grp, existingTimerId) => {
+              if (existingTimerId) {
+                handleOpenEditLimit(existingTimerId);
+              } else {
+                setActiveLimitDraft({
+                  mode: 'create',
+                  source: 'dashboard',
+                  lockTarget: true,
+                  initialTargetType: 'group',
+                  initialGroupId: grp.id,
+                  initialHours: '01',
+                  initialMinutes: '00',
+                  initialSeconds: '00',
+                });
+              }
+            }}
+            onToggleReverseBlockingPaused={handleToggleReverseBlockingPaused}
             tClean={tClean}
           />
         )}
@@ -1201,6 +1516,7 @@ export default function App() {
           <StatisticsView
             dailyHistory={state.dailyHistory}
             timers={state.timers}
+            groups={state.groups || {}}
             schedules={state.schedules}
             keywordConfigs={state.keywordConfigs.timers}
             onQuickLimitApp={handleQuickLimitApp}
@@ -1212,6 +1528,7 @@ export default function App() {
         {currentView === 'scheduler' && (
           <SchedulerView
             schedules={state.schedules}
+            groups={state.groups || {}}
             onCreateSlotClick={(date, startTime, endTime) =>
               setScheduleModalState({
                 isOpen: true,
@@ -1325,38 +1642,48 @@ export default function App() {
         </div>
       )}
 
-      {/* Keyword Configuration Modal */}
-      {activeKeywordTimer && (
-        <KeywordConfigModal
-          isOpen={Boolean(keywordModalTimerId)}
-          appName={activeKeywordTimer.app}
-          initialKeywordConfig={
-            state.keywordConfigs.timers[activeKeywordTimer.id] || {
-              keywords: [],
-              case_sensitive: false,
-              block_mode: 'full_app',
-              enabled: false,
-              reverse_keywords: false,
-            }
-          }
-          initialBackgroundConfig={
-            state.backgroundConfigs.timers[activeKeywordTimer.id] || {
-              enabled: false,
-            }
-          }
-          onClose={() => setKeywordModalTimerId(null)}
-          onSave={(kw, bg) =>
-            handleSaveKeywordConfig(activeKeywordTimer.id, kw, bg)
-          }
-          onShowAlert={showAlert}
-          tClean={tClean}
-        />
-      )}
+      {/* Unified Create / Edit Active Limit Modal */}
+      <ActiveLimitModal
+        draft={activeLimitDraft}
+        trackedApps={trackedAppNames}
+        groups={state.groups || {}}
+        includePreviousUsageDefault={state.settings.include_previous_usage}
+        onClose={() => setActiveLimitDraft(null)}
+        onSave={handleSaveActiveLimit}
+        onAddCustomApp={(appName) => {
+          const nowSec = Date.now() / 1000;
+          setState((prev) => ({
+            ...prev,
+            appUsage: {
+              ...prev.appUsage,
+              [appName]: prev.appUsage[appName] || {
+                total_seconds: 0,
+                last_used: nowSec,
+              },
+            },
+          }));
+        }}
+        onShowAlert={showAlert}
+        tClean={tClean}
+      />
+
+      {/* Application Group Editor Modal */}
+      <GroupEditorModal
+        isOpen={groupModalState.isOpen}
+        existingGroup={groupModalState.existingGroup}
+        trackedApps={trackedAppNames}
+        onClose={() => setGroupModalState({ isOpen: false, existingGroup: null })}
+        onSave={handleSaveGroup}
+        onDelete={handleDeleteGroup}
+        onShowAlert={showAlert}
+        tClean={tClean}
+      />
 
       {/* Schedule Event Modal */}
       <ScheduleEventModal
         isOpen={scheduleModalState.isOpen}
         trackedApps={trackedAppNames}
+        groups={state.groups || {}}
         prefilledDate={scheduleModalState.date}
         prefilledStartTime={scheduleModalState.startTime}
         prefilledEndTime={scheduleModalState.endTime}
@@ -1364,6 +1691,18 @@ export default function App() {
         onClose={() => setScheduleModalState({ isOpen: false })}
         onSave={handleSaveSchedule}
         onDelete={handleDeleteSchedule}
+        onShowAlert={showAlert}
+        tClean={tClean}
+      />
+
+      {/* Selective Backup Export / Import Modal */}
+      <BackupTransferModal
+        mode={backupModalState.mode}
+        currentState={state}
+        inspection={backupModalState.inspection}
+        onClose={() => setBackupModalState({ mode: null, inspection: null })}
+        onConfirmExport={handleConfirmSelectiveExport}
+        onConfirmImport={handleConfirmSelectiveImport}
         onShowAlert={showAlert}
         tClean={tClean}
       />

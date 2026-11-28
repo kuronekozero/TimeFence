@@ -123,8 +123,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [addingTime, setAddingTime] = useState(false);
   const [newTimeInput, setNewTimeInput] = useState('1');
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const prevSettingsRef = useRef<AppSettings | null>(null);
 
   useEffect(() => {
+    const prev = prevSettingsRef.current;
+    prevSettingsRef.current = settings;
+
+    const onlyDarkModeChanged =
+      prev !== null &&
+      prev.dark_mode_enabled !== settings.dark_mode_enabled &&
+      prev.language === settings.language &&
+      prev.notifications_enabled === settings.notifications_enabled &&
+      prev.warning_widget_enabled === settings.warning_widget_enabled &&
+      prev.sound_enabled === settings.sound_enabled &&
+      prev.afk_enabled === settings.afk_enabled &&
+      prev.afk_timeout === settings.afk_timeout &&
+      prev.daily_reset_enabled === settings.daily_reset_enabled &&
+      prev.daily_reset_hour === settings.daily_reset_hour &&
+      prev.daily_reset_minute === settings.daily_reset_minute &&
+      prev.password_enabled === settings.password_enabled &&
+      prev.hashed_password === settings.hashed_password &&
+      prev.autostart_enabled === settings.autostart_enabled &&
+      prev.background_run_enabled === settings.background_run_enabled &&
+      prev.watchdog_enabled === settings.watchdog_enabled &&
+      prev.delay_enabled === settings.delay_enabled &&
+      prev.delay_duration === settings.delay_duration &&
+      JSON.stringify(prev.notification_times) === JSON.stringify(settings.notification_times);
+
+    if (onlyDarkModeChanged) {
+      setDarkModeEnabled(settings.dark_mode_enabled);
+      return;
+    }
+
     setNotificationsEnabled(settings.notifications_enabled);
     setWarningWidgetEnabled(settings.warning_widget_enabled);
     setSoundEnabled(settings.sound_enabled);

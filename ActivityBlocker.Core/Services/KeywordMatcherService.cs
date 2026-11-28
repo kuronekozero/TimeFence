@@ -15,10 +15,72 @@ public sealed class KeywordMatcherService
         "ActivityBlocker.Watchdog.exe"
     };
 
+    public static readonly HashSet<string> CriticalSystemProcessNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "System",
+        "Idle",
+        "Registry",
+        "Memory Compression",
+        "smss.exe",
+        "csrss.exe",
+        "wininit.exe",
+        "winlogon.exe",
+        "services.exe",
+        "lsass.exe",
+        "svchost.exe",
+        "sihost.exe",
+        "fontdrvhost.exe",
+        "dwm.exe",
+        "explorer.exe",
+        "ShellExperienceHost.exe",
+        "StartMenuExperienceHost.exe",
+        "SearchHost.exe",
+        "SearchApp.exe",
+        "SearchUI.exe",
+        "TextInputHost.exe",
+        "ctfmon.exe",
+        "conhost.exe",
+        "audiodg.exe",
+        "spoolsv.exe",
+        "RuntimeBroker.exe",
+        "ApplicationFrameHost.exe",
+        "SystemSettings.exe",
+        "LockApp.exe",
+        "LogonUI.exe",
+        "dllhost.exe",
+        "WmiPrvSE.exe",
+        "taskmgr.exe",
+        "SecurityHealthSystray.exe",
+        "SecurityHealthService.exe",
+        "MsMpEng.exe",
+        "smartscreen.exe",
+        "WerFault.exe",
+        "ConsentUI.exe"
+    };
+
+    public static readonly HashSet<string> SteamCoreProcessNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "steam.exe",
+        "steamwebhelper.exe",
+        "steamservice.exe",
+        "GameOverlayUI.exe"
+    };
+
     public bool IsProtectedSelfProgram(string appName)
     {
         if (string.IsNullOrWhiteSpace(appName)) return false;
         return ProtectedSelfProgramNames.Contains(Path.GetFileName(appName.Trim()));
+    }
+
+    public bool IsProtectedFromReverseBlock(string appName, bool protectSteamCore = true)
+    {
+        if (string.IsNullOrWhiteSpace(appName)) return true;
+        var file = Path.GetFileName(appName.Trim());
+        if (ProtectedSelfProgramNames.Contains(file) || CriticalSystemProcessNames.Contains(file))
+        {
+            return true;
+        }
+        return protectSteamCore && SteamCoreProcessNames.Contains(file);
     }
 
     public bool ShouldTrackTimer(
@@ -96,9 +158,15 @@ public sealed class KeywordMatcherService
     public string BuildTimerDisplayName(
         string appName,
         KeywordRuleConfig? keywordConfig,
-        BackgroundDetectionConfig? backgroundConfig)
+        BackgroundDetectionConfig? backgroundConfig,
+        bool reverseMode = false)
     {
         var tags = new List<string>();
+
+        if (reverseMode)
+        {
+            tags.Add("REV");
+        }
 
         if (backgroundConfig?.Enabled == true)
         {

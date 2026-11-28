@@ -19,6 +19,7 @@ public sealed partial class WeeklyScheduleGrid : UserControl
 
     private DateOnly _weekStartMonday;
     private IReadOnlyList<ScheduleBlock> _blocks = Array.Empty<ScheduleBlock>();
+    private IReadOnlyDictionary<string, AppGroup>? _groups;
     private IReadOnlyList<string> _dayCodes = DefaultDayCodes;
     private string _limitBadgeLabel = "Limit";
     private bool _isDarkMode;
@@ -51,10 +52,12 @@ public sealed partial class WeeklyScheduleGrid : UserControl
         IReadOnlyList<ScheduleBlock> blocks,
         IReadOnlyList<string>? dayCodes = null,
         bool isDarkMode = false,
-        string? limitBadgeLabel = null)
+        string? limitBadgeLabel = null,
+        IReadOnlyDictionary<string, AppGroup>? groups = null)
     {
         _weekStartMonday = weekStartMonday;
         _blocks = blocks;
+        _groups = groups;
         _dayCodes = dayCodes is { Count: 7 } ? dayCodes : DefaultDayCodes;
         _isDarkMode = isDarkMode;
         _limitBadgeLabel = string.IsNullOrWhiteSpace(limitBadgeLabel) ? "Limit" : limitBadgeLabel;
@@ -193,12 +196,29 @@ public sealed partial class WeeklyScheduleGrid : UserControl
                         ? c
                         : Color.FromArgb(255, 53, 111, 227);
 
-                    var appSummary = block.AppNames.Count switch
+                    var labelParts = new List<string>();
+                    foreach (var gid in block.GroupIds)
+                    {
+                        if (_groups is not null && _groups.TryGetValue(gid, out var g))
+                        {
+                            labelParts.Add($"[{g.Name}]");
+                        }
+                    }
+                    foreach (var app in block.AppNames)
+                    {
+                        labelParts.Add(TrimExe(app));
+                    }
+
+                    var appSummary = labelParts.Count switch
                     {
                         0 => "Blocked",
-                        1 => TrimExe(block.AppNames[0]),
-                        _ => $"{TrimExe(block.AppNames[0])} +{block.AppNames.Count - 1}"
+                        1 => labelParts[0],
+                        _ => $"{labelParts[0]} +{labelParts.Count - 1}"
                     };
+                    if (block.ReverseMode)
+                    {
+                        appSummary = $"ALLOW ONLY: {appSummary}";
+                    }
 
                     var blockBtn = new Button
                     {
@@ -222,7 +242,7 @@ public sealed partial class WeeklyScheduleGrid : UserControl
 
                     if (height >= 36)
                     {
-                        var detailText = block.RuleMode == ScheduleRuleMode.TimeLimit && block.TimeLimitSeconds > 0
+                        var detailText = !block.ReverseMode && block.RuleMode == ScheduleRuleMode.TimeLimit && block.TimeLimitSeconds > 0
                             ? $"{block.StartTime:HH:mm} – {block.EndTime:HH:mm}  ·  {_limitBadgeLabel}: {KeywordMatcherService.FormatBudgetDuration(block.TimeLimitSeconds)}"
                             : $"{block.StartTime:HH:mm} – {block.EndTime:HH:mm}";
                         textStack.Children.Add(new TextBlock

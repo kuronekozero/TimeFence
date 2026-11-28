@@ -16,10 +16,52 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="32,24,32,32" Spacing="20">
             <!-- Header -->
-            <StackPanel Spacing="4">
-                <TextBlock Text="{x:Bind ViewModel.PageTitleText, Mode=OneWay}" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="{x:Bind ViewModel.PageSubtitleText, Mode=OneWay}" Style="{StaticResource PageSubtitleStyle}" />
-            </StackPanel>
+            <Grid>
+                <StackPanel Spacing="4">
+                    <TextBlock Text="{x:Bind ViewModel.PageTitleText, Mode=OneWay}" Style="{StaticResource PageTitleStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.PageSubtitleText, Mode=OneWay}" Style="{StaticResource PageSubtitleStyle}" />
+                </StackPanel>
+                <Button
+                    Content="{x:Bind ViewModel.AdvancedLimitButtonText, Mode=OneWay}"
+                    Style="{StaticResource OutlineBlueButtonStyle}"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Click="CreateAdvancedLimitButton_Click" />
+            </Grid>
+
+            <!-- Emergency Reverse Pause Recovery Banner -->
+            <Border
+                Background="{ThemeResource WarningBgBrush}"
+                BorderBrush="{ThemeResource WarningAmberBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="18,14"
+                Visibility="{x:Bind ViewModel.ShowReverseBanner, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock
+                            Text="{x:Bind ViewModel.ReverseBannerTitleText, Mode=OneWay}"
+                            FontSize="14"
+                            FontWeight="Bold"
+                            Foreground="{ThemeResource TextPrimaryBrush}" />
+                        <TextBlock
+                            Text="{x:Bind ViewModel.ReverseBannerSubtitleText, Mode=OneWay}"
+                            FontSize="12"
+                            Foreground="{ThemeResource TextSecondaryBrush}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button
+                        Grid.Column="1"
+                        Content="{x:Bind ViewModel.ReverseBannerActionText, Mode=OneWay}"
+                        Style="{StaticResource PrimaryBlueButtonStyle}"
+                        VerticalAlignment="Center"
+                        Click="ToggleReversePauseButton_Click" />
+                </Grid>
+            </Border>
 
             <!-- Control Card: ADD AN APPLICATION LIMIT -->
             <Border Style="{StaticResource SurfaceCardStyle}" CornerRadius="12" Padding="22,18">
@@ -183,6 +225,140 @@
                 </StackPanel>
             </Border>
 
+            <!-- Application Groups Section (Folder Cards) -->
+            <Grid>
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind ViewModel.GroupsHeadingText, Mode=OneWay}" Style="{StaticResource SectionHeadingStyle}" VerticalAlignment="Center" />
+                    <Border
+                        Background="{ThemeResource SurfaceWhiteBrush}"
+                        BorderBrush="{ThemeResource BorderHairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="12,3"
+                        VerticalAlignment="Center">
+                        <TextBlock
+                            Text="{x:Bind ViewModel.GroupsCountBadgeText, Mode=OneWay}"
+                            FontSize="12"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TextMutedBrush}" />
+                    </Border>
+                </StackPanel>
+                <Button
+                    Content="{x:Bind ViewModel.NewGroupButtonText, Mode=OneWay}"
+                    Style="{StaticResource OutlineBlueButtonStyle}"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Click="NewGroupButton_Click" />
+            </Grid>
+
+            <Border
+                Style="{StaticResource SurfaceCardStyle}"
+                Padding="20"
+                Visibility="{x:Bind ViewModel.HasNoGroups, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <TextBlock
+                    Text="{x:Bind ViewModel.EmptyGroupsText, Mode=OneWay}"
+                    FontSize="13"
+                    Foreground="{ThemeResource TextMutedBrush}"
+                    HorizontalAlignment="Center"
+                    TextWrapping="Wrap" />
+            </Border>
+
+            <ItemsRepeater ItemsSource="{x:Bind ViewModel.ApplicationGroups}">
+                <ItemsRepeater.Layout>
+                    <StackLayout Orientation="Vertical" Spacing="10" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AppGroupCardViewModel">
+                        <Border Style="{StaticResource SurfaceCardStyle}" Padding="18,14">
+                            <StackPanel Spacing="10">
+                                <Grid ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Button
+                                        Grid.Column="0"
+                                        Tag="{x:Bind GroupId}"
+                                        Click="ToggleExpandGroup_Click"
+                                        Background="{ThemeResource SidebarActiveFillBrush}"
+                                        BorderThickness="0"
+                                        Width="32"
+                                        Height="32"
+                                        CornerRadius="8"
+                                        Padding="0"
+                                        Content="{x:Bind ChevronGlyph, Mode=OneWay}"
+                                        FontWeight="Bold"
+                                        Foreground="{ThemeResource BrandPrimaryBrush}" />
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="{x:Bind Name, Mode=OneWay}" FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
+                                            <Border Background="{ThemeResource SurfaceSubtleBrush}" BorderBrush="{ThemeResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="10" Padding="8,2">
+                                                <TextBlock Text="{x:Bind MembersCountText, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TextMutedBrush}" />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{x:Bind CombinedProgressText, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource TextMutedBrush}" />
+                                    </StackPanel>
+
+                                    <Button
+                                        Grid.Column="2"
+                                        Content="{x:Bind GroupLimitButtonLabel, Mode=OneWay}"
+                                        Tag="{x:Bind GroupId}"
+                                        Style="{StaticResource OutlineBlueButtonStyle}"
+                                        Padding="12,6"
+                                        Click="SetGroupLimitButton_Click" />
+
+                                    <Button
+                                        Grid.Column="3"
+                                        Content="{x:Bind EditButtonLabel, Mode=OneWay}"
+                                        Tag="{x:Bind GroupId}"
+                                        Style="{StaticResource SubtleNeutralButtonStyle}"
+                                        Padding="12,6"
+                                        Click="EditGroupButton_Click" />
+
+                                    <Button
+                                        Grid.Column="4"
+                                        Content="{x:Bind DeleteButtonLabel, Mode=OneWay}"
+                                        Tag="{x:Bind GroupId}"
+                                        Style="{StaticResource DangerGhostButtonStyle}"
+                                        Click="DeleteGroupButton_Click" />
+                                </Grid>
+
+                                <!-- Collapsible Members Chips -->
+                                <StackPanel
+                                    Spacing="8"
+                                    Padding="46,4,0,0"
+                                    Visibility="{x:Bind IsExpanded, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <ProgressBar
+                                        Minimum="0"
+                                        Maximum="1"
+                                        Value="{x:Bind CombinedProgressRatio, Mode=OneWay}"
+                                        Height="6"
+                                        CornerRadius="3"
+                                        Visibility="{x:Bind HasGroupLimit, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    <ItemsRepeater ItemsSource="{x:Bind MemberApps}">
+                                        <ItemsRepeater.Layout>
+                                            <StackLayout Orientation="Horizontal" Spacing="6" />
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <Border Background="{ThemeResource SurfaceSubtleBrush}" BorderBrush="{ThemeResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="10" Padding="10,4">
+                                                    <TextBlock Text="{x:Bind}" FontSize="12" FontWeight="Medium" Foreground="{ThemeResource TextSecondaryBrush}" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+
             <!-- Active Limits Section Header -->
             <Grid>
                 <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
@@ -230,17 +406,17 @@
                 <ItemsRepeater.ItemTemplate>
                     <DataTemplate x:DataType="vm:ActiveLimitRowViewModel">
                         <Border Style="{StaticResource SurfaceCardStyle}" Padding="20,16">
-                            <Grid ColumnSpacing="20">
+                            <Grid ColumnSpacing="14">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="1.2*" />
-                                    <ColumnDefinition Width="1.8*" />
+                                    <ColumnDefinition Width="1.6*" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
 
-                                <!-- App Avatar -->
+                                <!-- App / Group Avatar -->
                                 <Border
                                     Grid.Column="0"
                                     Width="36"
@@ -257,13 +433,31 @@
                                         VerticalAlignment="Center" />
                                 </Border>
 
-                                <!-- Title + Subtitle -->
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                    <TextBlock
-                                        Text="{x:Bind CleanTitle}"
-                                        FontSize="16"
-                                        FontWeight="SemiBold"
-                                        Foreground="{ThemeResource TextPrimaryBrush}" />
+                                <!-- Title + Badges + Subtitle -->
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock
+                                            Text="{x:Bind CleanTitle}"
+                                            FontSize="16"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource TextPrimaryBrush}" />
+                                        <Border
+                                            Background="{ThemeResource SidebarActiveFillBrush}"
+                                            CornerRadius="8"
+                                            Padding="7,2"
+                                            VerticalAlignment="Center"
+                                            Visibility="{x:Bind IsGroupTarget, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <TextBlock Text="{x:Bind TargetBadgeText, Mode=OneWay}" FontSize="10" FontWeight="Bold" Foreground="{ThemeResource BrandPrimaryBrush}" />
+                                        </Border>
+                                        <Border
+                                            Background="{ThemeResource WarningBgBrush}"
+                                            CornerRadius="8"
+                                            Padding="7,2"
+                                            VerticalAlignment="Center"
+                                            Visibility="{x:Bind IsReverseMode, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <TextBlock Text="{x:Bind ReverseBadgeText, Mode=OneWay}" FontSize="10" FontWeight="Bold" Foreground="{ThemeResource WarningAmberBrush}" />
+                                        </Border>
+                                    </StackPanel>
                                     <TextBlock
                                         Text="{x:Bind SubtitleText, Mode=OneWay}"
                                         FontSize="12"
@@ -288,14 +482,15 @@
                                         CornerRadius="4" />
                                 </StackPanel>
 
-                                <!-- Status Badge -->
+                                <!-- Status Badge (non-normal states only) -->
                                 <Border
                                     Grid.Column="3"
                                     Background="{x:Bind StatusBadgeBgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
                                     CornerRadius="13"
-                                    Padding="18,5"
-                                    MinWidth="96"
-                                    VerticalAlignment="Center">
+                                    Padding="16,5"
+                                    MinWidth="90"
+                                    VerticalAlignment="Center"
+                                    Visibility="{x:Bind HasStatusBadge, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <TextBlock
                                         Text="{x:Bind StatusBadgeText, Mode=OneWay}"
                                         Foreground="{x:Bind StatusBadgeFgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
@@ -304,16 +499,15 @@
                                         HorizontalAlignment="Center" />
                                 </Border>
 
-                                <!-- Keyword Rules Button -->
+                                <!-- Edit Limit & Keyword Rules Button -->
                                 <Button
                                     Grid.Column="4"
-                                    Content="{x:Bind KeywordButtonLabel, Mode=OneWay}"
+                                    Content="{x:Bind EditButtonLabel, Mode=OneWay}"
                                     Tag="{x:Bind TimerId}"
-                                    Style="{StaticResource OutlineBlueButtonStyle}"
-                                    MinWidth="136"
+                                    Style="{StaticResource SubtleNeutralButtonStyle}"
                                     Height="36"
                                     VerticalAlignment="Center"
-                                    Click="KeywordRulesButton_Click" />
+                                    Click="EditTimerButton_Click" />
 
                                 <!-- Remove Button -->
                                 <Button

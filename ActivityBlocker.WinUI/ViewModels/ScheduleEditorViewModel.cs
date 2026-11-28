@@ -33,21 +33,31 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
     [ObservableProperty] private bool _isRecurring;
     [ObservableProperty] private bool _repeatEveryDay;
     [ObservableProperty] private string? _selectedCandidateApp;
+    [ObservableProperty] private GroupChoiceItem? _selectedCandidateGroup;
     [ObservableProperty] private string? _validationError;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsTimeLimitMode))]
     private bool _isFullBlockMode = true;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNormalRuleMode))]
+    [NotifyPropertyChangedFor(nameof(IsTimeLimitMode))]
+    private bool _reverseMode;
+
     [ObservableProperty] private int _limitHours = 1;
     [ObservableProperty] private int _limitMinutes = 0;
     [ObservableProperty] private int _limitSeconds = 0;
 
-    public bool IsTimeLimitMode => !IsFullBlockMode;
+    public bool IsNormalRuleMode => !ReverseMode;
+    public bool IsTimeLimitMode => !ReverseMode && !IsFullBlockMode;
+    public bool HasCandidateGroups => CandidateGroups.Count > 0;
 
-    [ObservableProperty] private string _appsEyebrowText = "APPLICATIONS";
+    [ObservableProperty] private string _appsEyebrowText = "APPLICATIONS & GROUPS";
     [ObservableProperty] private string _appPlaceholderText = "Select an application...";
+    [ObservableProperty] private string _groupPlaceholderText = "Select a group...";
     [ObservableProperty] private string _addAppButtonText = "+ Add app";
+    [ObservableProperty] private string _addGroupButtonText = "+ Add group";
     [ObservableProperty] private string _browseExeButtonText = "Browse .exe";
     [ObservableProperty] private string _dateTimeEyebrowText = "DATE & TIME";
     [ObservableProperty] private string _dateLabelText = "Date";
@@ -57,6 +67,8 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
     [ObservableProperty] private string _ruleModeEyebrowText = "RULE TYPE";
     [ObservableProperty] private string _fullBlockRadioText = "Block completely during window";
     [ObservableProperty] private string _timeLimitRadioText = "Set time limit during window";
+    [ObservableProperty] private string _reverseScheduleCheckText = "Reverse mode (allow ONLY selected apps/groups during window)";
+    [ObservableProperty] private string _reverseScheduleHintText = "During this time window, other user apps will be blocked while selected apps/groups and essential Windows/TimeFence processes stay open.";
     [ObservableProperty] private string _allowedTimeLimitLabelText = "Allowed time limit";
     [ObservableProperty] private string _hoursShortText = "HOURS";
     [ObservableProperty] private string _minutesShortText = "MINUTES";
@@ -71,6 +83,8 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
 
     public ObservableCollection<string> SelectedApps { get; } = new();
     public ObservableCollection<string> CandidateApps { get; } = new();
+    public ObservableCollection<GroupChoiceItem> CandidateGroups { get; } = new();
+    public ObservableCollection<GroupChoiceItem> SelectedGroups { get; } = new();
     public ObservableCollection<DayToggleViewModel> WeekDays { get; } = new()
     {
         new DayToggleViewModel { Day = DayOfWeek.Monday, ShortLetter = "Mon" },
@@ -96,9 +110,11 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         DialogTitle = IsEditMode
             ? _localization.GetClean("scheduler_dialog_edit", "Edit scheduled rule")
             : _localization.GetClean("scheduler_dialog_create", "Create scheduled rule");
-        AppsEyebrowText = _localization.GetClean("scheduler_apps_to_block", "APPLICATIONS");
+        AppsEyebrowText = _localization.GetClean("scheduler_apps_and_groups", "APPLICATIONS & GROUPS");
         AppPlaceholderText = _localization.GetClean("dropdown_placeholder", "Select an application...");
+        GroupPlaceholderText = _localization.GetClean("group_dropdown_placeholder", "Select a group...");
         AddAppButtonText = _localization.GetClean("scheduler_add_app", "+ Add app");
+        AddGroupButtonText = _localization.GetClean("scheduler_add_group", "+ Add group");
         BrowseExeButtonText = _localization.GetClean("scheduler_browse_exe", "Browse .exe");
         DateTimeEyebrowText = _localization.GetClean("scheduler_date_time", "DATE & TIME");
         DateLabelText = _localization.GetClean("scheduler_date_label", "Date");
@@ -108,6 +124,8 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         RuleModeEyebrowText = _localization.GetClean("scheduler_rule_mode_label", "RULE TYPE");
         FullBlockRadioText = _localization.GetClean("scheduler_mode_full_block", "Block completely during window");
         TimeLimitRadioText = _localization.GetClean("scheduler_mode_time_limit", "Set time limit during window");
+        ReverseScheduleCheckText = _localization.GetClean("scheduler_reverse_check", "Reverse mode (allow ONLY selected apps/groups during window)");
+        ReverseScheduleHintText = _localization.GetClean("scheduler_reverse_hint", "During this window, other user apps are closed automatically while selected apps/groups and essential Windows/TimeFence processes stay open.");
         AllowedTimeLimitLabelText = _localization.GetClean("scheduler_time_limit_label", "Allowed time limit");
         HoursShortText = _localization.GetClean("dashboard_hours_short", "HOURS");
         MinutesShortText = _localization.GetClean("dashboard_minutes_short", "MINUTES");
@@ -137,7 +155,11 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         }
     }
 
-    public void InitializeForCreate(DateOnly date, TimeOnly startTime, IReadOnlyList<string> knownApps)
+    public void InitializeForCreate(
+        DateOnly date,
+        TimeOnly startTime,
+        IReadOnlyList<string> knownApps,
+        IReadOnlyList<AppGroup>? knownGroups = null)
     {
         IsEditMode = false;
         EditingId = Guid.NewGuid().ToString();
@@ -148,6 +170,7 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         EndTimeText = startTime.Hour >= 23 ? "23:59" : startTime.AddHours(1).ToString("HH:mm");
         IsRecurring = false;
         RepeatEveryDay = false;
+        ReverseMode = false;
         IsFullBlockMode = true;
         LimitHours = 1;
         LimitMinutes = 0;
@@ -159,6 +182,8 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         foreach (var app in knownApps) CandidateApps.Add(app);
         SelectedCandidateApp = CandidateApps.FirstOrDefault();
 
+        PopulateGroups(knownGroups, selectedGroupIds: null);
+
         foreach (var wd in WeekDays)
         {
             wd.IsSelected = wd.Day == date.DayOfWeek;
@@ -167,7 +192,10 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         RefreshLocalizedLabels();
     }
 
-    public void InitializeForEdit(ScheduleBlock block, IReadOnlyList<string> knownApps)
+    public void InitializeForEdit(
+        ScheduleBlock block,
+        IReadOnlyList<string> knownApps,
+        IReadOnlyList<AppGroup>? knownGroups = null)
     {
         IsEditMode = true;
         EditingId = block.Id;
@@ -178,7 +206,8 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         EndTimeText = block.EndTime.ToString("HH:mm");
         IsRecurring = block.IsRecurring;
         RepeatEveryDay = false;
-        IsFullBlockMode = block.RuleMode != ScheduleRuleMode.TimeLimit;
+        ReverseMode = block.ReverseMode;
+        IsFullBlockMode = block.ReverseMode || block.RuleMode != ScheduleRuleMode.TimeLimit;
 
         var totalLimit = block.TimeLimitSeconds > 0 ? block.TimeLimitSeconds : 3600;
         LimitHours = totalLimit / 3600;
@@ -193,12 +222,44 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         foreach (var app in knownApps) CandidateApps.Add(app);
         SelectedCandidateApp = CandidateApps.FirstOrDefault();
 
+        PopulateGroups(knownGroups, block.GroupIds);
+
         foreach (var wd in WeekDays)
         {
             wd.IsSelected = wd.Day == block.Date.DayOfWeek;
         }
 
         RefreshLocalizedLabels();
+    }
+
+    private void PopulateGroups(IReadOnlyList<AppGroup>? knownGroups, IReadOnlyList<string>? selectedGroupIds)
+    {
+        CandidateGroups.Clear();
+        SelectedGroups.Clear();
+
+        if (knownGroups is not null)
+        {
+            foreach (var g in knownGroups)
+            {
+                var item = new GroupChoiceItem
+                {
+                    Id = g.Id,
+                    Name = g.Name,
+                    MemberCount = g.AppNames.Count,
+                    DisplayLabel = $"{g.Name} ({g.AppNames.Count})"
+                };
+                CandidateGroups.Add(item);
+
+                if (selectedGroupIds is not null &&
+                    selectedGroupIds.Contains(g.Id, StringComparer.OrdinalIgnoreCase))
+                {
+                    SelectedGroups.Add(item);
+                }
+            }
+        }
+
+        SelectedCandidateGroup = CandidateGroups.FirstOrDefault();
+        OnPropertyChanged(nameof(HasCandidateGroups));
     }
 
     [RelayCommand]
@@ -215,6 +276,17 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         if (!SelectedApps.Contains(SelectedCandidateApp, StringComparer.OrdinalIgnoreCase))
         {
             SelectedApps.Add(SelectedCandidateApp);
+        }
+        ValidationError = null;
+    }
+
+    [RelayCommand]
+    public void AddSelectedGroup()
+    {
+        if (SelectedCandidateGroup is null) return;
+        if (!SelectedGroups.Any(g => string.Equals(g.Id, SelectedCandidateGroup.Id, StringComparison.OrdinalIgnoreCase)))
+        {
+            SelectedGroups.Add(SelectedCandidateGroup);
         }
         ValidationError = null;
     }
@@ -241,15 +313,25 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         SelectedApps.Remove(appName);
     }
 
+    [RelayCommand]
+    public void RemoveGroup(string groupId)
+    {
+        var item = SelectedGroups.FirstOrDefault(g => string.Equals(g.Id, groupId, StringComparison.OrdinalIgnoreCase));
+        if (item is not null)
+        {
+            SelectedGroups.Remove(item);
+        }
+    }
+
     public bool TryBuildBlocks(out IReadOnlyList<ScheduleBlock> createdBlocks, out ScheduleBlock? updatedSingleBlock)
     {
         createdBlocks = Array.Empty<ScheduleBlock>();
         updatedSingleBlock = null;
         ValidationError = null;
 
-        if (SelectedApps.Count == 0)
+        if (SelectedApps.Count == 0 && SelectedGroups.Count == 0)
         {
-            ValidationError = _localization.GetClean("select_one_app_error", "Please select at least one application.");
+            ValidationError = _localization.GetClean("select_one_app_error", "Please select at least one application or group.");
             return false;
         }
 
@@ -278,9 +360,12 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
             return false;
         }
 
-        var ruleMode = IsFullBlockMode ? ScheduleRuleMode.FullBlock : ScheduleRuleMode.TimeLimit;
+        var ruleMode = ReverseMode
+            ? ScheduleRuleMode.FullBlock
+            : (IsFullBlockMode ? ScheduleRuleMode.FullBlock : ScheduleRuleMode.TimeLimit);
+
         var limitSec = 0;
-        if (ruleMode == ScheduleRuleMode.TimeLimit)
+        if (!ReverseMode && ruleMode == ScheduleRuleMode.TimeLimit)
         {
             limitSec = (LimitHours * 3600) + (LimitMinutes * 60) + LimitSeconds;
             if (limitSec <= 0)
@@ -290,21 +375,26 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
             }
         }
 
+        var apps = SelectedApps.ToList();
+        var groupIds = SelectedGroups.Select(g => g.Id).ToList();
+        var colorTargets = apps.Count > 0 ? apps : SelectedGroups.Select(g => g.Name).ToList();
+
         if (IsEditMode)
         {
-            var apps = SelectedApps.ToList();
             updatedSingleBlock = new ScheduleBlock
             {
                 Id = EditingId,
                 AppNames = apps,
+                GroupIds = groupIds,
                 Date = date,
                 StartTime = startTime,
                 EndTime = endTime,
                 IsRecurring = IsOriginalRecurring,
                 RecurringGroupId = RecurringGroupId,
-                ColorHex = ScheduleEvaluatorService.PickColorForApps(apps),
+                ColorHex = ScheduleEvaluatorService.PickColorForApps(colorTargets, ReverseMode),
                 RuleMode = ruleMode,
-                TimeLimitSeconds = limitSec
+                TimeLimitSeconds = limitSec,
+                ReverseMode = ReverseMode
             };
             return true;
         }
@@ -319,7 +409,7 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
             }
 
             createdBlocks = _evaluator.CreateRecurringBlocks(
-                SelectedApps,
+                apps,
                 date,
                 startTime,
                 endTime,
@@ -327,24 +417,27 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
                 repeatDays,
                 horizonWeeks: 8,
                 ruleMode: ruleMode,
-                timeLimitSeconds: limitSec);
+                timeLimitSeconds: limitSec,
+                groupIds: groupIds,
+                reverseMode: ReverseMode);
             return true;
         }
 
-        var singleApps = SelectedApps.ToList();
         createdBlocks = new[]
         {
             new ScheduleBlock
             {
                 Id = Guid.NewGuid().ToString(),
-                AppNames = singleApps,
+                AppNames = apps,
+                GroupIds = groupIds,
                 Date = date,
                 StartTime = startTime,
                 EndTime = endTime,
                 IsRecurring = false,
-                ColorHex = ScheduleEvaluatorService.PickColorForApps(singleApps),
+                ColorHex = ScheduleEvaluatorService.PickColorForApps(colorTargets, ReverseMode),
                 RuleMode = ruleMode,
-                TimeLimitSeconds = limitSec
+                TimeLimitSeconds = limitSec,
+                ReverseMode = ReverseMode
             }
         };
         return true;

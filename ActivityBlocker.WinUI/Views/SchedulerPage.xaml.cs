@@ -42,7 +42,8 @@ public sealed partial class SchedulerPage : Page
             ViewModel.VisibleWeekSchedules,
             ViewModel.LocalizedDayHeaders,
             _themeService.IsDarkMode,
-            ViewModel.LimitBadgeLabel);
+            ViewModel.LimitBadgeLabel,
+            _coordinator.State.Groups);
     }
 
     private async void ScheduleGrid_SlotClicked(object? sender, TimeSlotClickedArgs e)
@@ -63,7 +64,7 @@ public sealed partial class SchedulerPage : Page
         dialog.XamlRoot = XamlRoot;
         dialog.RequestedTheme = _themeService.CurrentTheme;
         dialog.AttachHostWindow(WindowNative.GetWindowHandle(App.MainAppWindow));
-        dialog.PrepareCreate(date, startTime, _coordinator.GetKnownTrackedAndRunningApps());
+        dialog.PrepareCreate(date, startTime, _coordinator.GetKnownTrackedAndRunningApps(), _coordinator.GetGroupsSnapshot());
         await dialog.ShowAsync();
 
         if (dialog.Outcome == ScheduleDialogOutcome.Saved && dialog.CreatedBlocks.Count > 0)
@@ -79,7 +80,7 @@ public sealed partial class SchedulerPage : Page
         dialog.XamlRoot = XamlRoot;
         dialog.RequestedTheme = _themeService.CurrentTheme;
         dialog.AttachHostWindow(WindowNative.GetWindowHandle(App.MainAppWindow));
-        dialog.PrepareEdit(block, _coordinator.GetKnownTrackedAndRunningApps());
+        dialog.PrepareEdit(block, _coordinator.GetKnownTrackedAndRunningApps(), _coordinator.GetGroupsSnapshot());
         await dialog.ShowAsync();
 
         switch (dialog.Outcome)

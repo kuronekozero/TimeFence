@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type {
+  AppGroup,
   AppUsageEntry,
   BackgroundConfig,
   KeywordConfig,
-  SimulatedProcess,
+  ScheduleEvent,
   TimerData,
   TimerScheduleType,
   TimerUsageEntry,
@@ -16,20 +17,21 @@ import {
   getTodayIsoDate,
   isTimerActiveOnDate,
   isTimerExpired,
-  matchesKeywords,
 } from '../utils/formatters';
+import { getTimerTargetLabel, normalizeAppKey } from '../utils/ruleEngine';
 
 interface DashboardViewProps {
   timers: Record<string, TimerData>;
+  groups: Record<string, AppGroup>;
+  schedules: ScheduleEvent[];
   timerUsage: Record<string, TimerUsageEntry>;
   appUsage: Record<string, AppUsageEntry>;
   blockedForToday: Record<string, string>;
+  reverseBlockingPaused: boolean;
+  isReverseEnforcingNow: boolean;
   keywordConfigs: Record<string, KeywordConfig>;
   backgroundConfigs: Record<string, BackgroundConfig>;
   includePreviousUsage: boolean;
-  simulatedProcesses: Record<string, SimulatedProcess>;
-  onToggleSimulateProcess: (appName: string) => void;
-  onUpdateSimulatedTitle: (appName: string, title: string) => void;
   onToggleIncludePreviousUsage: (val: boolean) => void;
   onSetLimit: (
     appName: string,
@@ -41,9 +43,15 @@ interface DashboardViewProps {
     activeDays: number[],
     specificDate: string
   ) => boolean;
+  onOpenCreateAdvancedLimit: (defaultApp?: string) => void;
+  onOpenEditLimit: (timerId: string) => void;
   onRemoveTimer: (timerId: string) => void;
-  onOpenKeywordConfig: (timerId: string) => void;
   onAddCustomApp: (appName: string) => void;
+  onOpenCreateGroup: () => void;
+  onOpenEditGroup: (group: AppGroup) => void;
+  onDeleteGroup: (groupId: string) => void;
+  onOpenGroupLimit: (group: AppGroup, existingTimerId?: string) => void;
+  onToggleReverseBlockingPaused: () => void;
   quickSelectApp?: { app: string; nonce: number } | null;
   tClean: (key: string, params?: Record<string, string | number>) => string;
 }
@@ -61,26 +69,33 @@ const DAY_KEYS = [
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   timers,
+  groups,
+  schedules,
   timerUsage,
   appUsage,
   blockedForToday,
+  reverseBlockingPaused,
+  isReverseEnforcingNow,
   keywordConfigs,
   backgroundConfigs,
   includePreviousUsage,
-  simulatedProcesses,
-  onToggleSimulateProcess,
-  onUpdateSimulatedTitle,
   onToggleIncludePreviousUsage,
   onSetLimit,
+  onOpenCreateAdvancedLimit,
+  onOpenEditLimit,
   onRemoveTimer,
-  onOpenKeywordConfig,
   onAddCustomApp,
+  onOpenCreateGroup,
+  onOpenEditGroup,
+  onDeleteGroup,
+  onOpenGroupLimit,
+  onToggleReverseBlockingPaused,
   quickSelectApp,
   tClean,
 }) => {
   const sortedTrackedApps = Object.entries(appUsage)
     .sort((a, b) => (b[1].last_used || 0) - (a[1].last_used || 0))
-    .slice(0, 12)
+    .slice(0, 14)
     .map(([name]) => name);
 
   const [selectedApp, setSelectedApp] = useState<string>(
@@ -102,6 +117,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [specificDate, setSpecificDate] = useState<string>(() => getTodayIsoDate());
   const [showCustomAppInput, setShowCustomAppInput] = useState(false);
   const [customAppName, setCustomAppName] = useState('');
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleSelectApp = (appName: string) => {
@@ -112,7 +128,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       setSeconds('00');
       return;
     }
-    const existing = Object.values(timers).find((tm) => tm.app === appName);
+    const existing = Object.values(timers).find(
+      (tm) => tm.target_type !== 'group' && tm.app === appName
+    );
     if (existing) {
       const h = Math.floor(existing.limit / 3600);
       const m = Math.floor((existing.limit % 3600) / 60);
@@ -174,18 +192,37 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     );
   };
 
+  const toggleGroupExpand = (groupId: string) => {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(groupId)) next.delete(groupId);
+      else next.add(groupId);
+      return next;
+    });
+  };
+
   const timerEntries = Object.values(timers).sort(
-    (a, b) => b.limit - a.limit || a.app.localeCompare(b.app)
+    (a, b) =>
+      b.limit - a.limit ||
+      getTimerTargetLabel(a, groups).localeCompare(getTimerTargetLabel(b, groups))
+  );
+  const groupEntries = Object.values(groups).sort((a, b) =>
+    a.name.localeCompare(b.name)
   );
   const nowDate = new Date();
   const todayIso = getTodayIsoDate();
   const displaySelectApp = selectedApp || sortedTrackedApps[0] || '';
   const dayNames = DAY_KEYS.map((k) => tClean(k));
 
+  const hasReverseRules =
+    Object.values(timers).some((t) => Boolean(t.reverse_mode)) ||
+    schedules.some((s) => Boolean(s.reverse_mode)) ||
+    reverseBlockingPaused;
+
   return (
-    <div className="flex flex-col h-full min-h-0">
+    <div className="flex flex-col h-full min-h-0 overflow-y-auto pr-1">
       {/* Page Header */}
-      <div className="mb-5 shrink-0">
+      <div className="mb-4 shrink-0">
         <h1 className="text-[28px] font-bold text-[#182230] dark:text-[#F1F5F9] leading-tight">
           {tClean('dashboard_title')}
         </h1>
@@ -194,10 +231,62 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </p>
       </div>
 
+      {/* Reverse Mode Emergency Pause / Resume Banner */}
+      {hasReverseRules && (
+        <div
+          className={`mb-4 rounded-[10px] border px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0 ${
+            reverseBlockingPaused
+              ? 'bg-[#FFFAEB] dark:bg-[#451A03]/60 border-[#FEC84B] dark:border-[#D97706]'
+              : isReverseEnforcingNow
+                ? 'bg-[#FEF3F2] dark:bg-[#450A0A]/60 border-[#FCA5A5] dark:border-[#B91C1C]'
+                : 'bg-[#FFFBEB] dark:bg-[#451A03]/35 border-[#FDE68A] dark:border-[#B45309]'
+          }`}
+        >
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] font-bold text-[#182230] dark:text-[#F1F5F9]">
+              {reverseBlockingPaused
+                ? tClean('reverse_banner_paused_title')
+                : isReverseEnforcingNow
+                  ? tClean('reverse_banner_active_title')
+                  : tClean('reverse_banner_armed_title')}
+            </div>
+            <div className="text-[12px] text-[#475467] dark:text-[#CBD5E1] mt-0.5">
+              {reverseBlockingPaused
+                ? tClean('reverse_banner_paused_desc')
+                : isReverseEnforcingNow
+                  ? tClean('reverse_banner_active_desc')
+                  : tClean('reverse_banner_armed_desc')}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onToggleReverseBlockingPaused}
+            className={`px-4 h-8 rounded-[8px] font-semibold text-[12px] text-white cursor-pointer shrink-0 transition-colors ${
+              reverseBlockingPaused
+                ? 'bg-[#16865C] hover:bg-[#126E4B]'
+                : 'bg-[#D97706] hover:bg-[#B45309]'
+            }`}
+          >
+            {reverseBlockingPaused
+              ? tClean('reverse_emergency_resume')
+              : tClean('reverse_emergency_pause')}
+          </button>
+        </div>
+      )}
+
       {/* Add an Application Limit Card */}
       <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[12px] p-5 mb-5 shrink-0">
-        <div className="text-[12px] font-bold uppercase tracking-[1.1px] text-[#667085] dark:text-[#94A3B8] mb-3.5">
-          {tClean('dashboard_add_card_title')}
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+          <div className="text-[12px] font-bold uppercase tracking-[1.1px] text-[#667085] dark:text-[#94A3B8]">
+            {tClean('dashboard_add_card_title')}
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenCreateAdvancedLimit(displaySelectApp)}
+            className="px-3 h-7 rounded-[7px] bg-[#EFF6FF] dark:bg-[#1E3A8A]/50 border border-[#BFD3FF] dark:border-[#3B82F6]/40 text-[#2563EB] dark:text-[#93C5FD] hover:bg-[#DBEAFE] dark:hover:bg-[#1E3A8A]/70 font-semibold text-[12px] cursor-pointer transition-colors"
+          >
+            {tClean('dashboard_advanced_limit_btn')}
+          </button>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_1.35fr_0.9fr] gap-5 items-start">
@@ -227,9 +316,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 ))}
                 {displaySelectApp &&
                   !sortedTrackedApps.includes(displaySelectApp) && (
-                    <option value={displaySelectApp}>
-                      {displaySelectApp}
-                    </option>
+                    <option value={displaySelectApp}>{displaySelectApp}</option>
                   )}
               </select>
               <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#667085] dark:text-[#94A3B8] text-[13px]">
@@ -449,6 +536,153 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
+      {/* Application Groups Section (Collapsible Folder Cards) */}
+      <div className="mb-5 shrink-0">
+        <div className="flex items-center justify-between gap-4 mb-2.5">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-[18px] font-bold text-[#182230] dark:text-[#F1F5F9]">
+              {tClean('groups_heading')}
+            </h2>
+            <span className="px-2.5 py-0.5 rounded-full bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[12px] font-semibold text-[#667085] dark:text-[#94A3B8]">
+              {groupEntries.length === 1
+                ? tClean('group_count_singular', { count: 1 })
+                : tClean('group_count_plural', { count: groupEntries.length })}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenCreateGroup}
+            className="px-3.5 h-8 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#BFD3FF] dark:border-[#3B82F6]/50 text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#EFF6FF] dark:hover:bg-[#1E3A8A]/40 font-semibold text-[12px] cursor-pointer transition-colors"
+          >
+            {tClean('groups_new_btn')}
+          </button>
+        </div>
+
+        {groupEntries.length === 0 ? (
+          <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[10px] py-4 px-5 text-[13px] text-[#667085] dark:text-[#94A3B8]">
+            {tClean('groups_empty_text')}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {groupEntries.map((group) => {
+              const isExpanded = expandedGroups.has(group.id);
+              const groupTimer = Object.values(timers).find(
+                (t) => t.target_type === 'group' && t.group_id === group.id
+              );
+              const usedSec = groupTimer
+                ? Math.max(
+                    0,
+                    (timerUsage[groupTimer.id]?.total_seconds ?? 0) -
+                      (groupTimer.usage_offset || 0)
+                  )
+                : 0;
+              const progressPct = groupTimer
+                ? Math.min(100, (usedSec / Math.max(1, groupTimer.limit)) * 100)
+                : 0;
+
+              return (
+                <div
+                  key={group.id}
+                  className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[10px] px-4 py-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      onClick={() => toggleGroupExpand(group.id)}
+                      className="flex items-center gap-3 text-left min-w-0 cursor-pointer"
+                    >
+                      <span className="w-6 h-6 rounded-[6px] bg-[#F2F4F7] dark:bg-[#0F172A] text-[#344054] dark:text-[#CBD5E1] text-[12px] font-bold flex items-center justify-center shrink-0">
+                        {isExpanded ? '▾' : '▸'}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[15px] font-semibold text-[#182230] dark:text-[#F1F5F9] truncate">
+                            {group.name}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-[#1E3A8A]/50 text-[#2563EB] dark:text-[#93C5FD] text-[11px] font-semibold">
+                            {group.app_names.length === 1
+                              ? tClean('group_member_singular', { count: 1 })
+                              : tClean('group_member_plural', {
+                                  count: group.app_names.length,
+                                })}
+                          </span>
+                        </div>
+                        <div className="text-[12px] text-[#667085] dark:text-[#94A3B8] truncate">
+                          {groupTimer
+                            ? `${formatBudgetDuration(usedSec)} / ${formatBudgetDuration(groupTimer.limit)}`
+                            : tClean('group_no_limit_yet')}
+                        </div>
+                      </div>
+                    </button>
+
+                    {groupTimer && (
+                      <div className="hidden sm:block w-36 h-1.5 bg-[#EAECF0] dark:bg-[#0F172A] rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#8B5CF6]"
+                          style={{
+                            width: `${Math.max(progressPct, progressPct > 0 ? 3 : 0)}%`,
+                          }}
+                        />
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onOpenGroupLimit(group, groupTimer?.id)}
+                        className="h-8 px-3 rounded-[7px] bg-white dark:bg-[#0F172A] border border-[#BFD3FF] dark:border-[#3B82F6]/50 text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#EFF6FF] font-semibold text-[12px] cursor-pointer"
+                      >
+                        {groupTimer
+                          ? tClean('group_edit_limit_btn')
+                          : tClean('group_set_limit_btn')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenEditGroup(group)}
+                        className="h-8 px-3 rounded-[7px] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] text-[#344054] dark:text-[#E2E8F0] hover:bg-[#EEF2F6] font-semibold text-[12px] cursor-pointer"
+                      >
+                        {tClean('dashboard_edit')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteGroup(group.id)}
+                        className="h-8 px-2.5 rounded-[7px] text-[#D92D20] dark:text-[#FCA5A5] hover:bg-[#FEF3F2] dark:hover:bg-[#450A0A] font-semibold text-[12px] cursor-pointer"
+                      >
+                        {tClean('group_delete_short')}
+                      </button>
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="mt-3 pt-2.5 border-t border-[#EEF1F5] dark:border-[#334155] flex flex-wrap gap-1.5 pl-9">
+                      {group.app_names.map((member) => {
+                        const memberNorm = normalizeAppKey(member);
+                        const memberRule = Object.entries(group.member_rules || {}).find(
+                          ([key]) => normalizeAppKey(key) === memberNorm
+                        )?.[1];
+                        const memberKwCount =
+                          memberRule?.enabled && memberRule.keywords.length > 0
+                            ? memberRule.keywords.length
+                            : 0;
+                        return (
+                          <span
+                            key={member}
+                            className="px-2.5 h-6 inline-flex items-center rounded-full bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] text-[12px] font-medium text-[#344054] dark:text-[#CBD5E1]"
+                          >
+                            {memberKwCount > 0 ? `${member} · ${memberKwCount} kw` : member}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Active Limits Header */}
       <div className="flex items-center justify-between gap-4 mb-3 shrink-0">
         <div className="flex items-center gap-2.5">
@@ -464,14 +698,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </span>
         </div>
         <span className="hidden sm:inline text-[12px] text-[#667085] dark:text-[#94A3B8]">
-          {tClean('dashboard_hint_keyword_rules')}
+          {tClean('dashboard_hint_edit_rules')}
         </span>
       </div>
 
       {/* Active Limits Rows */}
-      <div className="flex-1 min-h-[180px] overflow-y-auto space-y-2.5 pr-1">
+      <div className="space-y-2.5 pb-3">
         {timerEntries.length === 0 ? (
-          <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[10px] py-12 px-6 text-center">
+          <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[10px] py-10 px-6 text-center">
             <p className="text-[14px] text-[#667085] dark:text-[#94A3B8]">
               {tClean('empty_state_text')}
             </p>
@@ -488,6 +722,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             const kwConfig = keywordConfigs[timer.id];
             const bgConfig = backgroundConfigs[timer.id];
             const kwCount = kwConfig?.enabled ? kwConfig.keywords.length : 0;
+            const isGroup = timer.target_type === 'group';
+            const isReverse = Boolean(timer.reverse_mode);
+            const targetTitle = getTimerTargetLabel(timer, groups);
 
             const scheduleText = formatTimerScheduleSummary(
               timer,
@@ -497,51 +734,63 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             const barColor =
               isBlocked || progress >= 1
-                ? '#D92D20'
+                ? isReverse
+                  ? '#D97706'
+                  : '#D92D20'
                 : !isActiveToday
                   ? '#94A3B8'
-                  : PROGRESS_PALETTE[idx % PROGRESS_PALETTE.length];
+                  : isReverse
+                    ? '#D97706'
+                    : PROGRESS_PALETTE[idx % PROGRESS_PALETTE.length];
 
             const statusBadge = isBlocked
-              ? {
-                  label: tClean('dashboard_status_blocked'),
-                  cls: 'bg-[#FEF3F2] dark:bg-[#450A0A] text-[#D92D20] dark:text-[#FCA5A5]',
-                }
+              ? isReverse
+                ? {
+                    label: tClean('reverse_status_enforcing'),
+                    cls: 'bg-[#FFFAEB] dark:bg-[#451A03] text-[#B7791F] dark:text-[#FBBF24]',
+                  }
+                : {
+                    label: tClean('dashboard_status_blocked'),
+                    cls: 'bg-[#FEF3F2] dark:bg-[#450A0A] text-[#D92D20] dark:text-[#FCA5A5]',
+                  }
               : expired
                 ? {
                     label: tClean('dashboard_status_expired'),
                     cls: 'bg-[#F8FAFC] dark:bg-[#0F172A] text-[#667085] dark:text-[#94A3B8]',
                   }
-                : !isActiveToday
-                  ? {
-                      label: tClean('dashboard_status_inactive_today'),
-                      cls: 'bg-[#FFFAEB] dark:bg-[#451A03] text-[#B7791F] dark:text-[#FBBF24]',
-                    }
-                  : {
-                      label: tClean('dashboard_status_active'),
-                      cls: 'bg-[#ECFDF3] dark:bg-[#064E3B] text-[#16865C] dark:text-[#34D399]',
-                    };
-
-            const simProc = simulatedProcesses[timer.app];
-            const isSimRunning = Boolean(simProc);
-            const kwMatchingNow = isSimRunning
-              ? matchesKeywords(kwConfig, simProc.windowTitle)
-              : false;
+                  : !isActiveToday
+                    ? {
+                        label: tClean('dashboard_status_inactive_today'),
+                        cls: 'bg-[#FFFAEB] dark:bg-[#451A03] text-[#B7791F] dark:text-[#FBBF24]',
+                      }
+                    : null;
 
             return (
               <div
                 key={timer.id}
                 className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[10px] px-5 py-3.5 transition-colors hover:border-[#D0D5DD] dark:hover:border-[#475569]"
               >
-                <div className="grid grid-cols-1 md:grid-cols-[260px_1fr_auto] items-center gap-4">
-                  {/* App Avatar + Title */}
+                <div className="grid grid-cols-1 md:grid-cols-[280px_1fr_auto] items-center gap-4">
+                  {/* Avatar + Title + Badges */}
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-[34px] h-[34px] rounded-full bg-[#EDF2F7] dark:bg-[#0F172A] text-[#182230] dark:text-[#F1F5F9] text-[15px] font-bold flex items-center justify-center shrink-0">
-                      {getAppAvatarLetter(timer.app)}
+                      {getAppAvatarLetter(targetTitle)}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[16px] font-semibold text-[#182230] dark:text-[#F1F5F9] truncate">
-                        {getDisplayAppTitle(timer.app)}
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-[16px] font-semibold text-[#182230] dark:text-[#F1F5F9] truncate">
+                          {targetTitle}
+                        </span>
+                        {isGroup && (
+                          <span className="px-1.5 py-0.5 rounded-[4px] bg-[#F3E8FF] dark:bg-[#4C1D95]/60 text-[#7C3AED] dark:text-[#DDD6FE] text-[10px] font-bold tracking-wide shrink-0">
+                            {tClean('group_badge')}
+                          </span>
+                        )}
+                        {isReverse && (
+                          <span className="px-1.5 py-0.5 rounded-[4px] bg-[#FEF3C7] dark:bg-[#78350F]/70 text-[#B45309] dark:text-[#FDE68A] text-[10px] font-bold tracking-wide shrink-0">
+                            {tClean('reverse_badge')}
+                          </span>
+                        )}
                       </div>
                       <div className="text-[12px] text-[#667085] dark:text-[#94A3B8] truncate">
                         {scheduleText}
@@ -558,17 +807,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         {formatBudgetDuration(usageSec)} /{' '}
                         {formatBudgetDuration(limitSec)}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => onToggleSimulateProcess(timer.app)}
-                        className={`text-[11px] font-semibold px-2 py-0.5 rounded border cursor-pointer transition-colors ${
-                          isSimRunning
-                            ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/50 border-[#BFD3FF] dark:border-[#3B82F6] text-[#2563EB] dark:text-[#93C5FD]'
-                            : 'bg-[#F8FAFC] dark:bg-[#0F172A] border-[#E4E7EC] dark:border-[#334155] text-[#667085] dark:text-[#94A3B8] hover:text-[#182230] dark:hover:text-[#F1F5F9]'
-                        }`}
-                      >
-                        {isSimRunning ? 'Pause sim' : 'Simulate run'}
-                      </button>
                     </div>
                     <div className="w-full h-2 bg-[#EAECF0] dark:bg-[#0F172A] rounded-full overflow-hidden">
                       <div
@@ -581,22 +819,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Status + Actions */}
-                  <div className="flex items-center gap-3 shrink-0 justify-end">
-                    <span
-                      className={`min-w-[84px] text-center px-3 py-1 rounded-full text-[12px] font-semibold ${statusBadge.cls}`}
-                    >
-                      {statusBadge.label}
-                    </span>
+                  {/* Status (only non-normal states) + Edit + Remove */}
+                  <div className="flex flex-wrap items-center gap-2 shrink-0 justify-end">
+                    {statusBadge && (
+                      <span
+                        className={`min-w-[84px] text-center px-3 py-1 rounded-full text-[12px] font-semibold ${statusBadge.cls}`}
+                      >
+                        {statusBadge.label}
+                      </span>
+                    )}
 
                     <button
                       type="button"
-                      onClick={() => onOpenKeywordConfig(timer.id)}
-                      className="h-9 px-4 rounded-[8px] bg-white dark:bg-[#0F172A] border border-[#BFD3FF] dark:border-[#3B82F6]/50 text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#EFF6FF] dark:hover:bg-[#1E3A8A]/40 font-semibold text-[13px] transition-colors cursor-pointer"
+                      onClick={() => onOpenEditLimit(timer.id)}
+                      className="h-9 px-3.5 rounded-[8px] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] text-[#344054] dark:text-[#E2E8F0] hover:bg-[#EEF2F6] dark:hover:bg-[#334155] font-semibold text-[13px] transition-colors cursor-pointer"
                     >
-                      {kwCount > 0 || bgConfig?.enabled
-                        ? tClean('dashboard_keyword_rules_on')
-                        : tClean('dashboard_keyword_rules')}
+                      {tClean('dashboard_edit')}
                     </button>
 
                     <button
@@ -608,36 +846,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </button>
                   </div>
                 </div>
-
-                {/* Inline window-title editor when simulating */}
-                {isSimRunning && (
-                  <div className="mt-3 pt-2.5 border-t border-[#EEF1F5] dark:border-[#334155] flex flex-wrap items-center gap-2 text-[12px]">
-                    <span className="text-[#667085] dark:text-[#94A3B8] font-medium">
-                      Window title:
-                    </span>
-                    <input
-                      type="text"
-                      value={simProc.windowTitle}
-                      onChange={(e) =>
-                        onUpdateSimulatedTitle(timer.app, e.target.value)
-                      }
-                      className="h-7 px-2.5 rounded-[6px] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] text-[#182230] dark:text-[#F1F5F9] text-[12px] focus:outline-none focus:border-[#2563EB] w-60"
-                    />
-                    {kwConfig?.enabled && kwConfig.keywords.length > 0 && (
-                      <span
-                        className={`font-semibold ${
-                          kwMatchingNow
-                            ? 'text-[#16865C] dark:text-[#34D399]'
-                            : 'text-[#667085] dark:text-[#94A3B8]'
-                        }`}
-                      >
-                        {kwMatchingNow
-                          ? 'Keyword matched'
-                          : 'Waiting for keyword match'}
-                      </span>
-                    )}
-                  </div>
-                )}
               </div>
             );
           })

@@ -32,6 +32,7 @@ public sealed partial class MainWindow : Window
     private readonly GlobalInputHookService _inputHook;
     private readonly ThemeService _themeService;
     private readonly LocalizationService _localization;
+    private readonly SteamworksService _steamworks;
 
     private bool _allowRealExit;
     private bool _isPromptingAuth;
@@ -45,7 +46,8 @@ public sealed partial class MainWindow : Window
         TrayIconService trayIconService,
         GlobalInputHookService inputHook,
         ThemeService themeService,
-        LocalizationService localization)
+        LocalizationService localization,
+        SteamworksService steamworks)
     {
         ViewModel = viewModel;
         _services = services;
@@ -54,6 +56,7 @@ public sealed partial class MainWindow : Window
         _inputHook = inputHook;
         _themeService = themeService;
         _localization = localization;
+        _steamworks = steamworks;
 
         InitializeComponent();
 
@@ -62,6 +65,7 @@ public sealed partial class MainWindow : Window
         _themeService.ThemeChanged += (_, _) => DispatcherQueue.TryEnqueue(() => ApplyTheme(_themeService.IsDarkMode));
 
         _trayIconService.Initialize(this);
+        _trayIconService.SetReversePausedState(_coordinator.State.ReverseBlockingPaused);
 
         _trayIconService.ShowRequested += (_, _) => DispatcherQueue.TryEnqueue(async () => await RestoreFromTrayAsync());
         _trayIconService.SettingsRequested += (_, _) => DispatcherQueue.TryEnqueue(async () =>
@@ -69,9 +73,12 @@ public sealed partial class MainWindow : Window
             await RestoreFromTrayAsync();
             await NavigateToAsync(AppPageKey.Settings);
         });
+        _trayIconService.ToggleReversePauseRequested += (_, _) => DispatcherQueue.TryEnqueue(async () => await ToggleReversePauseFromTrayAsync());
         _trayIconService.ExitRequested += (_, _) => DispatcherQueue.TryEnqueue(ExitApplicationCleanly);
         _inputHook.RestoreShortcutPressed += (_, _) => DispatcherQueue.TryEnqueue(async () => await RestoreFromTrayAsync());
 
+        _coordinator.StateUpdated += (_, _) =>
+            _trayIconService.SetReversePausedState(_coordinator.State.ReverseBlockingPaused);
         _coordinator.WarningTriggered += (_, args) => ShowTimeLimitWarningToast(args);
         AppWindow.Closing += AppWindow_Closing;
 
@@ -387,6 +394,25 @@ public sealed partial class MainWindow : Window
         toast.ShowWithoutStealingFocus();
     }
 
+    private async Task ToggleReversePauseFromTrayAsync()
+    {
+        var nextPaused = !_coordinator.State.ReverseBlockingPaused;
+        if (nextPaused && _coordinator.Settings.PasswordEnabled && !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
+        {
+            AppWindow.Show();
+            Activate();
+            await WaitForXamlRootAsync();
+            var unlocked = await PromptPasswordAsync(_localization.GetClean("reverse_pause_password_prompt", "Enter your password to pause reverse blocking."));
+            if (!unlocked)
+            {
+                return;
+            }
+        }
+
+        _coordinator.SetReverseBlockingPaused(nextPaused);
+        _trayIconService.SetReversePausedState(nextPaused);
+    }
+
     private void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         if (!_allowRealExit && _coordinator.Settings.RunInBackground)
@@ -399,6 +425,7 @@ public sealed partial class MainWindow : Window
         _coordinator.PrepareCleanShutdown();
         _coordinator.Dispose();
         _trayIconService.Dispose();
+        _steamworks.Shutdown();
     }
 
     private void ExitApplicationCleanly()
@@ -407,6 +434,7 @@ public sealed partial class MainWindow : Window
         _coordinator.PrepareCleanShutdown();
         _coordinator.Dispose();
         _trayIconService.Dispose();
+        _steamworks.Shutdown();
         Close();
         Application.Current.Exit();
     }

@@ -16,10 +16,13 @@ public sealed class TrayIconService : IDisposable
     private Icon? _nativeIcon;
     private MenuFlyoutItem? _showItem;
     private MenuFlyoutItem? _settingsItem;
+    private MenuFlyoutItem? _pauseReverseItem;
     private MenuFlyoutItem? _exitItem;
+    private bool _isReversePaused;
 
     public event EventHandler? ShowRequested;
     public event EventHandler? SettingsRequested;
+    public event EventHandler? ToggleReversePauseRequested;
     public event EventHandler? ExitRequested;
 
     public TrayIconService(LocalizationService localization)
@@ -54,6 +57,7 @@ public sealed class TrayIconService : IDisposable
 
         var showCmd = new RelayCommand(() => ShowRequested?.Invoke(this, EventArgs.Empty));
         var settingsCmd = new RelayCommand(() => SettingsRequested?.Invoke(this, EventArgs.Empty));
+        var pauseReverseCmd = new RelayCommand(() => ToggleReversePauseRequested?.Invoke(this, EventArgs.Empty));
         var exitCmd = new RelayCommand(() => ExitRequested?.Invoke(this, EventArgs.Empty));
 
         // Bind Command directly — H.NotifyIcon native PopupMenu invokes Command, not MenuFlyoutItem.Click
@@ -69,6 +73,12 @@ public sealed class TrayIconService : IDisposable
             Command = settingsCmd
         };
 
+        _pauseReverseItem = new MenuFlyoutItem
+        {
+            Text = GetPauseReverseLabel(),
+            Command = pauseReverseCmd
+        };
+
         _exitItem = new MenuFlyoutItem
         {
             Text = _localization.GetClean("tray_menu_exit", "Exit"),
@@ -78,6 +88,7 @@ public sealed class TrayIconService : IDisposable
         var flyout = new MenuFlyout();
         flyout.Items.Add(_showItem);
         flyout.Items.Add(_settingsItem);
+        flyout.Items.Add(_pauseReverseItem);
         flyout.Items.Add(new MenuFlyoutSeparator());
         flyout.Items.Add(_exitItem);
 
@@ -93,12 +104,34 @@ public sealed class TrayIconService : IDisposable
         _taskbarIcon.ForceCreate(enablesEfficiencyMode: false);
     }
 
+    public void SetReversePausedState(bool isPaused)
+    {
+        _isReversePaused = isPaused;
+        if (_pauseReverseItem is null) return;
+        if (_dispatcherQueue is not null && !_dispatcherQueue.HasThreadAccess)
+        {
+            _dispatcherQueue.TryEnqueue(() =>
+            {
+                if (_pauseReverseItem is not null) _pauseReverseItem.Text = GetPauseReverseLabel();
+            });
+        }
+        else
+        {
+            _pauseReverseItem.Text = GetPauseReverseLabel();
+        }
+    }
+
+    private string GetPauseReverseLabel() => _isReversePaused
+        ? _localization.GetClean("reverse_emergency_resume", "Resume reverse blocking")
+        : _localization.GetClean("reverse_emergency_pause", "Emergency pause reverse blocking");
+
     public void UpdateLocalizedLabels()
     {
         if (_taskbarIcon is null) return;
         _taskbarIcon.ToolTipText = _localization.GetClean("tray_tooltip", "TimeFence - Running in background");
         if (_showItem is not null) _showItem.Text = _localization.GetClean("tray_menu_show", "Show TimeFence");
         if (_settingsItem is not null) _settingsItem.Text = _localization.GetClean("tray_menu_settings", "Settings");
+        if (_pauseReverseItem is not null) _pauseReverseItem.Text = GetPauseReverseLabel();
         if (_exitItem is not null) _exitItem.Text = _localization.GetClean("tray_menu_exit", "Exit");
     }
 

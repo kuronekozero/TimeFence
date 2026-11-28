@@ -60,14 +60,15 @@ internal static class Program
                 return 0;
             }
 
-            // Parent terminated unexpectedly — restart ActivityBlocker
+            // Parent terminated unexpectedly — restart TimeFence at standard user integrity
             try
             {
                 var startInfo = new ProcessStartInfo
                 {
                     FileName = targetExePath,
                     Arguments = "--start-in-tray",
-                    UseShellExecute = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = false,
                     WorkingDirectory = Path.GetDirectoryName(targetExePath) ?? AppContext.BaseDirectory
                 };
 
