@@ -43,6 +43,8 @@ public sealed class ProcessMonitorService
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CloseHandle(nint hObject);
 
+    private static readonly WNDENUMPROC EnumVisibleWindowsProc = EnumVisibleWindowCallback;
+
     private readonly KeywordMatcherService _keywordMatcher;
     private readonly Dictionary<int, (string ExeName, string? ProcessPath)> _processPathCache = new();
 
@@ -97,38 +99,21 @@ public sealed class ProcessMonitorService
         }
     }
 
-    public unsafe IReadOnlyList<RunningWindowInfo> EnumerateVisibleWindowsAndProcesses()
+    public IReadOnlyList<RunningWindowInfo> EnumerateVisibleWindowsAndProcesses()
     {
         var windowsByPid = new Dictionary<int, List<(nint Hwnd, string Title)>>();
-
-        BOOL Callback(HWND hwnd, LPARAM lParam)
+        var handle = GCHandle.Alloc(windowsByPid);
+        try
         {
-            if (!PInvoke.IsWindowVisible(hwnd) || IsWindowCloaked(hwnd.Value))
-            {
-                return true;
-            }
-
-            uint pid = 0;
-            _ = PInvoke.GetWindowThreadProcessId(hwnd, &pid);
-            if (pid == 0)
-            {
-                return true;
-            }
-
-            var title = ReadWindowTitle(hwnd);
-            if (!windowsByPid.TryGetValue((int)pid, out var list))
-            {
-                list = new List<(nint, string)>();
-                windowsByPid[(int)pid] = list;
-            }
-
-            list.Add((hwnd.Value, title));
-            return true;
+            _ = PInvoke.EnumWindows(EnumVisibleWindowsProc, new LPARAM(GCHandle.ToIntPtr(handle)));
         }
-
-        var proc = new WNDENUMPROC(Callback);
-        PInvoke.EnumWindows(proc, 0);
-        GC.KeepAlive(proc);
+        finally
+        {
+            if (handle.IsAllocated)
+            {
+                handle.Free();
+            }
+        }
 
         var results = new List<RunningWindowInfo>();
         var processes = Process.GetProcesses();
@@ -183,6 +168,39 @@ public sealed class ProcessMonitorService
         }
 
         return results;
+    }
+
+    private static unsafe BOOL EnumVisibleWindowCallback(HWND hwnd, LPARAM lParam)
+    {
+        if (lParam.Value == nint.Zero ||
+            !PInvoke.IsWindowVisible(hwnd) ||
+            IsWindowCloaked(hwnd.Value))
+        {
+            return true;
+        }
+
+        uint pid = 0;
+        _ = PInvoke.GetWindowThreadProcessId(hwnd, &pid);
+        if (pid == 0)
+        {
+            return true;
+        }
+
+        var handle = GCHandle.FromIntPtr(lParam.Value);
+        if (handle.Target is not Dictionary<int, List<(nint Hwnd, string Title)>> windowsByPid)
+        {
+            return false;
+        }
+
+        var title = ReadWindowTitle(hwnd);
+        if (!windowsByPid.TryGetValue((int)pid, out var list))
+        {
+            list = new List<(nint, string)>();
+            windowsByPid[(int)pid] = list;
+        }
+
+        list.Add((hwnd.Value, title));
+        return true;
     }
 
     private static bool IsWindowCloaked(nint hwnd)

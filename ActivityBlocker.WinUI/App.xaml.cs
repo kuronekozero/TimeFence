@@ -15,6 +15,7 @@ public partial class App : Application
 
     private Mutex? _singleInstanceMutex;
     private EventWaitHandle? _bringToFrontEvent;
+    private RegisteredWaitHandle? _bringToFrontWaitHandle;
     private ServiceProvider? _serviceProvider;
 
     private static int _dialogOpenFlag;
@@ -125,7 +126,7 @@ public partial class App : Application
     {
         if (_bringToFrontEvent is null) return;
 
-        ThreadPool.RegisterWaitForSingleObject(
+        _bringToFrontWaitHandle = ThreadPool.RegisterWaitForSingleObject(
             _bringToFrontEvent,
             static (state, _) =>
             {

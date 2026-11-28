@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Runtime.Versioning;
 using System.Text;
 using System.Text.Json;
 
@@ -21,34 +19,12 @@ public static class AppDiagnosticLogService
     private static string _lastBreadcrumb = "Initialized";
     private static string? _activeCustomDirectory;
     private static int _handlersInstalled;
-    private static int _nativeCrashLogged;
     private static int _cleanExitMarked;
     private static string? _lastFirstChanceSignature;
     private static DateTime _lastFirstChanceUtc = DateTime.MinValue;
 
-    // Keep static delegate references alive for the process lifetime so GC never collects native callbacks
-    private static VectoredExceptionHandlerDelegate? _vehDelegate;
-    private static UnhandledExceptionFilterDelegate? _uefDelegate;
-
-    private delegate int VectoredExceptionHandlerDelegate(nint exceptionInfo);
-    private delegate int UnhandledExceptionFilterDelegate(nint exceptionInfo);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct ExceptionPointers
-    {
-        public nint ExceptionRecord;
-        public nint ContextRecord;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct ExceptionRecordHeader
-    {
-        public uint ExceptionCode;
-        public uint ExceptionFlags;
-        public nint ExceptionRecord;
-        public nint ExceptionAddress;
-        public uint NumberParameters;
-    }
+    [ThreadStatic]
+    private static bool _inFirstChanceCapture;
 
     private sealed class SessionMarkerPayload
     {
@@ -58,22 +34,6 @@ public static class AppDiagnosticLogService
         public string LastBreadcrumb { get; set; } = string.Empty;
         public DateTime UpdatedUtc { get; set; }
     }
-
-    [SupportedOSPlatform("windows")]
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern nint AddVectoredExceptionHandler(uint first, VectoredExceptionHandlerDelegate handler);
-
-    [SupportedOSPlatform("windows")]
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern nint SetUnhandledExceptionFilter(UnhandledExceptionFilterDelegate handler);
-
-    [SupportedOSPlatform("windows")]
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool GetModuleHandleExW(uint dwFlags, nint lpModuleName, out nint phModule);
-
-    [SupportedOSPlatform("windows")]
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern uint GetModuleFileNameW(nint hModule, [Out] char[] lpFilename, int nSize);
 
     public static string LogDirectory { get; } = ResolveDefaultLogDirectory();
 
@@ -133,7 +93,7 @@ public static class AppDiagnosticLogService
 
             AppDomain.CurrentDomain.ProcessExit += (_, _) =>
             {
-                if (Volatile.Read(ref _cleanExitMarked) == 0 && Volatile.Read(ref _nativeCrashLogged) == 0)
+                if (Volatile.Read(ref _cleanExitMarked) == 0)
                 {
                     LogWarning(
                         "ProcessExit",
@@ -141,177 +101,11 @@ public static class AppDiagnosticLogService
                         customDirectory: _activeCustomDirectory);
                 }
             };
-
-            if (OperatingSystem.IsWindows())
-            {
-                InstallWindowsNativeHandlers();
-            }
         }
         catch
         {
             // Never fail startup because of diagnostics installation
         }
-    }
-
-    [SupportedOSPlatform("windows")]
-    private static void InstallWindowsNativeHandlers()
-    {
-        _vehDelegate = OnVectoredException;
-        _uefDelegate = OnUnhandledNativeFilter;
-        _ = AddVectoredExceptionHandler(1, _vehDelegate);
-        _ = SetUnhandledExceptionFilter(_uefDelegate);
-    }
-
-    [SupportedOSPlatform("windows")]
-    private static int OnVectoredException(nint exceptionInfoPtr)
-    {
-        const int ExceptionContinueSearch = 0;
-        if (exceptionInfoPtr == nint.Zero)
-        {
-            return ExceptionContinueSearch;
-        }
-
-        try
-        {
-            var ptrs = Marshal.PtrToStructure<ExceptionPointers>(exceptionInfoPtr);
-            if (ptrs.ExceptionRecord == nint.Zero)
-            {
-                return ExceptionContinueSearch;
-            }
-
-            var rec = Marshal.PtrToStructure<ExceptionRecordHeader>(ptrs.ExceptionRecord);
-            if (!IsFatalNativeExceptionCode(rec.ExceptionCode))
-            {
-                return ExceptionContinueSearch;
-            }
-
-            if (Interlocked.Exchange(ref _nativeCrashLogged, 1) == 0)
-            {
-                WriteNativeCrashReport("NativeVEH", rec);
-            }
-        }
-        catch
-        {
-            // Must never throw inside a Vectored Exception Handler
-        }
-
-        return ExceptionContinueSearch;
-    }
-
-    [SupportedOSPlatform("windows")]
-    private static int OnUnhandledNativeFilter(nint exceptionInfoPtr)
-    {
-        const int ExceptionContinueSearch = 0;
-        if (exceptionInfoPtr == nint.Zero)
-        {
-            return ExceptionContinueSearch;
-        }
-
-        try
-        {
-            var ptrs = Marshal.PtrToStructure<ExceptionPointers>(exceptionInfoPtr);
-            if (ptrs.ExceptionRecord != nint.Zero)
-            {
-                var rec = Marshal.PtrToStructure<ExceptionRecordHeader>(ptrs.ExceptionRecord);
-                // Ignore harmless debugger / thread-naming signals
-                if (rec.ExceptionCode is not (0x40010006 or 0x406D1388 or 0x80000003) &&
-                    Interlocked.Exchange(ref _nativeCrashLogged, 1) == 0)
-                {
-                    WriteNativeCrashReport("UnhandledNativeFilter", rec);
-                }
-            }
-        }
-        catch
-        {
-            // Never throw inside unhandled exception filter
-        }
-
-        return ExceptionContinueSearch;
-    }
-
-    private static bool IsFatalNativeExceptionCode(uint code) => code is
-        0xC0000005 or // STATUS_ACCESS_VIOLATION
-        0xC00000FD or // STATUS_STACK_OVERFLOW
-        0xC0000409 or // STATUS_STACK_BUFFER_OVERRUN (__fastfail)
-        0xC000027B or // STATUS_STOWED_EXCEPTION (WinRT / WinUI 3 fatal stowed error)
-        0xC000001D or // STATUS_ILLEGAL_INSTRUCTION
-        0xC0000094 or // STATUS_INTEGER_DIVIDE_BY_ZERO
-        0xC0000096 or // STATUS_PRIVILEGED_INSTRUCTION
-        0xC0000374;   // STATUS_HEAP_CORRUPTION
-
-    private static string DescribeNativeExceptionCode(uint code) => code switch
-    {
-        0xC0000005 => "STATUS_ACCESS_VIOLATION",
-        0xC00000FD => "STATUS_STACK_OVERFLOW",
-        0xC0000409 => "STATUS_STACK_BUFFER_OVERRUN",
-        0xC000027B => "STATUS_STOWED_EXCEPTION (WinRT/WinUI)",
-        0xC000001D => "STATUS_ILLEGAL_INSTRUCTION",
-        0xC0000094 => "STATUS_INTEGER_DIVIDE_BY_ZERO",
-        0xC0000096 => "STATUS_PRIVILEGED_INSTRUCTION",
-        0xC0000374 => "STATUS_HEAP_CORRUPTION",
-        _ => "NATIVE_EXCEPTION"
-    };
-
-    [SupportedOSPlatform("windows")]
-    private static void WriteNativeCrashReport(string source, ExceptionRecordHeader rec)
-    {
-        var sb = new StringBuilder();
-        var codeHex = $"0x{rec.ExceptionCode:X8}";
-        var codeName = DescribeNativeExceptionCode(rec.ExceptionCode);
-        var moduleDesc = ResolveModuleAndOffset(rec.ExceptionAddress);
-
-        sb.Append("Native SEH crash captured: ")
-          .Append(codeName)
-          .Append(" (")
-          .Append(codeHex)
-          .Append(") at 0x")
-          .Append(rec.ExceptionAddress.ToString("X"))
-          .Append(" [")
-          .Append(moduleDesc)
-          .Append(']');
-
-        string? managedStack = null;
-        try
-        {
-            managedStack = Environment.StackTrace;
-        }
-        catch
-        {
-            // Stack walk might fail during stack overflow
-        }
-
-        WriteEntry(
-            "CRASH",
-            source,
-            sb.ToString(),
-            ex: null,
-            isCrash: true,
-            customDirectory: _activeCustomDirectory,
-            extraDiagnosticBlock: string.IsNullOrWhiteSpace(managedStack)
-                ? null
-                : $"  ManagedStackSnapshot:{Environment.NewLine}{managedStack}");
-    }
-
-    [SupportedOSPlatform("windows")]
-    private static string ResolveModuleAndOffset(nint address)
-    {
-        if (address == nint.Zero)
-        {
-            return "address=0x0";
-        }
-
-        const uint Flags = 0x00000002 | 0x00000004; // UNCHANGED_REFCOUNT | FROM_ADDRESS
-        if (!GetModuleHandleExW(Flags, address, out var hMod) || hMod == nint.Zero)
-        {
-            return "module=unknown";
-        }
-
-        var buffer = new char[512];
-        var len = GetModuleFileNameW(hMod, buffer, buffer.Length);
-        var fullPath = len > 0 ? new string(buffer, 0, (int)len) : "unknown";
-        var fileName = Path.GetFileName(fullPath);
-        var offset = unchecked((long)address - (long)hMod);
-        return $"{fileName}+0x{offset:X} ({fullPath})";
     }
 
     public static void BeginSession(
@@ -423,11 +217,13 @@ public static class AppDiagnosticLogService
 
     public static void RecordFirstChanceException(Exception? ex)
     {
-        if (ex is null or OperationCanceledException)
+        if (ex is null or OperationCanceledException or StackOverflowException or OutOfMemoryException ||
+            _inFirstChanceCapture)
         {
             return;
         }
 
+        _inFirstChanceCapture = true;
         try
         {
             var topFrame = ExtractTopStackFrame(ex.StackTrace);
@@ -458,6 +254,10 @@ public static class AppDiagnosticLogService
         catch
         {
             // Ignore first-chance capture failure
+        }
+        finally
+        {
+            _inFirstChanceCapture = false;
         }
     }
 
