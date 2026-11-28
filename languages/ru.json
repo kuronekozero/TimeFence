@@ -634,5 +634,18 @@
     "stats_websites_heading": "Сайты (из заголовков браузера)",
     "group_member_keywords_btn": "Ключевые слова",
     "group_member_rule_summary": "{count} сл.",
-    "group_keywords_managed_note": "Правила ключевых слов для групп настраиваются отдельно для каждого приложения в окне редактирования группы."
+    "group_keywords_managed_note": "Правила ключевых слов для групп настраиваются отдельно для каждого приложения в окне редактирования группы.",
+    "warning_toast_reverse": "Обратный режим включится через {count} {unit} (разрешено только {app}).",
+    "password_edit_limit_prompt": "Введите пароль, чтобы изменить этот активный лимит.",
+    "password_edit_group_prompt": "Введите пароль, чтобы изменить эту группу приложений.",
+    "password_schedule_prompt": "Введите пароль, чтобы изменить или удалить это расписание.",
+    "password_exit_prompt": "Введите пароль, чтобы выйти из TimeFence.",
+    "password_import_prompt": "Введите текущий пароль, чтобы импортировать настройки конфигурации.",
+    "password_protection_setting_prompt": "Введите текущий пароль, чтобы изменить настройки безопасности или защиты.",
+    "password_show": "Показать",
+    "password_hide": "Скрыть",
+    "activities_sim_launch": "Запустить",
+    "activities_sim_stop": "Остановить",
+    "backup_one_profile": "1 профиль",
+    "backup_days_count": "{count} дн."
 }

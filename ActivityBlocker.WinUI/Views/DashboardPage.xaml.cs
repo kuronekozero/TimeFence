@@ -83,11 +83,6 @@ public sealed partial class DashboardPage : Page
         _coordinator.SetReverseBlockingPaused(nextPaused);
     }
 
-    private async void CreateAdvancedLimitButton_Click(object sender, RoutedEventArgs e)
-    {
-        await OpenLimitEditorForCreateAsync(preselectedApp: ViewModel.SelectedApp, preselectedGroupId: null, lockTarget: false);
-    }
-
     private async void NewGroupButton_Click(object sender, RoutedEventArgs e)
     {
         await OpenGroupEditorAsync(existingGroup: null);
@@ -111,6 +106,11 @@ public sealed partial class DashboardPage : Page
 
         if (existingTimer is not null)
         {
+            if (!await ConfirmPasswordIfEnabledAsync(
+                    _localization.GetClean("password_edit_limit_prompt", "Enter your password to modify this active limit.")))
+            {
+                return;
+            }
             await OpenLimitEditorForEditAsync(existingTimer);
         }
         else
@@ -123,6 +123,11 @@ public sealed partial class DashboardPage : Page
     {
         if (sender is not Button btn || btn.Tag is not string groupId) return;
         if (!_coordinator.State.Groups.TryGetValue(groupId, out var grp)) return;
+        if (!await ConfirmPasswordIfEnabledAsync(
+                _localization.GetClean("password_edit_group_prompt", "Enter your password to modify this application group.")))
+        {
+            return;
+        }
         await OpenGroupEditorAsync(grp);
     }
 
@@ -172,6 +177,11 @@ public sealed partial class DashboardPage : Page
     {
         if (sender is not Button btn || btn.Tag is not string timerId) return;
         if (!_coordinator.State.Timers.TryGetValue(timerId, out var timer)) return;
+        if (!await ConfirmPasswordIfEnabledAsync(
+                _localization.GetClean("password_edit_limit_prompt", "Enter your password to modify this active limit.")))
+        {
+            return;
+        }
         await OpenLimitEditorForEditAsync(timer);
     }
 

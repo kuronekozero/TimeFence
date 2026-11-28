@@ -8,7 +8,8 @@ public sealed record ActiveWindowSnapshotLite(
     string WindowTitle,
     nint Hwnd,
     string? ActiveUrl = null,
-    IReadOnlyList<string>? OpenTabTitles = null);
+    IReadOnlyList<string>? OpenTabTitles = null,
+    string? ProcessPath = null);
 
 public sealed record EnforcementDecision(
     HashSet<string> CloseWholeProcessApps,
@@ -127,7 +128,7 @@ public sealed class RuleEngineService
                 return false;
             }
 
-            if (_keywordMatcher.IsProtectedFromReverseBlock(foreground.ProcessName))
+            if (_keywordMatcher.IsProtectedFromReverseBlock(foreground.ProcessName, protectSteamCore: true, foreground.ProcessPath))
             {
                 return false;
             }
@@ -227,7 +228,6 @@ public sealed class RuleEngineService
             state.TimerUsage.TryGetValue(timer.Id, out var usage);
             var used = usage?.TotalSeconds ?? 0;
             var isExhausted = state.BlockedForToday.ContainsKey(timer.Id) ||
-                              (timer.TargetType == TimerTargetType.App && state.BlockedForToday.ContainsKey(timer.AppName)) ||
                               used >= timer.LimitSeconds;
 
             if (!isExhausted)
@@ -318,7 +318,7 @@ public sealed class RuleEngineService
                     continue;
                 }
 
-                if (_keywordMatcher.IsProtectedFromReverseBlock(win.ProcessName, protectSteamCore: true))
+                if (_keywordMatcher.IsProtectedFromReverseBlock(win.ProcessName, protectSteamCore: true, win.ProcessPath))
                 {
                     continue;
                 }

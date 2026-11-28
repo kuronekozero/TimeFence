@@ -697,5 +697,107 @@ public sealed class DomainServicesTests
         Assert.Equal(KeywordBlockMode.KeywordOnly, restoredRule.BlockMode);
         Assert.Contains("youtube.com", restoredRule.Keywords);
     }
+
+    [Fact]
+    public void UsageStatisticsService_HandlesNullHistory_InDayMode()
+    {
+        var svc = new UsageStatisticsService();
+        var dayNames = new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+
+        var result = svc.Aggregate(null, StatsRangeMode.Day, new DateOnly(2026, 11, 28), dayNames);
+
+        Assert.Equal(24, result.Timeline.Count);
+        Assert.Equal(0, result.TotalSeconds);
+        Assert.Empty(result.Apps);
+        Assert.Empty(result.Websites);
+    }
+
+    [Fact]
+    public void KeywordMatcher_ProtectsVpnProxiesAndSystemPathsFromReverseMode()
+    {
+        var matcher = new KeywordMatcherService();
+
+        Assert.True(matcher.IsProtectedFromReverseBlock("openvpn.exe"));
+        Assert.True(matcher.IsProtectedFromReverseBlock("wireguard.exe"));
+        Assert.True(matcher.IsProtectedFromReverseBlock("amneziavpn.exe"));
+        Assert.True(matcher.IsProtectedFromReverseBlock("v2rayn.exe"));
+        Assert.True(matcher.IsProtectedFromReverseBlock("clash-verge.exe"));
+        Assert.True(matcher.IsProtectedFromReverseBlock("tailscale.exe"));
+        Assert.True(matcher.IsProtectedFromReverseBlock("warp-svc.exe"));
+        Assert.True(matcher.IsProtectedFromReverseBlock("mullvad-vpn.exe"));
+        Assert.True(matcher.IsProtectedFromReverseBlock("nekobox.exe"));
+
+        Assert.True(matcher.IsProtectedFromReverseBlock("ShellHost.exe"));
+        Assert.True(matcher.IsProtectedFromReverseBlock("SystemSettingsBroker.exe"));
+        Assert.True(matcher.IsProtectedFromReverseBlock("msiexec.exe"));
+        Assert.True(matcher.IsProtectedFromReverseBlock("custom_helper.exe", true, @"C:\Windows\System32\custom_helper.exe"));
+        Assert.False(matcher.IsProtectedFromReverseBlock("Discord.exe", true, @"C:\Users\Demo\AppData\Local\Discord\Discord.exe"));
+    }
+
+    [Fact]
+    public void RuleEngine_IsolatesBlockedTimersOnSameAppAndSkipsExplicitlyBlockedApps()
+    {
+        var matcher = new KeywordMatcherService();
+        var evaluator = new ScheduleEvaluatorService();
+        var engine = new RuleEngineService(matcher, evaluator);
+
+        var ytTimer = new AppTimer { Id = "chrome-yt", AppName = "chrome.exe", LimitSeconds = 600 };
+        var redditTimer = new AppTimer { Id = "chrome-reddit", AppName = "chrome.exe", LimitSeconds = 600 };
+
+        var state = new PersistedAppState
+        {
+            Timers =
+            {
+                [ytTimer.Id] = ytTimer,
+                [redditTimer.Id] = redditTimer
+            },
+            KeywordConfigs =
+            {
+                [ytTimer.Id] = new KeywordRuleConfig
+                {
+                    Enabled = true,
+                    BlockMode = KeywordBlockMode.KeywordOnly,
+                    Keywords = new List<string> { "youtube.com" }
+                },
+                [redditTimer.Id] = new KeywordRuleConfig
+                {
+                    Enabled = true,
+                    BlockMode = KeywordBlockMode.KeywordOnly,
+                    Keywords = new List<string> { "reddit.com" }
+                }
+            },
+            TimerUsage =
+            {
+                [ytTimer.Id] = new TimerUsageState { TotalSeconds = 605 },
+                [redditTimer.Id] = new TimerUsageState { TotalSeconds = 120 }
+            },
+            BlockedForToday =
+            {
+                [ytTimer.Id] = "2026-11-28"
+            }
+        };
+
+        var redditWin = new ActiveWindowSnapshotLite("chrome.exe", 10, "reddit.com - Google Chrome", 201);
+        var decision = engine.EvaluateEnforcement(
+            state,
+            new DateTime(2026, 11, 28, 12, 0, 0),
+            new[] { redditWin },
+            new HashSet<string>(),
+            reverseBlockingPaused: false);
+
+        Assert.DoesNotContain("chrome.exe", decision.CloseWholeProcessApps);
+        Assert.False(decision.CloseSpecificWindowsByApp.ContainsKey("chrome.exe"));
+
+        Assert.False(engine.ShouldIncrementTimerOnTick(
+            redditTimer,
+            state.Groups,
+            state.KeywordConfigs[redditTimer.Id],
+            new BackgroundDetectionConfig { Enabled = false },
+            redditWin,
+            new[] { redditWin },
+            isAfk: false,
+            explicitlyBlockedApps: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "chrome.exe" }));
+    }
 }
+
 

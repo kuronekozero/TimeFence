@@ -634,5 +634,18 @@
     "stats_websites_heading": "ウェブサイト（ブラウザタイトルより）",
     "group_member_keywords_btn": "キーワード",
     "group_member_rule_summary": "{count} 件",
-    "group_keywords_managed_note": "グループのキーワードルールは「グループを編集」画面で各アプリごとに設定します。"
+    "group_keywords_managed_note": "グループのキーワードルールは「グループを編集」画面で各アプリごとに設定します。",
+    "warning_toast_reverse": "あと {count} {unit}で逆モードが有効になります（{app} のみ許可）。",
+    "password_edit_limit_prompt": "この有効な制限を変更するにはパスワードを入力してください。",
+    "password_edit_group_prompt": "このアプリグループを変更するにはパスワードを入力してください。",
+    "password_schedule_prompt": "このスケジュールを変更または削除するにはパスワードを入力してください。",
+    "password_exit_prompt": "TimeFence を終了するにはパスワードを入力してください。",
+    "password_import_prompt": "設定をインポートするには現在のパスワードを入力してください。",
+    "password_protection_setting_prompt": "セキュリティまたは保護設定を変更するには現在のパスワードを入力してください。",
+    "password_show": "表示",
+    "password_hide": "非表示",
+    "activities_sim_launch": "起動",
+    "activities_sim_stop": "停止",
+    "backup_one_profile": "1 件の設定",
+    "backup_days_count": "{count} 日"
 }

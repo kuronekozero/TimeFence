@@ -131,10 +131,9 @@
                     FontWeight="SemiBold" />
             </Border>
 
-            <!-- 4 KPI Cards -->
+            <!-- 3 KPI Cards -->
             <Grid ColumnSpacing="14">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
@@ -170,14 +169,6 @@
                         <TextBlock Text="{x:Bind ViewModel.KpiTopSiteTitleText, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource TextMutedBrush}" />
                         <TextBlock Text="{x:Bind ViewModel.KpiTopSiteValueText, Mode=OneWay}" FontSize="20" FontWeight="Bold" Foreground="{ThemeResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{x:Bind ViewModel.KpiTopSiteSubtitleText, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                </Border>
-
-                <Border Grid.Column="3" Style="{StaticResource SurfaceCardStyle}" Padding="16,14">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="{x:Bind ViewModel.KpiCoverageTitleText, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource TextMutedBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.KpiCoverageValueText, Mode=OneWay}" FontSize="20" FontWeight="Bold" Foreground="{ThemeResource BrandPrimaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.KpiCoverageSubtitleText, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </Border>
             </Grid>
@@ -330,16 +321,6 @@
                         Command="{x:Bind ViewModel.SelectFilterProgramsCommand}"
                         Background="{x:Bind ViewModel.FilterProgramsBgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
                         Foreground="{x:Bind ViewModel.FilterProgramsFgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
-                        BorderThickness="0"
-                        Padding="14,6"
-                        CornerRadius="6"
-                        FontSize="12"
-                        FontWeight="SemiBold" />
-                    <Button
-                        Content="{x:Bind ViewModel.FilterBrowsersText, Mode=OneWay}"
-                        Command="{x:Bind ViewModel.SelectFilterBrowsersCommand}"
-                        Background="{x:Bind ViewModel.FilterBrowsersBgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
-                        Foreground="{x:Bind ViewModel.FilterBrowsersFgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
                         BorderThickness="0"
                         Padding="14,6"
                         CornerRadius="6"

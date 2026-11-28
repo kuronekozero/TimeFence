@@ -8,7 +8,7 @@ interface SettingsViewProps {
   onSaveSettings: (newSettings: Partial<AppSettings>) => Promise<void> | void;
   onToggleDarkMode: (enabled: boolean) => void;
   onExportConfig: () => void;
-  onImportConfig: (rawJson: string) => void;
+  onImportConfig: (rawJson: string, preAuthenticated?: boolean) => void;
   onDirtyChange: (isDirty: boolean) => void;
   saveActionRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
   onShowAlert: (
@@ -339,24 +339,77 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     ]
   );
 
+  const requiresProtectionAuth = useCallback(() => {
+    if (!settings.password_enabled || !settings.hashed_password) {
+      return false;
+    }
+    if (!passwordEnabled || newPassword.length > 0 || confirmPassword.length > 0) {
+      return true;
+    }
+    return (
+      (settings.watchdog_enabled && !watchdogEnabled) ||
+      (settings.background_run_enabled && !backgroundRunEnabled) ||
+      (settings.autostart_enabled && !autostartEnabled) ||
+      (settings.afk_enabled && !afkEnabled)
+    );
+  }, [
+    afkEnabled,
+    autostartEnabled,
+    backgroundRunEnabled,
+    confirmPassword.length,
+    newPassword.length,
+    passwordEnabled,
+    settings.afk_enabled,
+    settings.autostart_enabled,
+    settings.background_run_enabled,
+    settings.hashed_password,
+    settings.password_enabled,
+    settings.watchdog_enabled,
+    watchdogEnabled,
+  ]);
+
   useEffect(() => {
     if (saveActionRef) {
-      saveActionRef.current = () => performSave(undefined, true);
+      saveActionRef.current = () => {
+        if (requiresProtectionAuth()) {
+          return new Promise<boolean>((resolve) => {
+            onRequestPassword(
+              tClean('unlock_title'),
+              !passwordEnabled
+                ? tClean('disable_password_prompt')
+                : tClean('password_protection_setting_prompt'),
+              () => {
+                void performSave(!passwordEnabled ? null : undefined, true).then(resolve);
+              }
+            );
+          });
+        }
+        return performSave(undefined, true);
+      };
     }
     return () => {
       if (saveActionRef) {
         saveActionRef.current = null;
       }
     };
-  }, [performSave, saveActionRef]);
+  }, [
+    onRequestPassword,
+    passwordEnabled,
+    performSave,
+    requiresProtectionAuth,
+    saveActionRef,
+    tClean,
+  ]);
 
   const handleSaveClick = () => {
-    if (settings.password_enabled && !passwordEnabled) {
+    if (requiresProtectionAuth()) {
       onRequestPassword(
         tClean('unlock_title'),
-        tClean('disable_password_prompt'),
+        !passwordEnabled
+          ? tClean('disable_password_prompt')
+          : tClean('password_protection_setting_prompt'),
         () => {
-          void performSave(null);
+          void performSave(!passwordEnabled ? null : undefined);
         }
       );
       return;
@@ -376,11 +429,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setNewTimeInput('1');
   };
 
+  const importVerifiedRef = useRef(false);
+
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    const preAuth = importVerifiedRef.current;
+    importVerifiedRef.current = false;
     if (file) {
       const text = await file.text();
-      onImportConfig(text);
+      onImportConfig(text, preAuth);
     }
     e.target.value = '';
   };
@@ -662,7 +719,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         onClick={() => setShowNewPw((v) => !v)}
                         className="text-[11px] text-[#667085] dark:text-[#94A3B8] ml-1 cursor-pointer"
                       >
-                        {showNewPw ? 'Hide' : 'Show'}
+                        {showNewPw ? tClean('password_hide') : tClean('password_show')}
                       </button>
                     </div>
                     <input
@@ -896,7 +953,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => importInputRef.current?.click()}
+              onClick={() => {
+                if (settings.password_enabled && settings.hashed_password) {
+                  onRequestPassword(
+                    tClean('password_required_title'),
+                    tClean('password_import_prompt'),
+                    () => {
+                      importVerifiedRef.current = true;
+                      importInputRef.current?.click();
+                    }
+                  );
+                } else {
+                  importInputRef.current?.click();
+                }
+              }}
               className="px-4 h-8 rounded-[8px] bg-white dark:bg-[#0F172A] border border-[#BFD3FF] dark:border-[#3B82F6]/50 hover:bg-[#EFF6FF] dark:hover:bg-[#1E3A8A]/40 text-[#2563EB] dark:text-[#60A5FA] font-semibold text-[12px] transition-colors cursor-pointer"
             >
               {tClean('settings_import_config')}

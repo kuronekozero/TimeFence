@@ -120,8 +120,22 @@ export default function App() {
   const sessionStartRef = useRef<string>(
     new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
   );
-  const lastDailyResetDateRef = useRef<string>('');
+  const lastDailyResetDateRef = useRef<string>(
+    (() => {
+      const today = getTodayIsoDate();
+      try {
+        const stored = localStorage.getItem('timefence_last_reset_v1');
+        if (stored) return stored;
+        localStorage.setItem('timefence_last_reset_v1', today);
+        return today;
+      } catch {
+        return today;
+      }
+    })()
+  );
   const notifiedThresholdsRef = useRef<Set<string>>(new Set());
+  const delayGraceUntilRef = useRef<Record<string, number>>({});
+  const lastSoundPlayedMsRef = useRef<number>(0);
 
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
   const [scheduleModalState, setScheduleModalState] = useState<{
@@ -219,6 +233,9 @@ export default function App() {
 
   const playNotificationSound = useCallback(() => {
     if (!state.settings.sound_enabled) return;
+    const now = Date.now();
+    if (now - lastSoundPlayedMsRef.current < 1500) return;
+    lastSoundPlayedMsRef.current = now;
     try {
       const audio = new Audio('/sounds/notification_sound.mp3');
       audio.volume = 0.6;
@@ -320,14 +337,17 @@ export default function App() {
           0,
           0
         );
-        if (
-          nowDate >= resetTarget &&
-          lastDailyResetDateRef.current !== todayIso &&
-          nowDate.getHours() === state.settings.daily_reset_hour &&
-          nowDate.getMinutes() === state.settings.daily_reset_minute
-        ) {
+        const needsResetToday =
+          lastDailyResetDateRef.current < todayIso && nowDate >= resetTarget;
+        if (needsResetToday) {
           lastDailyResetDateRef.current = todayIso;
+          try {
+            localStorage.setItem('timefence_last_reset_v1', todayIso);
+          } catch {
+            // ignore storage failure
+          }
           notifiedThresholdsRef.current.clear();
+          delayGraceUntilRef.current = {};
           setState((prev) => {
             const nextAppUsage = { ...prev.appUsage };
             for (const k of Object.keys(nextAppUsage)) {
@@ -367,14 +387,23 @@ export default function App() {
         currentTimeStr,
       });
 
-      const newlyBlocked: { timerId: string; app: string; limit: number }[] = [];
+      const newlyBlocked: { timerId: string; app: string; limit: number; reverse: boolean }[] = [];
       const toCloseApps = new Set<string>(enforcement.blockedApps);
+      const pendingScheduledBlocks: string[] = [];
 
-      for (const appName of enforcement.blockedApps) {
-        appendActivityLog(
-          enforcement.reasonsByApp[appName] || `Blocked ${appName}`,
-          'blocked'
-        );
+      const activeFullSchedSet = new Set<string>();
+      for (const sched of state.schedules) {
+        if (
+          !sched.reverse_mode &&
+          (sched.rule_mode || 'full_block') === 'full_block' &&
+          sched.date === todayIso &&
+          sched.start_time <= currentTimeStr &&
+          currentTimeStr < sched.end_time
+        ) {
+          for (const a of resolveScheduleTargetApps(sched, state.groups)) {
+            activeFullSchedSet.add(a);
+          }
+        }
       }
 
       setState((prev) => {
@@ -445,9 +474,11 @@ export default function App() {
         }
         nextDailyHistory[todayIso] = nextSnap;
 
-        // Scheduled time-limit blocks (apps & groups)
+        // Scheduled time-limit blocks (apps & groups; non-reverse only)
+        const explicitlyBlockedApps = new Set<string>(activeFullSchedSet);
         for (const sched of prev.schedules) {
           if (
+            !sched.reverse_mode &&
             sched.rule_mode === 'time_limit' &&
             (sched.time_limit_seconds ?? 0) > 0 &&
             sched.date === todayIso &&
@@ -461,17 +492,20 @@ export default function App() {
                 nextSchedLimitUsage[usageKey]?.date === todayIso
                   ? nextSchedLimitUsage[usageKey].seconds_used
                   : 0;
-              const updated = cur + 1;
+              const updated = activeFullSchedSet.has(appName) ? cur : cur + 1;
               nextSchedLimitUsage[usageKey] = {
                 date: todayIso,
                 seconds_used: updated,
               };
               if (updated >= (sched.time_limit_seconds || 0)) {
+                explicitlyBlockedApps.add(appName);
                 toCloseApps.add(appName);
+                pendingScheduledBlocks.push(appName);
                 newlyBlocked.push({
                   timerId: usageKey,
                   app: appName,
                   limit: sched.time_limit_seconds || 0,
+                  reverse: false,
                 });
               }
             }
@@ -490,7 +524,9 @@ export default function App() {
             simulatedProcesses,
             prev.groups,
             kwConfig,
-            bgConfig
+            bgConfig,
+            true,
+            explicitlyBlockedApps
           );
           if (!shouldTick) continue;
 
@@ -518,9 +554,12 @@ export default function App() {
               ) {
                 notifiedThresholdsRef.current.add(notifyKey);
                 const minsLeft = Math.max(1, Math.ceil(remainingSec / 60));
+                const warnKey = timer.reverse_mode
+                  ? 'warning_toast_reverse'
+                  : 'warning_toast_will_block';
                 pushWarningToast(
                   targetLabel,
-                  tClean('warning_toast_will_block', {
+                  tClean(warnKey, {
                     app: targetLabel,
                     count: minsLeft,
                     unit: tClean('settings_min_unit'),
@@ -536,6 +575,7 @@ export default function App() {
               timerId: timer.id,
               app: targetLabel,
               limit: timer.limit,
+              reverse: Boolean(timer.reverse_mode),
             });
           }
         }
@@ -550,10 +590,53 @@ export default function App() {
         };
       });
 
-      if (toCloseApps.size > 0) {
+      // Apply blocking delay grace period if enabled
+      const readyToCloseApps = new Set<string>();
+      for (const appName of toCloseApps) {
+        if (state.settings.delay_enabled && state.settings.delay_duration > 0) {
+          const norm = normalizeAppKey(appName);
+          const graceUntil = delayGraceUntilRef.current[norm];
+          if (!graceUntil) {
+            const delaySec = Math.max(1, state.settings.delay_duration);
+            delayGraceUntilRef.current[norm] = nowMs + delaySec * 1000;
+            appendActivityLog(
+              `Blocking delay started for ${appName} (${delaySec}s grace)`,
+              'warning'
+            );
+            continue;
+          }
+          if (nowMs < graceUntil) {
+            continue;
+          }
+          delete delayGraceUntilRef.current[norm];
+        }
+        readyToCloseApps.add(appName);
+      }
+
+      // Clear stale delay timers for apps no longer targeted
+      for (const key of Object.keys(delayGraceUntilRef.current)) {
+        const stillBlocked = Array.from(toCloseApps).some(
+          (a) => normalizeAppKey(a) === key
+        );
+        if (!stillBlocked) {
+          delete delayGraceUntilRef.current[key];
+        }
+      }
+
+      if (readyToCloseApps.size > 0) {
+        for (const appName of readyToCloseApps) {
+          if (enforcement.reasonsByApp[appName]) {
+            appendActivityLog(enforcement.reasonsByApp[appName], 'blocked');
+          } else if (pendingScheduledBlocks.includes(appName)) {
+            appendActivityLog(
+              `Blocked ${appName} (scheduled time limit reached)`,
+              'blocked'
+            );
+          }
+        }
         setSimulatedProcesses((prev) => {
           const next = { ...prev };
-          toCloseApps.forEach((appName) => {
+          readyToCloseApps.forEach((appName) => {
             delete next[appName];
           });
           return next;
@@ -561,22 +644,24 @@ export default function App() {
       }
 
       if (newlyBlocked.length > 0) {
+        const messages: string[] = [];
         for (const item of newlyBlocked) {
           const limitStr = formatTimeDisplay(item.limit);
           appendActivityLog(
-            `Blocked ${item.app} after reaching limit of ${limitStr}.`,
+            item.reverse
+              ? `Reverse limit reached for ${item.app} (${limitStr}). Only allowed apps remain open.`
+              : `Blocked ${item.app} after reaching limit of ${limitStr}.`,
             'blocked'
           );
-          playNotificationSound();
-          showAlert(
-            tClean('app_blocked_title'),
+          messages.push(
             tClean('app_blocked_message', {
               app_name: item.app,
               limit: limitStr,
-            }),
-            'warning'
+            })
           );
         }
+        playNotificationSound();
+        showAlert(tClean('app_blocked_title'), messages.join('\n'), 'warning');
       }
     }, 1000);
 
@@ -942,26 +1027,39 @@ export default function App() {
   const handleOpenEditLimit = (timerId: string) => {
     const tm = state.timers[timerId];
     if (!tm) return;
-    const h = Math.floor(tm.limit / 3600);
-    const m = Math.floor((tm.limit % 3600) / 60);
-    const s = tm.limit % 60;
-    setActiveLimitDraft({
-      mode: 'edit',
-      editingTimerId: tm.id,
-      source: 'dashboard',
-      initialTargetType: tm.target_type === 'group' ? 'group' : 'app',
-      initialApp: tm.app,
-      initialGroupId: tm.group_id || null,
-      initialHours: String(h).padStart(2, '0'),
-      initialMinutes: String(m).padStart(2, '0'),
-      initialSeconds: String(s).padStart(2, '0'),
-      initialReverseMode: Boolean(tm.reverse_mode),
-      initialKeywordConfig: state.keywordConfigs.timers[tm.id],
-      initialBackgroundConfig: state.backgroundConfigs.timers[tm.id],
-      initialScheduleType: tm.schedule_type || 'every_day',
-      initialActiveDays: tm.active_days || [0, 1, 2, 3, 4],
-      initialSpecificDate: tm.specific_date || getTodayIsoDate(),
-    });
+    const openEditor = () => {
+      const h = Math.floor(tm.limit / 3600);
+      const m = Math.floor((tm.limit % 3600) / 60);
+      const s = tm.limit % 60;
+      setActiveLimitDraft({
+        mode: 'edit',
+        editingTimerId: tm.id,
+        source: 'dashboard',
+        initialTargetType: tm.target_type === 'group' ? 'group' : 'app',
+        initialApp: tm.app,
+        initialGroupId: tm.group_id || null,
+        initialHours: String(h).padStart(2, '0'),
+        initialMinutes: String(m).padStart(2, '0'),
+        initialSeconds: String(s).padStart(2, '0'),
+        initialReverseMode: Boolean(tm.reverse_mode),
+        initialKeywordConfig: state.keywordConfigs.timers[tm.id],
+        initialBackgroundConfig: state.backgroundConfigs.timers[tm.id],
+        initialScheduleType: tm.schedule_type || 'every_day',
+        initialActiveDays: tm.active_days || [0, 1, 2, 3, 4],
+        initialSpecificDate: tm.specific_date || getTodayIsoDate(),
+      });
+    };
+    if (state.settings.password_enabled && state.settings.hashed_password) {
+      setPasswordActionModal({
+        isOpen: true,
+        title: tClean('password_required_title'),
+        prompt: tClean('password_edit_limit_prompt'),
+        error: null,
+        onSuccess: openEditor,
+      });
+      return;
+    }
+    openEditor();
   };
 
   const handleSaveGroup = (payload: {
@@ -1222,32 +1320,35 @@ export default function App() {
   };
 
   const handleToggleSimulateProcess = (appName: string, windowTitle?: string) => {
+    const wasRunning = Boolean(simulatedProcesses[appName]);
+    const kw = !wasRunning
+      ? Object.values(state.timers)
+          .filter((tm) => tm.app === appName)
+          .map((tm) => state.keywordConfigs.timers[tm.id]?.keywords?.[0])
+          .find(Boolean)
+      : undefined;
+    const defaultTitle = windowTitle || (kw ? `${kw} - ${appName}` : appName);
+
     setSimulatedProcesses((prev) => {
       const next = { ...prev };
       if (next[appName]) {
         delete next[appName];
-        appendActivityLog(
-          `${getDisplayAppTitle(appName)} monitoring paused`,
-          'monitoring'
-        );
       } else {
-        const kw = Object.values(state.timers)
-          .filter((tm) => tm.app === appName)
-          .map((tm) => state.keywordConfigs.timers[tm.id]?.keywords?.[0])
-          .find(Boolean);
-        const defaultTitle = windowTitle || (kw ? `${kw} - ${appName}` : appName);
         next[appName] = {
           app: appName,
           windowTitle: defaultTitle,
           isForeground: true,
         };
-        appendActivityLog(
-          `${getDisplayAppTitle(appName)} monitoring started`,
-          'monitoring'
-        );
       }
       return next;
     });
+
+    appendActivityLog(
+      wasRunning
+        ? `${getDisplayAppTitle(appName)} monitoring paused`
+        : `${getDisplayAppTitle(appName)} monitoring started`,
+      'monitoring'
+    );
   };
 
   const handleClearActivities = () => {
@@ -1341,7 +1442,7 @@ export default function App() {
     );
   };
 
-  const handleImportConfig = (rawJson: string) => {
+  const handleImportConfig = (rawJson: string, preAuthenticated = false) => {
     const inspection = inspectConfigBackupPackage(rawJson);
     if (!inspection) {
       showAlert(
@@ -1349,6 +1450,16 @@ export default function App() {
         tClean('settings_backup_invalid'),
         'error'
       );
+      return;
+    }
+    if (!preAuthenticated && state.settings.password_enabled && state.settings.hashed_password) {
+      setPasswordActionModal({
+        isOpen: true,
+        title: tClean('password_required_title'),
+        prompt: tClean('password_import_prompt'),
+        error: null,
+        onSuccess: () => setBackupModalState({ mode: 'import', inspection }),
+      });
       return;
     }
     setBackupModalState({ mode: 'import', inspection });
@@ -1457,18 +1568,6 @@ export default function App() {
               }))
             }
             onSetLimit={handleSetLimit}
-            onOpenCreateAdvancedLimit={(defaultApp) =>
-              setActiveLimitDraft({
-                mode: 'create',
-                source: 'dashboard',
-                lockTarget: false,
-                initialTargetType: 'app',
-                initialApp: defaultApp || trackedAppNames[0] || '',
-                initialHours: '01',
-                initialMinutes: '00',
-                initialSeconds: '00',
-              })
-            }
             onOpenEditLimit={handleOpenEditLimit}
             onRemoveTimer={handleRemoveTimer}
             onAddCustomApp={(appName) => {
@@ -1487,9 +1586,20 @@ export default function App() {
             onOpenCreateGroup={() =>
               setGroupModalState({ isOpen: true, existingGroup: null })
             }
-            onOpenEditGroup={(grp) =>
-              setGroupModalState({ isOpen: true, existingGroup: grp })
-            }
+            onOpenEditGroup={(grp) => {
+              if (state.settings.password_enabled && state.settings.hashed_password) {
+                setPasswordActionModal({
+                  isOpen: true,
+                  title: tClean('password_required_title'),
+                  prompt: tClean('password_edit_group_prompt'),
+                  error: null,
+                  onSuccess: () =>
+                    setGroupModalState({ isOpen: true, existingGroup: grp }),
+                });
+                return;
+              }
+              setGroupModalState({ isOpen: true, existingGroup: grp });
+            }}
             onDeleteGroup={handleDeleteGroup}
             onOpenGroupLimit={(grp, existingTimerId) => {
               if (existingTimerId) {
@@ -1538,12 +1648,26 @@ export default function App() {
                 existingSchedule: null,
               })
             }
-            onEditScheduleClick={(schedule) =>
+            onEditScheduleClick={(schedule) => {
+              if (state.settings.password_enabled && state.settings.hashed_password) {
+                setPasswordActionModal({
+                  isOpen: true,
+                  title: tClean('password_required_title'),
+                  prompt: tClean('password_schedule_prompt'),
+                  error: null,
+                  onSuccess: () =>
+                    setScheduleModalState({
+                      isOpen: true,
+                      existingSchedule: schedule,
+                    }),
+                });
+                return;
+              }
               setScheduleModalState({
                 isOpen: true,
                 existingSchedule: schedule,
-              })
-            }
+              });
+            }}
             tClean={tClean}
           />
         )}

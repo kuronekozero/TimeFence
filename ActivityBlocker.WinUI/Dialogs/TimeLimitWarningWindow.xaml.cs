@@ -26,7 +26,9 @@ public sealed partial class TimeLimitWarningWindow : Window
         ref int pvAttribute,
         int cbAttribute);
 
+    private static readonly List<TimeLimitWarningWindow> OpenToasts = new();
     private readonly DispatcherTimer _autoCloseTimer;
+    private bool _closed;
 
     public TimeLimitWarningWindow(
         string appName,
@@ -69,7 +71,21 @@ public sealed partial class TimeLimitWarningWindow : Window
             WarningHeadlineText.Text = $"{cleanName} will be blocked in {minutesRemaining} {unit}.";
         }
 
-        ConfigureBorderlessBottomRightWindow();
+        OpenToasts.Add(this);
+        while (OpenToasts.Count > 4)
+        {
+            var oldest = OpenToasts[0];
+            if (oldest != this)
+            {
+                oldest.Dismiss();
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        ConfigureBorderlessBottomRightWindow(Math.Max(0, OpenToasts.Count - 1));
 
         _autoCloseTimer = new DispatcherTimer
         {
@@ -92,7 +108,7 @@ public sealed partial class TimeLimitWarningWindow : Window
         }
     }
 
-    private void ConfigureBorderlessBottomRightWindow()
+    private void ConfigureBorderlessBottomRightWindow(int stackIndex)
     {
         var hwnd = WindowNative.GetWindowHandle(this);
         var dpi = GetDpiForWindow(hwnd);
@@ -101,6 +117,7 @@ public sealed partial class TimeLimitWarningWindow : Window
         var physicalWidth = (int)Math.Round(520 * scale);
         var physicalHeight = (int)Math.Round(184 * scale);
         var margin = (int)Math.Round(24 * scale);
+        var stackGap = (int)Math.Round(12 * scale);
 
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
@@ -124,7 +141,11 @@ public sealed partial class TimeLimitWarningWindow : Window
         var displayArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
         var workArea = displayArea.WorkArea;
         var x = workArea.X + workArea.Width - physicalWidth - margin;
-        var y = workArea.Y + workArea.Height - physicalHeight - margin;
+        var y = workArea.Y + workArea.Height - physicalHeight - margin - (stackIndex * (physicalHeight + stackGap));
+        if (y < workArea.Y + margin)
+        {
+            y = workArea.Y + margin;
+        }
         AppWindow.MoveAndResize(new RectInt32(x, y, physicalWidth, physicalHeight));
     }
 
@@ -135,7 +156,14 @@ public sealed partial class TimeLimitWarningWindow : Window
 
     private void Dismiss()
     {
+        if (_closed) return;
+        _closed = true;
         _autoCloseTimer.Stop();
+        OpenToasts.Remove(this);
+        for (var i = 0; i < OpenToasts.Count; i++)
+        {
+            OpenToasts[i].ConfigureBorderlessBottomRightWindow(i);
+        }
         Close();
     }
 }

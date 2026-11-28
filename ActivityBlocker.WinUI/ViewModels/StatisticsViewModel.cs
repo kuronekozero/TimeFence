@@ -112,10 +112,6 @@ public sealed partial class StatisticsViewModel : ObservableObject
     [ObservableProperty] private string _kpiTopSiteValueText = "—";
     [ObservableProperty] private string _kpiTopSiteSubtitleText = string.Empty;
 
-    [ObservableProperty] private string _kpiCoverageTitleText = "Rules coverage";
-    [ObservableProperty] private string _kpiCoverageValueText = "0 / 0";
-    [ObservableProperty] private string _kpiCoverageSubtitleText = string.Empty;
-
     [ObservableProperty] private string _timelineTitleText = "Daily usage over week";
     [ObservableProperty] private string _timelineHintText = "Click any day bar to inspect that day's hourly activity";
     [ObservableProperty] private string _periodRangeLabel = string.Empty;
@@ -126,7 +122,6 @@ public sealed partial class StatisticsViewModel : ObservableObject
     [ObservableProperty] private string _noSitesText = "No browser website titles captured in this period yet.";
     [ObservableProperty] private string _filterAllText = "All";
     [ObservableProperty] private string _filterProgramsText = "Programs";
-    [ObservableProperty] private string _filterBrowsersText = "Browsers";
     [ObservableProperty] private string _filterWebsitesText = "Websites";
     [ObservableProperty] private string _liveTrackingText = "Live";
     [ObservableProperty] private string? _statusBannerMessage;
@@ -152,20 +147,17 @@ public sealed partial class StatisticsViewModel : ObservableObject
 
     public bool IsFilterAll => FilterModeIndex == 0;
     public bool IsFilterPrograms => FilterModeIndex == 1;
-    public bool IsFilterBrowsers => FilterModeIndex == 2;
-    public bool IsFilterWebsites => FilterModeIndex == 3;
+    public bool IsFilterWebsites => FilterModeIndex == 2;
 
     public string FilterAllBgHex => IsFilterAll ? ActiveSegBgHex : InactiveSegBgHex;
     public string FilterAllFgHex => IsFilterAll ? ActiveSegFgHex : InactiveSegFgHex;
     public string FilterProgramsBgHex => IsFilterPrograms ? ActiveSegBgHex : InactiveSegBgHex;
     public string FilterProgramsFgHex => IsFilterPrograms ? ActiveSegFgHex : InactiveSegFgHex;
-    public string FilterBrowsersBgHex => IsFilterBrowsers ? ActiveSegBgHex : InactiveSegBgHex;
-    public string FilterBrowsersFgHex => IsFilterBrowsers ? ActiveSegFgHex : InactiveSegFgHex;
     public string FilterWebsitesBgHex => IsFilterWebsites ? ActiveSegBgHex : InactiveSegBgHex;
     public string FilterWebsitesFgHex => IsFilterWebsites ? ActiveSegFgHex : InactiveSegFgHex;
 
-    public bool ShowAppsSection => FilterModeIndex != 3;
-    public bool ShowWebsitesSection => FilterModeIndex == 0 || FilterModeIndex == 3;
+    public bool ShowAppsSection => FilterModeIndex != 2;
+    public bool ShowWebsitesSection => FilterModeIndex == 0 || FilterModeIndex == 2;
     public bool HasTimelineData => TimelineBars.Any(b => (ChartPlotHeight - b.SpacerHeight) > 0.5);
     public bool HasNoTimelineData => !HasTimelineData;
     public bool HasApps => AppRows.Count > 0;
@@ -250,10 +242,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
     public void SelectFilterPrograms() => SetFilter(1);
 
     [RelayCommand]
-    public void SelectFilterBrowsers() => SetFilter(2);
-
-    [RelayCommand]
-    public void SelectFilterWebsites() => SetFilter(3);
+    public void SelectFilterWebsites() => SetFilter(2);
 
     public void InspectDayBucket(string dateKey)
     {
@@ -311,14 +300,11 @@ public sealed partial class StatisticsViewModel : ObservableObject
         OnPropertyChanged(nameof(RangeMonthFgHex));
         OnPropertyChanged(nameof(IsFilterAll));
         OnPropertyChanged(nameof(IsFilterPrograms));
-        OnPropertyChanged(nameof(IsFilterBrowsers));
         OnPropertyChanged(nameof(IsFilterWebsites));
         OnPropertyChanged(nameof(FilterAllBgHex));
         OnPropertyChanged(nameof(FilterAllFgHex));
         OnPropertyChanged(nameof(FilterProgramsBgHex));
         OnPropertyChanged(nameof(FilterProgramsFgHex));
-        OnPropertyChanged(nameof(FilterBrowsersBgHex));
-        OnPropertyChanged(nameof(FilterBrowsersFgHex));
         OnPropertyChanged(nameof(FilterWebsitesBgHex));
         OnPropertyChanged(nameof(FilterWebsitesFgHex));
     }
@@ -344,7 +330,6 @@ public sealed partial class StatisticsViewModel : ObservableObject
         KpiTotalTitleText = _localization.GetClean("stats_kpi_total_time", "Total screen time");
         KpiTopAppTitleText = _localization.GetClean("stats_kpi_top_app", "Most used app");
         KpiTopSiteTitleText = _localization.GetClean("stats_kpi_top_site", "Top website");
-        KpiCoverageTitleText = _localization.GetClean("stats_kpi_tracked_coverage", "Rules coverage");
 
         TimelineTitleText = RangeMode switch
         {
@@ -364,7 +349,6 @@ public sealed partial class StatisticsViewModel : ObservableObject
 
         FilterAllText = _localization.GetClean("stats_filter_all", "All");
         FilterProgramsText = _localization.GetClean("stats_filter_programs", "Programs");
-        FilterBrowsersText = _localization.GetClean("stats_filter_browsers", "Browsers");
         FilterWebsitesText = _localization.GetClean("stats_filter_websites", "Websites");
         LiveTrackingText = _localization.GetClean("stats_live_badge", "Live");
     }
@@ -436,13 +420,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
                 return set;
             })
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var controlledCount = agg.Apps.Count(a => limitedApps.Contains(a.App) || scheduledApps.Contains(a.App));
-        KpiCoverageValueText = $"{controlledCount} / {agg.Apps.Count}";
         OnPropertyChanged(nameof(IsViewingLiveToday));
-        KpiCoverageSubtitleText = _localization.FormatClean(
-            "stats_kpi_peak_hour",
-            "Peak at {hour}",
-            ("hour", $"{agg.PeakHourIndex:D2}:00"));
 
         // Timeline bars
         var maxSec = agg.Timeline.Count > 0 ? agg.Timeline.Max(b => b.TotalSeconds) : 0;
@@ -512,13 +490,9 @@ public sealed partial class StatisticsViewModel : ObservableObject
         var setLimitBtnText = _localization.GetClean("stats_action_set_limit", "+ Set limit");
         var ruleActiveTag = _localization.GetClean("stats_action_kw_configured", "Rule active");
 
-        var appsFiltered = FilterModeIndex switch
-        {
-            1 => agg.Apps.Where(a => !a.IsBrowser),
-            2 => agg.Apps.Where(a => a.IsBrowser),
-            3 => Enumerable.Empty<AggregatedAppResult>(),
-            _ => agg.Apps
-        };
+        var appsFiltered = FilterModeIndex == 2
+            ? Enumerable.Empty<AggregatedAppResult>()
+            : agg.Apps;
 
         AppRows.Clear();
         foreach (var app in appsFiltered)

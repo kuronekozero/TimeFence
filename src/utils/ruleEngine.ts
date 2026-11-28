@@ -23,6 +23,10 @@ import {
 } from './formatters';
 
 export const CRITICAL_SYSTEM_PROCESSES = new Set([
+  'system',
+  'idle',
+  'registry',
+  'memory compression',
   'explorer.exe',
   'dwm.exe',
   'csrss.exe',
@@ -34,9 +38,14 @@ export const CRITICAL_SYSTEM_PROCESSES = new Set([
   'svchost.exe',
   'sihost.exe',
   'taskhostw.exe',
+  'backgroundtaskhost.exe',
+  'shellhost.exe',
   'shellexperiencehost.exe',
   'startmenuexperiencehost.exe',
   'searchhost.exe',
+  'searchapp.exe',
+  'searchui.exe',
+  'searchindexer.exe',
   'textinputhost.exe',
   'ctfmon.exe',
   'fontdrvhost.exe',
@@ -46,8 +55,122 @@ export const CRITICAL_SYSTEM_PROCESSES = new Set([
   'spoolsv.exe',
   'applicationframehost.exe',
   'systemsettings.exe',
+  'systemsettingsbroker.exe',
   'taskmgr.exe',
   'lockapp.exe',
+  'logonui.exe',
+  'dllhost.exe',
+  'wmiprvse.exe',
+  'wudfhost.exe',
+  'dashost.exe',
+  'aggregatorhost.exe',
+  'credentialuibroker.exe',
+  'useroobebroker.exe',
+  'pickerhost.exe',
+  'prevhost.exe',
+  'rundll32.exe',
+  'regsvr32.exe',
+  'msiexec.exe',
+  'tiworker.exe',
+  'trustedinstaller.exe',
+  'unins000.exe',
+  'unins001.exe',
+  'widgetservice.exe',
+  'widgets.exe',
+  'phoneexperiencehost.exe',
+  'musnotification.exe',
+  'musnotificationux.exe',
+  'mousocoreworker.exe',
+  'sppsvc.exe',
+  'securityhealthsystray.exe',
+  'securityhealthservice.exe',
+  'securityhealthhost.exe',
+  'msmpeng.exe',
+  'nissrv.exe',
+  'smartscreen.exe',
+  'werfault.exe',
+  'consentui.exe',
+  'nvcontainer.exe',
+  'rtkauduservice64.exe',
+]);
+
+export const VPN_AND_NETWORK_PROCESSES = new Set([
+  'openvpn.exe',
+  'openvpn-gui.exe',
+  'openvpnserv.exe',
+  'openvpnserv2.exe',
+  'wireguard.exe',
+  'wg.exe',
+  'amneziavpn.exe',
+  'amneziawg.exe',
+  'amneziavpn-service.exe',
+  'tailscale.exe',
+  'tailscaled.exe',
+  'tailscale-ipn.exe',
+  'zerotier-one.exe',
+  'zerotier-one_x64.exe',
+  'zerotier_desktop_ui.exe',
+  'cloudflare warp.exe',
+  'warp-svc.exe',
+  'warp-taskbar.exe',
+  'mullvad-vpn.exe',
+  'mullvad-gui.exe',
+  'mullvad-daemon.exe',
+  'protonvpn.exe',
+  'protonvpn.client.exe',
+  'protonvpnservice.exe',
+  'protonvpn-wireguard.exe',
+  'nordvpn.exe',
+  'nordvpn-service.exe',
+  'expressvpn.exe',
+  'expressvpnd.exe',
+  'surfshark.exe',
+  'surfshark-service.exe',
+  'pia-client.exe',
+  'pia-service.exe',
+  'windscribe.exe',
+  'windscribeservice.exe',
+  'cyberghost.exe',
+  'hideme.exe',
+  'adguardvpn.exe',
+  'adguardvpn-svc.exe',
+  'kasperskyvpn.exe',
+  'v2ray.exe',
+  'v2rayn.exe',
+  'xray.exe',
+  'clash.exe',
+  'clash-win64.exe',
+  'clash for windows.exe',
+  'clash-verge.exe',
+  'clash.meta.exe',
+  'mihomo.exe',
+  'mihomo-alpha.exe',
+  'sing-box.exe',
+  'nekoray.exe',
+  'nekobox.exe',
+  'nekobox_core.exe',
+  'hiddify.exe',
+  'hiddifycli.exe',
+  'outline.exe',
+  'outlineclient.exe',
+  'tun2socks.exe',
+  'proxifier.exe',
+  'privoxy.exe',
+  'shadowsocks.exe',
+  'ss-local.exe',
+  'tor.exe',
+  'vpnui.exe',
+  'vpnagent.exe',
+  'csc_ui.exe',
+  'forticlient.exe',
+  'fortitray.exe',
+  'fortisslvpndaemon.exe',
+  'pangpa.exe',
+  'pangps.exe',
+  'anyconnect.exe',
+  'strongswan.exe',
+  'rasautou.exe',
+  'rasdial.exe',
 ]);
 
 export const STEAM_CORE_PROCESSES = new Set([
@@ -61,14 +184,32 @@ export function normalizeAppKey(appName: string): string {
   return (appName || '').trim().toLowerCase();
 }
 
+export function isProtectedSystemPath(processPath?: string): boolean {
+  if (!processPath) return false;
+  const norm = processPath.trim().replace(/\//g, '\\').toLowerCase();
+  const prefixes = [
+    'c:\\windows\\system32\\',
+    'c:\\windows\\syswow64\\',
+    'c:\\windows\\systemapps\\',
+    'c:\\windows\\immersivecontrolpanel\\',
+    'c:\\windows\\winsxs\\',
+    'c:\\windows\\servicing\\',
+    'c:\\windows\\explorer.exe',
+  ];
+  return prefixes.some((p) => norm.startsWith(p) || norm === p.replace(/\\$/, ''));
+}
+
 export function isProtectedFromReverseBlock(
   appName: string,
-  protectSteamCore = true
+  protectSteamCore = true,
+  processPath?: string
 ): boolean {
   const norm = normalizeAppKey(appName);
   if (!norm) return true;
   if (isProtectedSelfApp(appName) || isProtectedSelfApp(norm)) return true;
   if (CRITICAL_SYSTEM_PROCESSES.has(norm)) return true;
+  if (VPN_AND_NETWORK_PROCESSES.has(norm)) return true;
+  if (isProtectedSystemPath(processPath)) return true;
   if (protectSteamCore && STEAM_CORE_PROCESSES.has(norm)) return true;
   return false;
 }
@@ -139,12 +280,16 @@ export function shouldIncrementTimerOnTick(
   groups: Record<string, AppGroup> | undefined,
   kwConfig: KeywordConfig | undefined,
   bgConfig: BackgroundConfig | undefined,
-  protectSteamCore = true
+  protectSteamCore = true,
+  explicitlyBlockedApps?: Set<string>
 ): boolean {
   const targetApps = resolveTimerTargetApps(timer, groups);
   if (targetApps.length === 0) return false;
 
   const targetNormSet = new Set(targetApps.map(normalizeAppKey));
+  const blockedNormSet = explicitlyBlockedApps
+    ? new Set(Array.from(explicitlyBlockedApps).map(normalizeAppKey))
+    : null;
   const runningList = Object.values(runningProcesses);
   if (runningList.length === 0) return false;
 
@@ -168,7 +313,9 @@ export function shouldIncrementTimerOnTick(
   }
 
   return runningList.some((proc) => {
-    if (!targetNormSet.has(normalizeAppKey(proc.app))) return false;
+    const norm = normalizeAppKey(proc.app);
+    if (!targetNormSet.has(norm)) return false;
+    if (blockedNormSet?.has(norm)) return false;
     const effKw = getEffectiveMemberKeywordConfig(timer, groups, kwConfig, proc.app);
     const kwOk = matchesKeywords(effKw, proc.windowTitle);
     const bgOk = Boolean(bgConfig?.enabled) || proc.isForeground;

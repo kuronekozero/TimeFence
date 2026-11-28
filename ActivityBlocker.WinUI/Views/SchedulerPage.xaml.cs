@@ -1,4 +1,5 @@
 using ActivityBlocker.Core.Models;
+using ActivityBlocker.Core.Services;
 using ActivityBlocker.WinUI.Controls;
 using ActivityBlocker.WinUI.Dialogs;
 using ActivityBlocker.WinUI.Services;
@@ -15,6 +16,7 @@ public sealed partial class SchedulerPage : Page
     private readonly MonitoringCoordinatorService _coordinator;
     private readonly IServiceProvider _services;
     private readonly ThemeService _themeService;
+    private readonly LocalizationService _localization;
 
     public SchedulerViewModel ViewModel { get; }
 
@@ -22,12 +24,14 @@ public sealed partial class SchedulerPage : Page
         SchedulerViewModel viewModel,
         MonitoringCoordinatorService coordinator,
         IServiceProvider services,
-        ThemeService themeService)
+        ThemeService themeService,
+        LocalizationService localization)
     {
         ViewModel = viewModel;
         _coordinator = coordinator;
         _services = services;
         _themeService = themeService;
+        _localization = localization;
         InitializeComponent();
 
         ViewModel.WeekScheduleUpdated += (_, _) => RenderCurrentWeek();
@@ -44,6 +48,26 @@ public sealed partial class SchedulerPage : Page
             _themeService.IsDarkMode,
             ViewModel.LimitBadgeLabel,
             _coordinator.State.Groups);
+    }
+
+    private async Task<bool> ConfirmPasswordIfEnabledAsync(string promptMessage)
+    {
+        if (!_coordinator.Settings.PasswordEnabled || string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
+        {
+            return true;
+        }
+
+        var unlock = new UnlockPromptDialog(_localization)
+        {
+            XamlRoot = XamlRoot,
+            RequestedTheme = _themeService.CurrentTheme
+        };
+        unlock.Configure(
+            _localization.GetClean("password_required_title", "Password Required"),
+            promptMessage,
+            _coordinator.Settings.HashedPassword);
+        await unlock.ShowAsync();
+        return unlock.IsAuthenticated;
     }
 
     private async void ScheduleGrid_SlotClicked(object? sender, TimeSlotClickedArgs e)
@@ -76,6 +100,12 @@ public sealed partial class SchedulerPage : Page
     private async void ScheduleGrid_BlockClicked(object? sender, ScheduleBlock block)
     {
         if (App.MainAppWindow is null) return;
+        if (!await ConfirmPasswordIfEnabledAsync(
+                _localization.GetClean("password_schedule_prompt", "Enter your password to modify or delete this schedule.")))
+        {
+            return;
+        }
+
         var dialog = _services.GetRequiredService<ScheduleEditorDialog>();
         dialog.XamlRoot = XamlRoot;
         dialog.RequestedTheme = _themeService.CurrentTheme;

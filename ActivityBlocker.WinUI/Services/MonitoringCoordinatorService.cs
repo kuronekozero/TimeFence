@@ -7,7 +7,7 @@ using Windows.Media.Playback;
 
 namespace ActivityBlocker.WinUI.Services;
 
-public sealed record TimeLimitWarningArgs(string AppName, int MinutesRemaining);
+public sealed record TimeLimitWarningArgs(string AppName, int MinutesRemaining, bool IsReverse = false);
 
 public sealed record ActiveLimitSaveRequest(
     string? ExistingTimerId,
@@ -47,6 +47,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
     private MediaPlayer? _soundPlayer;
     private DateOnly _lastDailyResetDate;
     private DateTimeOffset _lastPersistUtc = DateTimeOffset.UtcNow;
+    private DateTimeOffset _lastSoundPlayedUtc = DateTimeOffset.MinValue;
     private readonly Dictionary<string, DateTimeOffset> _lastScheduleLogUtc = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _stateLock = new();
 
@@ -895,7 +896,8 @@ public sealed class MonitoringCoordinatorService : IDisposable
                 foreground.WindowTitle,
                 foreground.Hwnd,
                 fgInfo?.ActiveUrl,
-                fgInfo?.OpenTabTitles);
+                fgInfo?.OpenTabTitles,
+                foreground.ProcessPath);
         }
 
         var allWindowsLite = allWindows.Select(w =>
@@ -907,7 +909,8 @@ public sealed class MonitoringCoordinatorService : IDisposable
                 w.WindowTitle,
                 w.Hwnd,
                 info?.ActiveUrl,
-                info?.OpenTabTitles);
+                info?.OpenTabTitles,
+                w.ProcessPath);
         }).ToList();
 
         var warningsToRaise = new List<TimeLimitWarningArgs>();
@@ -1018,7 +1021,6 @@ public sealed class MonitoringCoordinatorService : IDisposable
                 }
 
                 var isAlreadyExceeded = State.BlockedForToday.ContainsKey(timer.Id) ||
-                                        (timer.TargetType == TimerTargetType.App && State.BlockedForToday.ContainsKey(timer.AppName)) ||
                                         usage.TotalSeconds >= timer.LimitSeconds;
 
                 if (isAlreadyExceeded)
@@ -1050,9 +1052,11 @@ public sealed class MonitoringCoordinatorService : IDisposable
 
                     if (warning is not null)
                     {
-                        warningsToRaise.Add(new TimeLimitWarningArgs(label, warning.MinutesRemaining));
+                        warningsToRaise.Add(new TimeLimitWarningArgs(label, warning.MinutesRemaining, timer.ReverseMode));
                         AppendLog(
-                            $"{label} reached warning threshold ({warning.MinutesRemaining} min left)",
+                            timer.ReverseMode
+                                ? $"Reverse mode warning for {label} ({warning.MinutesRemaining} min left)"
+                                : $"{label} reached warning threshold ({warning.MinutesRemaining} min left)",
                             ActivityStatusKind.WarningShown);
                     }
 
@@ -1205,6 +1209,13 @@ public sealed class MonitoringCoordinatorService : IDisposable
     {
         try
         {
+            var now = DateTimeOffset.UtcNow;
+            if ((now - _lastSoundPlayedUtc).TotalMilliseconds < 1500)
+            {
+                return;
+            }
+            _lastSoundPlayedUtc = now;
+
             var path = Path.Combine(AppContext.BaseDirectory, "sounds", "notification_sound.mp3");
             if (!File.Exists(path)) return;
 

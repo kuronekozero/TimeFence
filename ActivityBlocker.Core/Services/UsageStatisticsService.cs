@@ -462,7 +462,8 @@ public sealed class UsageStatisticsService
         if (range == StatsRangeMode.Day)
         {
             var dayKey = anchorDate.ToString("yyyy-MM-dd");
-            dailyHistory?.TryGetValue(dayKey, out var daySnap);
+            DailyUsageSnapshot? daySnap = null;
+            dailyHistory?.TryGetValue(dayKey, out daySnap);
             var hours = daySnap?.HourlySeconds is { Length: 24 }
                 ? daySnap.HourlySeconds
                 : new double[24];

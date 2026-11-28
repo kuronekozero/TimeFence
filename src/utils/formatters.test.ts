@@ -632,6 +632,156 @@ describe('ruleEngine: groups, reverse mode, and selective v2 backup', async () =
     assert.deepEqual(merged.groups?.[grpId]?.member_rules?.['msedge.exe']?.keywords, ['youtube.com']);
     assert.equal(merged.groups?.[grpId]?.member_rules?.['msedge.exe']?.block_mode, 'keyword_only');
   });
+
+  it('protects VPN/proxy clients, modern Windows system hosts, and system directory paths from Reverse Mode', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { isProtectedSystemPath } = await import('./ruleEngine.ts');
+
+    const vpnExes = [
+      'openvpn.exe',
+      'wireguard.exe',
+      'v2rayn.exe',
+      'clash-verge.exe',
+      'tailscale.exe',
+      'warp-svc.exe',
+      'mullvad-vpn.exe',
+      'nekobox.exe',
+      'amneziavpn.exe',
+      'sing-box.exe',
+    ];
+    for (const vpn of vpnExes) {
+      assert.equal(isProtectedFromReverseBlock(vpn), true, `Expected VPN/proxy ${vpn} to be protected`);
+    }
+
+    const systemExes = [
+      'ShellHost.exe',
+      'SystemSettingsBroker.exe',
+      'msiexec.exe',
+      'TrustedInstaller.exe',
+      'CredentialUIBroker.exe',
+      'taskhostw.exe',
+    ];
+    for (const sysExe of systemExes) {
+      assert.equal(isProtectedFromReverseBlock(sysExe), true, `Expected OS process ${sysExe} to be protected`);
+    }
+
+    assert.equal(isProtectedSystemPath('C:\\Windows\\System32\\custom_helper.exe'), true);
+    assert.equal(isProtectedSystemPath('C:\\Windows\\SysWOW64\\helper.exe'), true);
+    assert.equal(isProtectedFromReverseBlock('custom_system_tool.exe', true, 'C:\\Windows\\System32\\custom_system_tool.exe'), true);
+    assert.equal(isProtectedFromReverseBlock('Discord.exe', true, 'C:\\Users\\Demo\\AppData\\Local\\Discord\\Discord.exe'), false);
+
+    // Check translation parity across all 8 language files and public mirror
+    const enPath = path.resolve(process.cwd(), 'languages/en.json');
+    const enJson = JSON.parse(fs.readFileSync(enPath, 'utf8'));
+    const enKeys = Object.keys(enJson);
+    const requiredNewKeys = [
+      'warning_toast_reverse',
+      'password_edit_limit_prompt',
+      'password_edit_group_prompt',
+      'password_schedule_prompt',
+      'password_exit_prompt',
+      'password_import_prompt',
+      'password_protection_setting_prompt',
+      'password_show',
+      'password_hide',
+      'activities_sim_launch',
+      'activities_sim_stop',
+      'backup_one_profile',
+      'backup_days_count',
+    ];
+    for (const k of requiredNewKeys) {
+      assert.ok(k in enJson, `Missing required key in en.json: ${k}`);
+    }
+
+    for (const lang of ['en', 'ru', 'es', 'fr', 'ge', 'pt', 'jp', 'ch']) {
+      const langData = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), `languages/${lang}.json`), 'utf8'));
+      const pubData = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), `public/languages/${lang}.json`), 'utf8'));
+      for (const k of enKeys) {
+        assert.ok(k in langData, `Missing key ${k} in languages/${lang}.json`);
+        assert.equal(langData[k], pubData[k], `Mismatch between languages/${lang}.json and public/languages/${lang}.json for ${k}`);
+      }
+    }
+  });
+
+  it('isolates multiple keyword timers on the same browser and avoids double-counting explicitly blocked apps', () => {
+    const state = createFallbackInitialState();
+    state.schedules = [];
+    state.timers = {
+      'chrome-yt': {
+        id: 'chrome-yt',
+        app: 'chrome.exe',
+        target_type: 'app',
+        limit: 600,
+        usage_offset: 0,
+        name: 'Chrome YT',
+        schedule_type: 'every_day',
+        active_days: [],
+        specific_date: null,
+      },
+      'chrome-reddit': {
+        id: 'chrome-reddit',
+        app: 'chrome.exe',
+        target_type: 'app',
+        limit: 600,
+        usage_offset: 0,
+        name: 'Chrome Reddit',
+        schedule_type: 'every_day',
+        active_days: [],
+        specific_date: null,
+      },
+    };
+    state.keywordConfigs = {
+      apps: {},
+      timers: {
+        'chrome-yt': {
+          enabled: true,
+          keywords: ['youtube.com'],
+          case_sensitive: false,
+          block_mode: 'keyword_only',
+          reverse_keywords: false,
+        },
+        'chrome-reddit': {
+          enabled: true,
+          keywords: ['reddit.com'],
+          case_sensitive: false,
+          block_mode: 'keyword_only',
+          reverse_keywords: false,
+        },
+      },
+    };
+    state.timerUsage = {
+      'chrome-yt': { total_seconds: 600, last_update: 0 },
+      'chrome-reddit': { total_seconds: 120, last_update: 0 },
+    };
+    state.blockedForToday = {
+      'chrome-yt': '2026-11-28',
+    };
+
+    // Watching reddit should NOT be blocked just because chrome-yt reached its limit
+    const redditEval = evaluateEnforcement({
+      runningProcesses: {
+        'chrome.exe': { app: 'chrome.exe', windowTitle: 'reddit.com - Google Chrome', isForeground: true },
+      },
+      state,
+      nowDate: new Date('2026-11-28T12:00:00'),
+      todayIso: '2026-11-28',
+      currentTimeStr: '12:00',
+    });
+    assert.equal(redditEval.blockedApps.has('chrome.exe'), false);
+
+    // Explicitly blocked apps skip normal timer tick increments
+    assert.equal(
+      shouldIncrementTimerOnTick(
+        state.timers['chrome-reddit'],
+        { 'chrome.exe': { app: 'chrome.exe', windowTitle: 'reddit.com - Google Chrome', isForeground: true } },
+        state.groups,
+        state.keywordConfigs.timers['chrome-reddit'],
+        { enabled: false },
+        true,
+        new Set(['chrome.exe'])
+      ),
+      false
+    );
+  });
 });
-
-

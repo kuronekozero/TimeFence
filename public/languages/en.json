@@ -634,5 +634,18 @@
     "stats_websites_heading": "Websites (from browser titles)",
     "group_member_keywords_btn": "Keywords",
     "group_member_rule_summary": "{count} kw",
-    "group_keywords_managed_note": "Keyword rules for groups are configured per application inside Edit group."
+    "group_keywords_managed_note": "Keyword rules for groups are configured per application inside Edit group.",
+    "warning_toast_reverse": "Reverse mode activates in {count} {unit} (only {app} allowed).",
+    "password_edit_limit_prompt": "Enter your password to modify this active limit.",
+    "password_edit_group_prompt": "Enter your password to modify this application group.",
+    "password_schedule_prompt": "Enter your password to modify or delete this schedule.",
+    "password_exit_prompt": "Enter your password to exit TimeFence.",
+    "password_import_prompt": "Enter your current password to import configuration settings.",
+    "password_protection_setting_prompt": "Enter your current password to modify security or protection settings.",
+    "password_show": "Show",
+    "password_hide": "Hide",
+    "activities_sim_launch": "Launch app",
+    "activities_sim_stop": "Stop app",
+    "backup_one_profile": "1 profile",
+    "backup_days_count": "{count} days"
 }

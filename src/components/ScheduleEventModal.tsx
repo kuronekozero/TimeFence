@@ -105,7 +105,11 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
       setDate(existingSchedule.date);
       setStartTime(existingSchedule.start_time);
       setEndTime(existingSchedule.end_time);
-      setRuleMode(existingSchedule.rule_mode || 'full_block');
+      setRuleMode(
+        existingSchedule.reverse_mode
+          ? 'full_block'
+          : existingSchedule.rule_mode || 'full_block'
+      );
       const total = existingSchedule.time_limit_seconds || 1800;
       setLimitHours(String(Math.floor(total / 3600)).padStart(2, '0'));
       setLimitMinutes(String(Math.floor((total % 3600) / 60)).padStart(2, '0'));
@@ -214,8 +218,9 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
       return;
     }
 
+    const effectiveRuleMode: ScheduleRuleMode = reverseMode ? 'full_block' : ruleMode;
     let limitTotalSeconds = 0;
-    if (ruleMode === 'time_limit') {
+    if (effectiveRuleMode === 'time_limit') {
       if (
         !/^\d+$/.test(limitHours.trim()) ||
         !/^\d+$/.test(limitMinutes.trim()) ||
@@ -267,7 +272,7 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
       date,
       startTime: normStart,
       endTime: normEnd,
-      ruleMode,
+      ruleMode: effectiveRuleMode,
       timeLimitSeconds: limitTotalSeconds,
       isRecurring,
       repeatEveryday,
@@ -494,76 +499,80 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
 
           {/* Rule Type: Full block vs Time limit */}
           <div className="bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] p-4 space-y-3">
-            <div className="text-[11px] font-bold uppercase tracking-[0.6px] text-[#667085] dark:text-[#94A3B8]">
-              {tClean('scheduler_rule_mode_label')}
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="scheduleRuleMode"
-                  checked={ruleMode === 'full_block'}
-                  onChange={() => setRuleMode('full_block')}
-                  className="w-4 h-4 accent-[#2563EB] cursor-pointer"
-                />
-                <span className="text-[13px] font-medium text-[#344054] dark:text-[#E2E8F0]">
-                  {tClean('scheduler_mode_full_block')}
-                </span>
-              </label>
-
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="scheduleRuleMode"
-                  checked={ruleMode === 'time_limit'}
-                  onChange={() => setRuleMode('time_limit')}
-                  className="w-4 h-4 accent-[#2563EB] cursor-pointer"
-                />
-                <span className="text-[13px] font-medium text-[#344054] dark:text-[#E2E8F0]">
-                  {tClean('scheduler_mode_time_limit')}
-                </span>
-              </label>
-            </div>
-
-            {ruleMode === 'time_limit' && (
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <span className="text-[12px] font-semibold text-[#667085] dark:text-[#94A3B8]">
-                  {tClean('scheduler_time_limit_label')}:
-                </span>
-                <div className="flex items-center gap-1.5 bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[8px] px-3 h-9">
-                  <input
-                    aria-label="Scheduled limit hours"
-                    type="text"
-                    inputMode="numeric"
-                    value={limitHours}
-                    onChange={(e) => setLimitHours(e.target.value)}
-                    className="w-8 bg-transparent text-center text-[14px] font-bold text-[#182230] dark:text-[#F1F5F9] focus:outline-none"
-                  />
-                  <span className="text-[#98A2B3]">:</span>
-                  <input
-                    aria-label="Scheduled limit minutes"
-                    type="text"
-                    inputMode="numeric"
-                    value={limitMinutes}
-                    onChange={(e) => setLimitMinutes(e.target.value)}
-                    className="w-8 bg-transparent text-center text-[14px] font-bold text-[#182230] dark:text-[#F1F5F9] focus:outline-none"
-                  />
-                  <span className="text-[#98A2B3]">:</span>
-                  <input
-                    aria-label="Scheduled limit seconds"
-                    type="text"
-                    inputMode="numeric"
-                    value={limitSeconds}
-                    onChange={(e) => setLimitSeconds(e.target.value)}
-                    className="w-8 bg-transparent text-center text-[14px] font-bold text-[#182230] dark:text-[#F1F5F9] focus:outline-none"
-                  />
+            {!reverseMode && (
+              <>
+                <div className="text-[11px] font-bold uppercase tracking-[0.6px] text-[#667085] dark:text-[#94A3B8]">
+                  {tClean('scheduler_rule_mode_label')}
                 </div>
-              </div>
+
+                <div className="flex flex-wrap gap-3">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="scheduleRuleMode"
+                      checked={ruleMode === 'full_block'}
+                      onChange={() => setRuleMode('full_block')}
+                      className="w-4 h-4 accent-[#2563EB] cursor-pointer"
+                    />
+                    <span className="text-[13px] font-medium text-[#344054] dark:text-[#E2E8F0]">
+                      {tClean('scheduler_mode_full_block')}
+                    </span>
+                  </label>
+
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="scheduleRuleMode"
+                      checked={ruleMode === 'time_limit'}
+                      onChange={() => setRuleMode('time_limit')}
+                      className="w-4 h-4 accent-[#2563EB] cursor-pointer"
+                    />
+                    <span className="text-[13px] font-medium text-[#344054] dark:text-[#E2E8F0]">
+                      {tClean('scheduler_mode_time_limit')}
+                    </span>
+                  </label>
+                </div>
+
+                {ruleMode === 'time_limit' && (
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <span className="text-[12px] font-semibold text-[#667085] dark:text-[#94A3B8]">
+                      {tClean('scheduler_time_limit_label')}:
+                    </span>
+                    <div className="flex items-center gap-1.5 bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[8px] px-3 h-9">
+                      <input
+                        aria-label="Scheduled limit hours"
+                        type="text"
+                        inputMode="numeric"
+                        value={limitHours}
+                        onChange={(e) => setLimitHours(e.target.value)}
+                        className="w-8 bg-transparent text-center text-[14px] font-bold text-[#182230] dark:text-[#F1F5F9] focus:outline-none"
+                      />
+                      <span className="text-[#98A2B3]">:</span>
+                      <input
+                        aria-label="Scheduled limit minutes"
+                        type="text"
+                        inputMode="numeric"
+                        value={limitMinutes}
+                        onChange={(e) => setLimitMinutes(e.target.value)}
+                        className="w-8 bg-transparent text-center text-[14px] font-bold text-[#182230] dark:text-[#F1F5F9] focus:outline-none"
+                      />
+                      <span className="text-[#98A2B3]">:</span>
+                      <input
+                        aria-label="Scheduled limit seconds"
+                        type="text"
+                        inputMode="numeric"
+                        value={limitSeconds}
+                        onChange={(e) => setLimitSeconds(e.target.value)}
+                        className="w-8 bg-transparent text-center text-[14px] font-bold text-[#182230] dark:text-[#F1F5F9] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+              </>
             )}
 
             <div
-              className={`pt-2.5 mt-2 border-t border-[#E4E7EC] dark:border-[#334155] ${
+              className={`${!reverseMode ? 'pt-2.5 mt-2 border-t border-[#E4E7EC] dark:border-[#334155]' : ''} ${
                 reverseMode ? 'bg-[#FFFBEB] dark:bg-[#451A03]/45 p-2.5 rounded-[7px]' : ''
               }`}
             >
@@ -571,7 +580,13 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                 <input
                   type="checkbox"
                   checked={reverseMode}
-                  onChange={(e) => setReverseMode(e.target.checked)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setReverseMode(checked);
+                    if (checked) {
+                      setRuleMode('full_block');
+                    }
+                  }}
                   className="w-4 h-4 mt-0.5 rounded accent-[#D97706] cursor-pointer"
                 />
                 <div>

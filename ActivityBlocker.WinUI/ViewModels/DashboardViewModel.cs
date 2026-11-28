@@ -29,6 +29,8 @@ public sealed partial class ActiveLimitRowViewModel : ObservableObject
     [ObservableProperty] private string _removeButtonLabel = "Remove";
     [ObservableProperty] private bool _isBlocked;
     [ObservableProperty] private bool _hasStatusBadge;
+    [ObservableProperty] private string _keywordsDisplayText = string.Empty;
+    [ObservableProperty] private bool _hasKeywordsDisplay;
 }
 
 public sealed partial class AppGroupCardViewModel : ObservableObject
@@ -92,7 +94,6 @@ public sealed partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private string _pageTitleText = "Dashboard";
     [ObservableProperty] private string _pageSubtitleText = "Set a time budget and active schedule for each application.";
     [ObservableProperty] private string _addCardEyebrowText = "ADD AN APPLICATION LIMIT";
-    [ObservableProperty] private string _advancedLimitButtonText = "Advanced / Reverse / Group limit";
     [ObservableProperty] private string _applicationLabelText = "Application";
     [ObservableProperty] private string _appPlaceholderText = "Select an application...";
     [ObservableProperty] private string _browseButtonText = "Browse for .exe";
@@ -171,7 +172,6 @@ public sealed partial class DashboardViewModel : ObservableObject
         PageTitleText = _localization.GetClean("nav_dashboard", "Dashboard");
         PageSubtitleText = _localization.GetClean("dashboard_subtitle", "Set a time budget and active schedule for each application.");
         AddCardEyebrowText = _localization.GetClean("dashboard_add_card_title", "ADD AN APPLICATION LIMIT");
-        AdvancedLimitButtonText = _localization.GetClean("dashboard_advanced_limit_btn", "Group / Reverse limit...");
         ApplicationLabelText = _localization.GetClean("dashboard_app_label", "Application");
         AppPlaceholderText = _localization.GetClean("dropdown_placeholder", "Select an application...");
         BrowseButtonText = _localization.GetClean("browse_button", "Browse for .exe");
@@ -398,7 +398,6 @@ public sealed partial class DashboardViewModel : ObservableObject
         var isExpired = _scheduleEvaluator.IsTimerExpired(timer, today);
         var isBlocked = isActiveToday &&
                         (_coordinator.State.BlockedForToday.ContainsKey(timer.Id) ||
-                         (timer.TargetType == TimerTargetType.App && _coordinator.State.BlockedForToday.ContainsKey(timer.AppName)) ||
                          usedSec >= limitSec);
 
         _coordinator.State.KeywordRulesByTimer.TryGetValue(timer.Id, out var kwRule);
@@ -417,8 +416,15 @@ public sealed partial class DashboardViewModel : ObservableObject
                 : $"{scheduleSummary} · {previewMembers}";
         }
 
-        row.SubtitleText = hasRules && kwRule?.Keywords is { Count: > 0 }
-            ? $"{scheduleSummary} · {string.Join(", ", kwRule.Keywords.Take(3))}"
+        var activeKeywords = kwRule?.Enabled == true
+            ? kwRule.Keywords.Select(k => k.Trim()).Where(k => !string.IsNullOrEmpty(k)).ToList()
+            : new List<string>();
+        var hasKeywords = activeKeywords.Count > 0;
+
+        row.HasKeywordsDisplay = hasKeywords;
+        row.KeywordsDisplayText = hasKeywords ? string.Join(", ", activeKeywords) : string.Empty;
+        row.SubtitleText = hasKeywords
+            ? $"{scheduleSummary} · {activeKeywords.Count} kw"
             : scheduleSummary;
 
         row.TargetBadgeText = timer.TargetType == TimerTargetType.Group

@@ -218,7 +218,9 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                   : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white'
               }`}
             >
-              {simulatedProcesses[simApp] ? 'Stop app' : 'Launch app'}
+              {simulatedProcesses[simApp]
+                ? tClean('activities_sim_stop')
+                : tClean('activities_sim_launch')}
             </button>
           </div>
         </div>

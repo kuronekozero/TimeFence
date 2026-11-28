@@ -32,11 +32,13 @@ public sealed class KeywordMatcherService
         "fontdrvhost.exe",
         "dwm.exe",
         "explorer.exe",
+        "ShellHost.exe",
         "ShellExperienceHost.exe",
         "StartMenuExperienceHost.exe",
         "SearchHost.exe",
         "SearchApp.exe",
         "SearchUI.exe",
+        "SearchIndexer.exe",
         "TextInputHost.exe",
         "ctfmon.exe",
         "conhost.exe",
@@ -45,22 +47,129 @@ public sealed class KeywordMatcherService
         "RuntimeBroker.exe",
         "ApplicationFrameHost.exe",
         "SystemSettings.exe",
+        "SystemSettingsBroker.exe",
         "LockApp.exe",
         "LogonUI.exe",
         "dllhost.exe",
+        "taskhostw.exe",
+        "backgroundTaskHost.exe",
         "WmiPrvSE.exe",
+        "WUDFHost.exe",
+        "dasHost.exe",
+        "AggregatorHost.exe",
+        "CredentialUIBroker.exe",
+        "UserOOBEBroker.exe",
+        "PickerHost.exe",
+        "prevhost.exe",
+        "rundll32.exe",
+        "regsvr32.exe",
+        "msiexec.exe",
+        "TiWorker.exe",
+        "TrustedInstaller.exe",
+        "unins000.exe",
+        "unins001.exe",
+        "WidgetService.exe",
+        "Widgets.exe",
+        "PhoneExperienceHost.exe",
+        "MusNotification.exe",
+        "MusNotificationUx.exe",
+        "MoUsoCoreWorker.exe",
+        "sppsvc.exe",
         "taskmgr.exe",
         "SecurityHealthSystray.exe",
         "SecurityHealthService.exe",
+        "SecurityHealthHost.exe",
         "MsMpEng.exe",
+        "NisSrv.exe",
         "smartscreen.exe",
         "WerFault.exe",
-        "ConsentUI.exe"
+        "ConsentUI.exe",
+        "nvcontainer.exe",
+        "RtkAudUService64.exe"
+    };
+
+    public static readonly HashSet<string> VpnAndNetworkProcessNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "openvpn.exe",
+        "openvpn-gui.exe",
+        "openvpnserv.exe",
+        "openvpnserv2.exe",
+        "wireguard.exe",
+        "wg.exe",
+        "amneziavpn.exe",
+        "amneziawg.exe",
+        "amneziavpn-service.exe",
+        "tailscale.exe",
+        "tailscaled.exe",
+        "tailscale-ipn.exe",
+        "zerotier-one.exe",
+        "zerotier-one_x64.exe",
+        "zerotier_desktop_ui.exe",
+        "cloudflare warp.exe",
+        "warp-svc.exe",
+        "warp-taskbar.exe",
+        "mullvad-vpn.exe",
+        "mullvad-gui.exe",
+        "mullvad-daemon.exe",
+        "protonvpn.exe",
+        "protonvpn.client.exe",
+        "protonvpnservice.exe",
+        "protonvpn-wireguard.exe",
+        "nordvpn.exe",
+        "nordvpn-service.exe",
+        "expressvpn.exe",
+        "expressvpnd.exe",
+        "surfshark.exe",
+        "surfshark-service.exe",
+        "pia-client.exe",
+        "pia-service.exe",
+        "windscribe.exe",
+        "windscribeservice.exe",
+        "cyberghost.exe",
+        "hideme.exe",
+        "adguardvpn.exe",
+        "adguardvpn-svc.exe",
+        "kasperskyvpn.exe",
+        "v2ray.exe",
+        "v2rayn.exe",
+        "xray.exe",
+        "clash.exe",
+        "clash-win64.exe",
+        "clash for windows.exe",
+        "clash-verge.exe",
+        "clash.meta.exe",
+        "mihomo.exe",
+        "mihomo-alpha.exe",
+        "sing-box.exe",
+        "nekoray.exe",
+        "nekobox.exe",
+        "nekobox_core.exe",
+        "hiddify.exe",
+        "hiddifycli.exe",
+        "outline.exe",
+        "outlineclient.exe",
+        "tun2socks.exe",
+        "proxifier.exe",
+        "privoxy.exe",
+        "shadowsocks.exe",
+        "ss-local.exe",
+        "tor.exe",
+        "vpnui.exe",
+        "vpnagent.exe",
+        "csc_ui.exe",
+        "forticlient.exe",
+        "fortitray.exe",
+        "fortisslvpndaemon.exe",
+        "pangpa.exe",
+        "pangps.exe",
+        "anyconnect.exe",
+        "strongswan.exe",
+        "rasautou.exe",
+        "rasdial.exe"
     };
 
     public static readonly HashSet<string> SteamCoreProcessNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        "steam.exe",
         "steamwebhelper.exe",
         "steamservice.exe",
         "GameOverlayUI.exe"
@@ -72,14 +181,65 @@ public sealed class KeywordMatcherService
         return ProtectedSelfProgramNames.Contains(Path.GetFileName(appName.Trim()));
     }
 
-    public bool IsProtectedFromReverseBlock(string appName, bool protectSteamCore = true)
+    public static bool IsProtectedSystemDirectoryPath(string? processPath)
     {
-        if (string.IsNullOrWhiteSpace(appName)) return true;
-        var file = Path.GetFileName(appName.Trim());
-        if (ProtectedSelfProgramNames.Contains(file) || CriticalSystemProcessNames.Contains(file))
+        if (string.IsNullOrWhiteSpace(processPath)) return false;
+        var normalized = processPath.Trim().Replace('/', '\\');
+
+        var appBase = AppContext.BaseDirectory.Trim().Replace('/', '\\').TrimEnd('\\');
+        if (!string.IsNullOrEmpty(appBase) &&
+            normalized.StartsWith(appBase + "\\", StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
+
+        var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows).Replace('/', '\\').TrimEnd('\\');
+        var systemPrefixes = new List<string>
+        {
+            @"C:\Windows\System32\",
+            @"C:\Windows\SysWOW64\",
+            @"C:\Windows\SystemApps\",
+            @"C:\Windows\ImmersiveControlPanel\",
+            @"C:\Windows\WinSxS\",
+            @"C:\Windows\servicing\",
+            @"C:\Windows\explorer.exe"
+        };
+
+        if (!string.IsNullOrEmpty(winDir))
+        {
+            systemPrefixes.Add(winDir + @"\System32\");
+            systemPrefixes.Add(winDir + @"\SysWOW64\");
+            systemPrefixes.Add(winDir + @"\SystemApps\");
+            systemPrefixes.Add(winDir + @"\ImmersiveControlPanel\");
+            systemPrefixes.Add(winDir + @"\WinSxS\");
+            systemPrefixes.Add(winDir + @"\servicing\");
+            systemPrefixes.Add(winDir + @"\explorer.exe");
+        }
+
+        return systemPrefixes.Any(prefix =>
+            normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(normalized, prefix.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase));
+    }
+
+    public bool IsProtectedFromReverseBlock(string appName, bool protectSteamCore = true) =>
+        IsProtectedFromReverseBlock(appName, protectSteamCore, processPath: null);
+
+    public bool IsProtectedFromReverseBlock(string appName, bool protectSteamCore, string? processPath)
+    {
+        if (string.IsNullOrWhiteSpace(appName)) return true;
+        var file = Path.GetFileName(appName.Trim());
+        if (ProtectedSelfProgramNames.Contains(file) ||
+            CriticalSystemProcessNames.Contains(file) ||
+            VpnAndNetworkProcessNames.Contains(file))
+        {
+            return true;
+        }
+
+        if (IsProtectedSystemDirectoryPath(processPath))
+        {
+            return true;
+        }
+
         return protectSteamCore && SteamCoreProcessNames.Contains(file);
     }
 

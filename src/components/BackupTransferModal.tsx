@@ -90,9 +90,9 @@ export const BackupTransferModal: React.FC<BackupTransferModalProps> = ({
       label: tClean('backup_cat_settings'),
       detail: isImport
         ? inspection?.hasSettings
-          ? '1 profile'
+          ? tClean('backup_one_profile')
           : tClean('backup_empty_tag')
-        : '1 profile',
+        : tClean('backup_one_profile'),
       available: !isImport || Boolean(inspection?.hasSettings),
     },
     {
@@ -126,7 +126,7 @@ export const BackupTransferModal: React.FC<BackupTransferModalProps> = ({
         ? inspection && inspection.historyDaysCount > 0
           ? `${inspection.historyDaysCount}d (${inspection.historyEarliestDate} → ${inspection.historyLatestDate})`
           : tClean('backup_empty_tag')
-        : `${curHistoryDays} days`,
+        : tClean('backup_days_count', { count: curHistoryDays }),
       available: !isImport || (inspection?.historyDaysCount ?? 0) > 0,
     },
   ];

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 interface PasswordModalProps {
   isOpen: boolean;
@@ -23,6 +23,13 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
 }) => {
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setPassword('');
+      setVisible(false);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -68,7 +75,7 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
               onClick={() => setVisible((v) => !v)}
               className="text-[#667085] dark:text-[#94A3B8] hover:text-[#182230] dark:hover:text-[#F1F5F9] text-[13px] font-semibold cursor-pointer"
             >
-              {visible ? 'Hide' : 'Show'}
+              {visible ? tClean('password_hide') : tClean('password_show')}
             </button>
           </div>
 

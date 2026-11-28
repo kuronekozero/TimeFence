@@ -51,7 +51,7 @@ const CATEGORY_KEYS: Record<AppCategory, string> = {
   other: 'stats_cat_other',
 };
 
-type BreakdownFilter = 'all' | 'programs' | 'browsers' | 'websites';
+type BreakdownFilter = 'all' | 'programs' | 'websites';
 
 export const StatisticsView: React.FC<StatisticsViewProps> = ({
   dailyHistory,
@@ -129,19 +129,7 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
     return set;
   }, [keywordConfigs, groups]);
 
-  const controlledAppsCount = useMemo(
-    () =>
-      stats.apps.filter(
-        (a) =>
-          limitedAppsSet.has(a.app.toLowerCase()) ||
-          scheduledAppsSet.has(a.app.toLowerCase())
-      ).length,
-    [stats.apps, limitedAppsSet, scheduledAppsSet]
-  );
-
   const filteredApps = useMemo(() => {
-    if (filterMode === 'programs') return stats.apps.filter((a) => !a.isBrowser);
-    if (filterMode === 'browsers') return stats.apps.filter((a) => a.isBrowser);
     if (filterMode === 'websites') return [];
     return stats.apps;
   }, [stats.apps, filterMode]);
@@ -209,7 +197,6 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
 
   const topApp = stats.apps[0];
   const topSite = stats.websites[0];
-  const peakHourLabel = `${String(stats.peakHourIndex).padStart(2, '0')}:00`;
 
   const handleInspectBucket = (dateIso: string) => {
     setAnchorDateIso(dateIso);
@@ -301,8 +288,8 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
         </div>
       </div>
 
-      {/* 4 Summary Metrics Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-5 shrink-0">
+      {/* 3 Summary Metrics Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5 shrink-0">
         <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[10px] px-4 py-3.5">
           <div className="text-[12px] font-medium text-[#667085] dark:text-[#94A3B8]">
             {tClean('stats_kpi_total_time')}
@@ -360,22 +347,6 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
                   browser: getDisplayAppTitle(topSite.browser),
                 })}`
               : tClean('stats_kpi_no_data')}
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[10px] px-4 py-3.5">
-          <div className="text-[12px] font-medium text-[#667085] dark:text-[#94A3B8]">
-            {tClean('stats_kpi_tracked_coverage')}
-          </div>
-          <div className="mt-1 text-[22px] font-bold text-[#2563EB] dark:text-[#60A5FA] tabular-nums">
-            {controlledAppsCount} / {stats.apps.length}
-          </div>
-          <div className="mt-1 text-[12px] text-[#667085] dark:text-[#94A3B8] tabular-nums">
-            {tClean('stats_apps_limited_ratio', {
-              limited: controlledAppsCount,
-              total: stats.apps.length,
-            })}{' '}
-            · {tClean('stats_kpi_peak_hour', { hour: peakHourLabel })}
           </div>
         </div>
       </div>
@@ -571,7 +542,6 @@ export const StatisticsView: React.FC<StatisticsViewProps> = ({
             [
               ['all', 'stats_filter_all'],
               ['programs', 'stats_filter_programs'],
-              ['browsers', 'stats_filter_browsers'],
               ['websites', 'stats_filter_websites'],
             ] as const
           ).map(([mode, labelKey]) => (

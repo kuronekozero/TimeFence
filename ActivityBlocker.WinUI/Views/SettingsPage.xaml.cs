@@ -69,9 +69,35 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private async Task<bool> ConfirmPasswordIfEnabledAsync(string promptMessage)
+    {
+        if (!_coordinator.Settings.PasswordEnabled || string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
+        {
+            return true;
+        }
+
+        var unlock = new UnlockPromptDialog(_localization)
+        {
+            XamlRoot = XamlRoot,
+            RequestedTheme = _themeService.CurrentTheme
+        };
+        unlock.Configure(
+            _localization.GetClean("password_required_title", "Password Required"),
+            promptMessage,
+            _coordinator.Settings.HashedPassword);
+        await unlock.ShowAsync();
+        return unlock.IsAuthenticated;
+    }
+
     private async void ImportConfigButton_Click(object sender, RoutedEventArgs e)
     {
         if (App.MainAppWindow is null) return;
+        if (!await ConfirmPasswordIfEnabledAsync(
+                _localization.GetClean("password_import_prompt", "Enter your current password to import configuration settings.")))
+        {
+            return;
+        }
+
         var picker = new FileOpenPicker();
         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
         picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
@@ -100,23 +126,20 @@ public sealed partial class SettingsPage : Page
 
     private async void SaveSettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_coordinator.Settings.PasswordEnabled &&
-            !ViewModel.PasswordEnabled &&
-            !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
+        if (ViewModel.RequiresPasswordConfirmationToSave())
         {
-            var unlock = new UnlockPromptDialog(_localization)
+            var promptKey = ViewModel.PasswordEnabled
+                ? "password_protection_setting_prompt"
+                : "disable_password_prompt";
+            var fallback = ViewModel.PasswordEnabled
+                ? "Enter your current password to modify security or protection settings."
+                : "Enter your current password to disable protection.";
+            if (!await ConfirmPasswordIfEnabledAsync(_localization.GetClean(promptKey, fallback)))
             {
-                XamlRoot = XamlRoot,
-                RequestedTheme = _themeService.CurrentTheme
-            };
-            unlock.Configure(
-                _localization.GetClean("password_required_title", "Password Required"),
-                _localization.GetClean("disable_password_prompt", "Enter your current password to disable protection."),
-                _coordinator.Settings.HashedPassword);
-            await unlock.ShowAsync();
-            if (!unlock.IsAuthenticated)
-            {
-                ViewModel.PasswordEnabled = true;
+                if (!ViewModel.PasswordEnabled)
+                {
+                    ViewModel.PasswordEnabled = true;
+                }
                 return;
             }
         }

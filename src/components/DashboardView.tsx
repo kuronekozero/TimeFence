@@ -43,7 +43,6 @@ interface DashboardViewProps {
     activeDays: number[],
     specificDate: string
   ) => boolean;
-  onOpenCreateAdvancedLimit: (defaultApp?: string) => void;
   onOpenEditLimit: (timerId: string) => void;
   onRemoveTimer: (timerId: string) => void;
   onAddCustomApp: (appName: string) => void;
@@ -81,7 +80,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   includePreviousUsage,
   onToggleIncludePreviousUsage,
   onSetLimit,
-  onOpenCreateAdvancedLimit,
   onOpenEditLimit,
   onRemoveTimer,
   onAddCustomApp,
@@ -276,17 +274,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Add an Application Limit Card */}
       <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[12px] p-5 mb-5 shrink-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
-          <div className="text-[12px] font-bold uppercase tracking-[1.1px] text-[#667085] dark:text-[#94A3B8]">
-            {tClean('dashboard_add_card_title')}
-          </div>
-          <button
-            type="button"
-            onClick={() => onOpenCreateAdvancedLimit(displaySelectApp)}
-            className="px-3 h-7 rounded-[7px] bg-[#EFF6FF] dark:bg-[#1E3A8A]/50 border border-[#BFD3FF] dark:border-[#3B82F6]/40 text-[#2563EB] dark:text-[#93C5FD] hover:bg-[#DBEAFE] dark:hover:bg-[#1E3A8A]/70 font-semibold text-[12px] cursor-pointer transition-colors"
-          >
-            {tClean('dashboard_advanced_limit_btn')}
-          </button>
+        <div className="text-[12px] font-bold uppercase tracking-[1.1px] text-[#667085] dark:text-[#94A3B8] mb-3.5">
+          {tClean('dashboard_add_card_title')}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_1.35fr_0.9fr] gap-5 items-start">
@@ -721,7 +710,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             const expired = isTimerExpired(timer, nowDate);
             const kwConfig = keywordConfigs[timer.id];
             const bgConfig = backgroundConfigs[timer.id];
-            const kwCount = kwConfig?.enabled ? kwConfig.keywords.length : 0;
+            const activeKeywords =
+              kwConfig?.enabled && kwConfig.keywords.length > 0
+                ? kwConfig.keywords.map((k) => k.trim()).filter(Boolean)
+                : [];
+            const kwCount = activeKeywords.length;
             const isGroup = timer.target_type === 'group';
             const isReverse = Boolean(timer.reverse_mode);
             const targetTitle = getTimerTargetLabel(timer, groups);
@@ -802,11 +795,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
                   {/* Usage & Progress Bar */}
                   <div className="min-w-0">
-                    <div className="flex items-center justify-between text-[14px] font-semibold text-[#344054] dark:text-[#E2E8F0] mb-1.5">
-                      <span>
+                    <div className="flex items-baseline justify-between gap-3 mb-1.5 min-w-0">
+                      <span className="shrink-0 text-[14px] font-semibold text-[#344054] dark:text-[#E2E8F0]">
                         {formatBudgetDuration(usageSec)} /{' '}
                         {formatBudgetDuration(limitSec)}
                       </span>
+                      {activeKeywords.length > 0 && (
+                        <span
+                          title={activeKeywords.join(', ')}
+                          className="min-w-0 truncate text-right text-[12px] font-medium text-[#667085] dark:text-[#94A3B8]"
+                        >
+                          {activeKeywords.join(', ')}
+                        </span>
+                      )}
                     </div>
                     <div className="w-full h-2 bg-[#EAECF0] dark:bg-[#0F172A] rounded-full overflow-hidden">
                       <div

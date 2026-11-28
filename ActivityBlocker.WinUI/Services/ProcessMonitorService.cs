@@ -12,16 +12,27 @@ public sealed record ActiveWindowSnapshot(
     string ProcessName,
     int ProcessId,
     string WindowTitle,
-    nint Hwnd);
+    nint Hwnd,
+    string? ProcessPath = null);
 
 public sealed record RunningWindowInfo(
     string ProcessName,
     int ProcessId,
     string WindowTitle,
-    nint Hwnd);
+    nint Hwnd,
+    string? ProcessPath = null);
 
 public sealed class ProcessMonitorService
 {
+    private const int DwmwaCloaked = 14;
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(
+        nint hwnd,
+        int dwAttribute,
+        out int pvAttribute,
+        int cbAttribute);
+
     private readonly KeywordMatcherService _keywordMatcher;
 
     public ProcessMonitorService(KeywordMatcherService keywordMatcher)
@@ -66,7 +77,8 @@ public sealed class ProcessMonitorService
             using var process = Process.GetProcessById((int)pid);
             var exeName = $"{process.ProcessName}.exe";
             var title = ReadWindowTitle(hwnd);
-            return new ActiveWindowSnapshot(exeName, (int)pid, title, hwnd.Value);
+            var exePath = TryGetProcessPath(process);
+            return new ActiveWindowSnapshot(exeName, (int)pid, title, hwnd.Value, exePath);
         }
         catch
         {
@@ -80,7 +92,7 @@ public sealed class ProcessMonitorService
 
         BOOL Callback(HWND hwnd, LPARAM lParam)
         {
-            if (!PInvoke.IsWindowVisible(hwnd))
+            if (!PInvoke.IsWindowVisible(hwnd) || IsWindowCloaked(hwnd.Value))
             {
                 return true;
             }
@@ -116,11 +128,12 @@ public sealed class ProcessMonitorService
                 try
                 {
                     var exeName = $"{process.ProcessName}.exe";
+                    var exePath = TryGetProcessPath(process);
                     if (windowsByPid.TryGetValue(process.Id, out var wins) && wins.Count > 0)
                     {
                         foreach (var (hwnd, title) in wins)
                         {
-                            results.Add(new RunningWindowInfo(exeName, process.Id, title, hwnd));
+                            results.Add(new RunningWindowInfo(exeName, process.Id, title, hwnd, exePath));
                         }
                     }
                     else if (!string.IsNullOrWhiteSpace(process.MainWindowTitle))
@@ -129,11 +142,12 @@ public sealed class ProcessMonitorService
                             exeName,
                             process.Id,
                             process.MainWindowTitle,
-                            process.MainWindowHandle));
+                            process.MainWindowHandle,
+                            exePath));
                     }
                     else
                     {
-                        results.Add(new RunningWindowInfo(exeName, process.Id, string.Empty, nint.Zero));
+                        results.Add(new RunningWindowInfo(exeName, process.Id, string.Empty, nint.Zero, exePath));
                     }
                 }
                 catch
@@ -144,6 +158,30 @@ public sealed class ProcessMonitorService
         }
 
         return results;
+    }
+
+    private static bool IsWindowCloaked(nint hwnd)
+    {
+        try
+        {
+            return DwmGetWindowAttribute(hwnd, DwmwaCloaked, out var cloaked, sizeof(int)) == 0 && cloaked != 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string? TryGetProcessPath(Process process)
+    {
+        try
+        {
+            return process.MainModule?.FileName;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public IReadOnlyList<string> GetRunningAppNames()

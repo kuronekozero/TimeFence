@@ -634,5 +634,18 @@
     "stats_websites_heading": "网站（来自浏览器标题）",
     "group_member_keywords_btn": "关键词",
     "group_member_rule_summary": "{count} 词",
-    "group_keywords_managed_note": "分组的关键词规则需在“编辑分组”内按单个应用分别设置。"
+    "group_keywords_managed_note": "分组的关键词规则需在“编辑分组”内按单个应用分别设置。",
+    "warning_toast_reverse": "反向模式将在 {count} {unit}后激活（仅允许 {app}）。",
+    "password_edit_limit_prompt": "请输入密码以修改此有效限制。",
+    "password_edit_group_prompt": "请输入密码以修改此应用分组。",
+    "password_schedule_prompt": "请输入密码以修改或删除此计划。",
+    "password_exit_prompt": "请输入密码以退出 TimeFence。",
+    "password_import_prompt": "请输入当前密码以导入配置设置。",
+    "password_protection_setting_prompt": "请输入当前密码以修改安全或保护设置。",
+    "password_show": "显示",
+    "password_hide": "隐藏",
+    "activities_sim_launch": "启动应用",
+    "activities_sim_stop": "停止应用",
+    "backup_one_profile": "1 份配置",
+    "backup_days_count": "{count} 天"
 }

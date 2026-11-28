@@ -13,6 +13,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly LocalizationService _localization;
     private readonly WatchdogClientService _watchdogClient;
     private readonly ThemeService _themeService;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueue? _dispatcher;
 
     private string _savedSnapshotKey = string.Empty;
     private bool _isReloading;
@@ -170,12 +171,25 @@ public sealed partial class SettingsViewModel : ObservableObject
         _localization = localization;
         _watchdogClient = watchdogClient;
         _themeService = themeService;
+        _dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
 
         _watchdogClient.StateChanged += (_, _) =>
         {
-            OnPropertyChanged(nameof(WatchdogBadgeText));
-            OnPropertyChanged(nameof(WatchdogBadgeBgHex));
-            OnPropertyChanged(nameof(WatchdogBadgeFgHex));
+            void UpdateWatchdogUi()
+            {
+                OnPropertyChanged(nameof(WatchdogBadgeText));
+                OnPropertyChanged(nameof(WatchdogBadgeBgHex));
+                OnPropertyChanged(nameof(WatchdogBadgeFgHex));
+            }
+
+            if (_dispatcher is null || _dispatcher.HasThreadAccess)
+            {
+                UpdateWatchdogUi();
+            }
+            else
+            {
+                _dispatcher.TryEnqueue(UpdateWatchdogUi);
+            }
         };
 
         _localization.LanguageChanged += (_, _) =>
@@ -387,6 +401,25 @@ public sealed partial class SettingsViewModel : ObservableObject
             StatusBannerMessage = _localization.GetClean("settings_backup_invalid", "The selected file is not a valid TimeFence configuration backup.");
             IsStatusBannerError = true;
         }
+    }
+
+    public bool RequiresPasswordConfirmationToSave()
+    {
+        var cur = _coordinator.Settings;
+        if (!cur.PasswordEnabled || string.IsNullOrWhiteSpace(cur.HashedPassword))
+        {
+            return false;
+        }
+
+        if (!PasswordEnabled || !string.IsNullOrEmpty(NewPassword))
+        {
+            return true;
+        }
+
+        return (cur.WatchdogEnabled && !WatchdogEnabled) ||
+               (cur.RunInBackground && !RunInBackground) ||
+               (cur.StartWithWindows && !StartWithWindows) ||
+               (cur.AfkEnabled && !AfkEnabled);
     }
 
     public bool TrySaveSettings()

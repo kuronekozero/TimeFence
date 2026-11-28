@@ -70,11 +70,13 @@ public sealed partial class MainWindow : Window
         _trayIconService.ShowRequested += (_, _) => DispatcherQueue.TryEnqueue(async () => await RestoreFromTrayAsync());
         _trayIconService.SettingsRequested += (_, _) => DispatcherQueue.TryEnqueue(async () =>
         {
-            await RestoreFromTrayAsync();
-            await NavigateToAsync(AppPageKey.Settings);
+            if (await RestoreFromTrayAsync())
+            {
+                await NavigateToAsync(AppPageKey.Settings);
+            }
         });
         _trayIconService.ToggleReversePauseRequested += (_, _) => DispatcherQueue.TryEnqueue(async () => await ToggleReversePauseFromTrayAsync());
-        _trayIconService.ExitRequested += (_, _) => DispatcherQueue.TryEnqueue(ExitApplicationCleanly);
+        _trayIconService.ExitRequested += (_, _) => DispatcherQueue.TryEnqueue(async () => await RequestAuthenticatedExitAsync());
         _inputHook.RestoreShortcutPressed += (_, _) => DispatcherQueue.TryEnqueue(async () => await RestoreFromTrayAsync());
 
         _coordinator.StateUpdated += (_, _) =>
@@ -95,6 +97,11 @@ public sealed partial class MainWindow : Window
             }
         };
 
+        if (_coordinator.Settings.PasswordEnabled && !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
+        {
+            ShellBodyGrid.Visibility = Visibility.Collapsed;
+        }
+
         _ = NavigateToAsync(AppPageKey.Dashboard);
     }
 
@@ -110,12 +117,15 @@ public sealed partial class MainWindow : Window
 
         if (_coordinator.Settings.PasswordEnabled && !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
         {
+            ShellBodyGrid.Visibility = Visibility.Collapsed;
             await WaitForXamlRootAsync();
             var unlocked = await PromptPasswordAsync(_localization.GetClean("global_password_prompt", "Enter your password to access the application:"));
             if (!unlocked)
             {
                 ExitApplicationCleanly();
+                return;
             }
+            ShellBodyGrid.Visibility = Visibility.Visible;
         }
     }
 
@@ -266,6 +276,20 @@ public sealed partial class MainWindow : Window
                         settingsVm.DiscardChanges();
                         break;
                     case UnsavedChangesOutcome.SaveAndLeave:
+                        if (settingsVm.RequiresPasswordConfirmationToSave())
+                        {
+                            var promptKey = settingsVm.PasswordEnabled
+                                ? "password_protection_setting_prompt"
+                                : "disable_password_prompt";
+                            var fallbackPrompt = settingsVm.PasswordEnabled
+                                ? "Enter your current password to modify security or protection settings."
+                                : "Enter your current password to disable protection.";
+                            var verified = await PromptPasswordAsync(_localization.GetClean(promptKey, fallbackPrompt));
+                            if (!verified)
+                            {
+                                return;
+                            }
+                        }
                         if (!settingsVm.TrySaveSettings())
                         {
                             return;
@@ -322,8 +346,36 @@ public sealed partial class MainWindow : Window
         Apply(AppPageKey.About, NavAboutButton, IndicatorAbout, ChipAbout, ChipTextAbout, LabelAbout);
     }
 
-    public async Task RestoreFromTrayAsync()
+    public async Task<bool> RestoreFromTrayAsync()
     {
+        var requiresPassword = _coordinator.Settings.PasswordEnabled &&
+                               !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword);
+
+        if (requiresPassword && (!AppWindow.IsVisible || ShellBodyGrid.Visibility != Visibility.Visible))
+        {
+            ShellBodyGrid.Visibility = Visibility.Collapsed;
+            AppWindow.Show();
+            var hiddenHwnd = WindowNative.GetWindowHandle(this);
+            if (hiddenHwnd != nint.Zero)
+            {
+                _ = ShowWindow(hiddenHwnd, SwRestore);
+                _ = SetForegroundWindow(hiddenHwnd);
+            }
+            Activate();
+
+            await WaitForXamlRootAsync();
+            var unlocked = await PromptPasswordAsync(_localization.GetClean("global_password_prompt", "Enter your password to restore TimeFence."));
+            if (!unlocked)
+            {
+                AppWindow.Hide();
+                return false;
+            }
+
+            ShellBodyGrid.Visibility = Visibility.Visible;
+            return true;
+        }
+
+        ShellBodyGrid.Visibility = Visibility.Visible;
         AppWindow.Show();
         var hwnd = WindowNative.GetWindowHandle(this);
         if (hwnd != nint.Zero)
@@ -332,16 +384,7 @@ public sealed partial class MainWindow : Window
             _ = SetForegroundWindow(hwnd);
         }
         Activate();
-
-        if (_coordinator.Settings.PasswordEnabled && !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
-        {
-            await WaitForXamlRootAsync();
-            var unlocked = await PromptPasswordAsync(_localization.GetClean("global_password_prompt", "Enter your password to restore TimeFence."));
-            if (!unlocked)
-            {
-                AppWindow.Hide();
-            }
-        }
+        return true;
     }
 
     private async Task<bool> PromptPasswordAsync(string promptMessage)
@@ -376,12 +419,19 @@ public sealed partial class MainWindow : Window
         var unit = _localization.CurrentLanguage == "en"
             ? (args.MinutesRemaining == 1 ? "minute" : "minutes")
             : _localization.GetClean("settings_min_unit", "min");
-        var headline = _localization.FormatClean(
-            "warning_toast_will_block",
-            "{app} will be blocked in {count} {unit}.",
-            ("app", cleanName),
-            ("count", args.MinutesRemaining),
-            ("unit", unit));
+        var headline = args.IsReverse
+            ? _localization.FormatClean(
+                "warning_toast_reverse",
+                "Reverse mode activates in {count} {unit} (only {app} allowed).",
+                ("app", cleanName),
+                ("count", args.MinutesRemaining),
+                ("unit", unit))
+            : _localization.FormatClean(
+                "warning_toast_will_block",
+                "{app} will be blocked in {count} {unit}.",
+                ("app", cleanName),
+                ("count", args.MinutesRemaining),
+                ("unit", unit));
 
         var toast = new TimeLimitWarningWindow(
             args.AppName,
@@ -399,18 +449,61 @@ public sealed partial class MainWindow : Window
         var nextPaused = !_coordinator.State.ReverseBlockingPaused;
         if (nextPaused && _coordinator.Settings.PasswordEnabled && !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
         {
+            var wasHidden = !AppWindow.IsVisible || ShellBodyGrid.Visibility != Visibility.Visible;
+            if (wasHidden)
+            {
+                ShellBodyGrid.Visibility = Visibility.Collapsed;
+            }
             AppWindow.Show();
             Activate();
             await WaitForXamlRootAsync();
             var unlocked = await PromptPasswordAsync(_localization.GetClean("reverse_pause_password_prompt", "Enter your password to pause reverse blocking."));
             if (!unlocked)
             {
+                if (wasHidden)
+                {
+                    AppWindow.Hide();
+                }
                 return;
             }
+            ShellBodyGrid.Visibility = Visibility.Visible;
         }
 
         _coordinator.SetReverseBlockingPaused(nextPaused);
         _trayIconService.SetReversePausedState(nextPaused);
+    }
+
+    private async Task RequestAuthenticatedExitAsync()
+    {
+        if (_coordinator.Settings.PasswordEnabled && !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
+        {
+            var wasHidden = !AppWindow.IsVisible || ShellBodyGrid.Visibility != Visibility.Visible;
+            if (wasHidden)
+            {
+                ShellBodyGrid.Visibility = Visibility.Collapsed;
+            }
+            AppWindow.Show();
+            var hwnd = WindowNative.GetWindowHandle(this);
+            if (hwnd != nint.Zero)
+            {
+                _ = ShowWindow(hwnd, SwRestore);
+                _ = SetForegroundWindow(hwnd);
+            }
+            Activate();
+            await WaitForXamlRootAsync();
+
+            var unlocked = await PromptPasswordAsync(_localization.GetClean("password_exit_prompt", "Enter your password to exit TimeFence."));
+            if (!unlocked)
+            {
+                if (wasHidden)
+                {
+                    AppWindow.Hide();
+                }
+                return;
+            }
+        }
+
+        ExitApplicationCleanly();
     }
 
     private void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
@@ -419,6 +512,15 @@ public sealed partial class MainWindow : Window
         {
             args.Cancel = true;
             AppWindow.Hide();
+            return;
+        }
+
+        if (!_allowRealExit &&
+            _coordinator.Settings.PasswordEnabled &&
+            !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
+        {
+            args.Cancel = true;
+            DispatcherQueue.TryEnqueue(async () => await RequestAuthenticatedExitAsync());
             return;
         }
 
