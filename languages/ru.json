@@ -647,5 +647,9 @@
     "activities_sim_launch": "Запустить",
     "activities_sim_stop": "Остановить",
     "backup_one_profile": "1 профиль",
-    "backup_days_count": "{count} дн."
+    "backup_days_count": "{count} дн.",
+    "settings_logs_title": "Диагностика и логи",
+    "settings_logs_desc": "Открыть папку с ежедневными журналами работы и отчётами о сбоях",
+    "settings_open_logs_folder": "Открыть папку логов",
+    "settings_logs_open_error": "Не удалось открыть папку с логами."
 }

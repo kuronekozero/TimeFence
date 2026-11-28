@@ -60,8 +60,9 @@ public sealed class CryptoSettingsService
             var json = Encoding.UTF8.GetString(plaintext);
             return JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
         }
-        catch
+        catch (Exception ex)
         {
+            AppDiagnosticLogService.LogWarning("CryptoSettings", "Failed loading encrypted settings; falling back to defaults.", ex);
             return new AppSettings();
         }
     }
@@ -147,9 +148,9 @@ public sealed class CryptoSettingsService
                 {
                     return UnprotectWindowsKey(stored);
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // Re-generate if corrupted
+                    AppDiagnosticLogService.LogWarning("CryptoSettings", "Failed unprotecting settings master key; regenerating key.", ex);
                 }
             }
             else if (stored.Length == 32)

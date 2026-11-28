@@ -647,5 +647,9 @@
     "activities_sim_launch": "起動",
     "activities_sim_stop": "停止",
     "backup_one_profile": "1 件の設定",
-    "backup_days_count": "{count} 日"
+    "backup_days_count": "{count} 日",
+    "settings_logs_title": "診断とログ",
+    "settings_logs_desc": "毎日の診断ログとクラッシュレポートが保存されたフォルダーを開きます",
+    "settings_open_logs_folder": "ログフォルダーを開く",
+    "settings_logs_open_error": "ログフォルダーを開けませんでした。"
 }

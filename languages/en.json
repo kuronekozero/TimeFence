@@ -647,5 +647,9 @@
     "activities_sim_launch": "Launch app",
     "activities_sim_stop": "Stop app",
     "backup_one_profile": "1 profile",
-    "backup_days_count": "{count} days"
+    "backup_days_count": "{count} days",
+    "settings_logs_title": "Diagnostics & logs",
+    "settings_logs_desc": "Open the folder containing daily diagnostic logs and crash reports",
+    "settings_open_logs_folder": "Open logs folder",
+    "settings_logs_open_error": "Could not open the logs folder."
 }

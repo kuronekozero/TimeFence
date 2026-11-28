@@ -9,6 +9,7 @@ interface SettingsViewProps {
   onToggleDarkMode: (enabled: boolean) => void;
   onExportConfig: () => void;
   onImportConfig: (rawJson: string, preAuthenticated?: boolean) => void;
+  onOpenLogsFolder: () => void;
   onDirtyChange: (isDirty: boolean) => void;
   saveActionRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
   onShowAlert: (
@@ -64,6 +65,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onToggleDarkMode,
   onExportConfig,
   onImportConfig,
+  onOpenLogsFolder,
   onDirtyChange,
   saveActionRef,
   onShowAlert,
@@ -972,6 +974,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {tClean('settings_import_config')}
             </button>
           </div>
+        </div>
+
+        {/* Diagnostics & Logs Folder Card */}
+        <div className="bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="text-[14px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
+              {tClean('settings_logs_title')}
+            </div>
+            <div className="text-[11px] text-[#667085] dark:text-[#94A3B8] mt-0.5">
+              {tClean('settings_logs_desc')}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenLogsFolder}
+            className="px-4 h-8 rounded-[8px] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] hover:bg-[#EEF2F6] dark:hover:bg-[#334155] text-[#344054] dark:text-[#E2E8F0] font-semibold text-[12px] transition-colors cursor-pointer shrink-0"
+          >
+            {tClean('settings_open_logs_folder')}
+          </button>
         </div>
 
         {/* Footer Save Row */}

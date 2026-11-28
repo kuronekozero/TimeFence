@@ -647,5 +647,9 @@
     "activities_sim_launch": "启动应用",
     "activities_sim_stop": "停止应用",
     "backup_one_profile": "1 份配置",
-    "backup_days_count": "{count} 天"
+    "backup_days_count": "{count} 天",
+    "settings_logs_title": "诊断与日志",
+    "settings_logs_desc": "打开包含每日诊断日志和崩溃报告的文件夹",
+    "settings_open_logs_folder": "打开日志文件夹",
+    "settings_logs_open_error": "无法打开日志文件夹。"
 }

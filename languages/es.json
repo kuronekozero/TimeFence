@@ -647,5 +647,9 @@
     "activities_sim_launch": "Iniciar app",
     "activities_sim_stop": "Detener app",
     "backup_one_profile": "1 perfil",
-    "backup_days_count": "{count} días"
+    "backup_days_count": "{count} días",
+    "settings_logs_title": "Diagnóstico y registros",
+    "settings_logs_desc": "Abrir la carpeta con los registros diarios e informes de fallos",
+    "settings_open_logs_folder": "Abrir carpeta de registros",
+    "settings_logs_open_error": "No se pudo abrir la carpeta de registros."
 }

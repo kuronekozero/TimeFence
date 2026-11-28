@@ -647,5 +647,9 @@
     "activities_sim_launch": "Lancer l'app",
     "activities_sim_stop": "Arrêter l'app",
     "backup_one_profile": "1 profil",
-    "backup_days_count": "{count} jours"
+    "backup_days_count": "{count} jours",
+    "settings_logs_title": "Diagnostic et journaux",
+    "settings_logs_desc": "Ouvrir le dossier contenant les journaux quotidiens et les rapports de plantage",
+    "settings_open_logs_folder": "Ouvrir le dossier des journaux",
+    "settings_logs_open_error": "Impossible d'ouvrir le dossier des journaux."
 }

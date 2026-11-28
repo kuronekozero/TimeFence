@@ -784,6 +784,8 @@ public sealed class MonitoringCoordinatorService : IDisposable
 
     public void PrepareCleanShutdown()
     {
+        AppDiagnosticLogService.LogInfo("App", "TimeFence shutting down cleanly");
+
         lock (_stateLock)
         {
             _stateRepository.SaveState(State);

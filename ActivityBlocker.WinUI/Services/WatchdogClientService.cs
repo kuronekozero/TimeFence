@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ActivityBlocker.Core.Services;
 
 namespace ActivityBlocker.WinUI.Services;
 
@@ -35,6 +36,7 @@ public sealed class WatchdogClientService : IDisposable
 
             if (!File.Exists(watchdogExe))
             {
+                AppDiagnosticLogService.LogWarning("WatchdogClient", $"Watchdog executable not found at '{watchdogExe}'");
                 SetState(WatchdogState.Warning);
                 return false;
             }
@@ -58,6 +60,7 @@ public sealed class WatchdogClientService : IDisposable
             _watchdogProcess = Process.Start(startInfo);
             if (_watchdogProcess is null)
             {
+                AppDiagnosticLogService.LogError("WatchdogClient", "Process.Start returned null when launching watchdog");
                 SetState(WatchdogState.Error);
                 return false;
             }
@@ -74,8 +77,9 @@ public sealed class WatchdogClientService : IDisposable
             SetState(WatchdogState.Active);
             return true;
         }
-        catch
+        catch (Exception ex)
         {
+            AppDiagnosticLogService.LogError("WatchdogClient", "Failed to start watchdog process", ex);
             SetState(WatchdogState.Error);
             return false;
         }
@@ -94,8 +98,9 @@ public sealed class WatchdogClientService : IDisposable
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
+            AppDiagnosticLogService.LogWarning("WatchdogClient", "Failed stopping watchdog cleanly", ex);
             SetState(WatchdogState.Warning);
             return false;
         }

@@ -806,9 +806,15 @@ public sealed class DomainServicesTests
         var tempDir = Path.Combine(Path.GetTempPath(), $"timefence-log-test-{Guid.NewGuid():N}");
         try
         {
+            var ensured = AppDiagnosticLogService.EnsureLogDirectoryExists(tempDir);
+            Assert.True(Directory.Exists(ensured));
+
             AppDiagnosticLogService.LogInfo("UnitTest", "Monitoring loop initialized", tempDir);
-            var boom = new InvalidOperationException("Simulated collection race");
-            AppDiagnosticLogService.LogCrash("WinUI.UnhandledException", boom, "Crash on dashboard refresh", tempDir);
+            var agg = new AggregateException(
+                "Background task failure",
+                new InvalidOperationException("Simulated collection race"),
+                new TimeoutException("Pipe timed out"));
+            AppDiagnosticLogService.LogCrash("WinUI.UnhandledException", agg, "Crash on dashboard refresh", tempDir);
 
             var dailyPath = AppDiagnosticLogService.GetDailyLogPath(tempDir);
             var crashPath = AppDiagnosticLogService.GetLatestCrashPath(tempDir);
@@ -823,6 +829,17 @@ public sealed class DomainServicesTests
             Assert.Contains("Crash on dashboard refresh", dailyText);
             Assert.Contains("InvalidOperationException", crashText);
             Assert.Contains("Simulated collection race", crashText);
+            Assert.Contains("Pipe timed out", crashText);
+
+            var staleLog = Path.Combine(tempDir, "timefence-2020-01-01.log");
+            File.WriteAllText(staleLog, "old log");
+            File.SetLastWriteTimeUtc(staleLog, DateTime.UtcNow.AddDays(-30));
+
+            AppDiagnosticLogService.PruneOldLogs(14, tempDir);
+
+            Assert.False(File.Exists(staleLog));
+            Assert.True(File.Exists(dailyPath));
+            Assert.True(File.Exists(crashPath));
         }
         finally
         {

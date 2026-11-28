@@ -1,7 +1,9 @@
 import express from 'express';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
+import { spawn } from 'child_process';
 import { createServer as createViteServer } from 'vite';
 import { buildSeedDailyHistory } from './src/data/initialState';
 
@@ -360,6 +362,21 @@ async function startServer() {
     res.json({ ok: true, state: appState });
   });
 
+  // Diagnostic logs endpoints
+  app.get('/api/logs', (_req, res) => {
+    const directory = ensureLogsDirectory();
+    const files = listDiagnosticLogFiles(directory);
+    res.json({ ok: true, directory, files });
+  });
+
+  app.post('/api/logs/open', (_req, res) => {
+    const directory = ensureLogsDirectory();
+    writeDiagnosticLog('INFO', 'Settings', 'Diagnostic logs folder accessed');
+    const opened = tryOpenDirectoryInOs(directory);
+    const files = listDiagnosticLogFiles(directory);
+    res.json({ ok: true, opened, directory, files });
+  });
+
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
@@ -377,11 +394,103 @@ async function startServer() {
   }
 
   app.listen(PORT, HOST, () => {
+    writeDiagnosticLog('INFO', 'Server', `TimeFence server listening on http://${HOST}:${PORT}`);
     console.log(`TimeFence server listening on http://${HOST}:${PORT}`);
   });
 }
 
+function resolveLogsDirectory(): string {
+  if (process.platform === 'win32') {
+    const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+    return path.join(localAppData, 'ActivityBlocker', 'logs');
+  }
+  return path.join(os.homedir(), '.local', 'share', 'ActivityBlocker', 'logs');
+}
+
+function ensureLogsDirectory(): string {
+  const dir = resolveLogsDirectory();
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+function writeDiagnosticLog(
+  level: 'INFO' | 'WARN' | 'ERROR' | 'CRASH',
+  source: string,
+  message: string,
+  err?: unknown
+): void {
+  try {
+    const dir = ensureLogsDirectory();
+    const now = new Date();
+    const dateStamp = getTodayIso();
+    const timeStamp = `${dateStamp} ${now.toTimeString().slice(0, 8)}.${String(now.getMilliseconds()).padStart(3, '0')}`;
+    let payload = `[${timeStamp}] [${level}] [${source}] ${message}\n`;
+    if (err instanceof Error) {
+      payload += `  Exception: ${err.name}: ${err.message}\n${err.stack ? err.stack + '\n' : ''}`;
+    } else if (err !== undefined) {
+      payload += `  Detail: ${String(err)}\n`;
+    }
+    fs.appendFileSync(path.join(dir, `timefence-${dateStamp}.log`), payload, 'utf8');
+    if (level === 'CRASH') {
+      fs.writeFileSync(path.join(dir, 'crash-latest.log'), payload, 'utf8');
+    }
+  } catch {
+    // Logging must never crash the server
+  }
+}
+
+function listDiagnosticLogFiles(dir: string) {
+  try {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    return entries
+      .filter((e) => e.isFile() && e.name.endsWith('.log'))
+      .map((e) => {
+        const fullPath = path.join(dir, e.name);
+        const stat = fs.statSync(fullPath);
+        const raw = fs.readFileSync(fullPath, 'utf8');
+        const content = raw.length > 64000 ? raw.slice(-64000) : raw;
+        return {
+          name: e.name,
+          size: stat.size,
+          updatedAt: stat.mtime.toISOString(),
+          isCrash: e.name === 'crash-latest.log',
+          content,
+        };
+      })
+      .sort((a, b) => {
+        if (a.isCrash !== b.isCrash) return a.isCrash ? -1 : 1;
+        return b.updatedAt.localeCompare(a.updatedAt);
+      });
+  } catch {
+    return [];
+  }
+}
+
+function tryOpenDirectoryInOs(dir: string): boolean {
+  try {
+    if (process.platform === 'win32') {
+      const child = spawn('explorer.exe', [dir], { detached: true, stdio: 'ignore' });
+      child.unref();
+      return true;
+    }
+    if (process.platform === 'darwin') {
+      const child = spawn('open', [dir], { detached: true, stdio: 'ignore' });
+      child.unref();
+      return true;
+    }
+    if (process.env.DISPLAY || process.env.WAYLAND_DISPLAY) {
+      const child = spawn('xdg-open', [dir], { detached: true, stdio: 'ignore' });
+      child.unref();
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 startServer().catch((err) => {
+  writeDiagnosticLog('CRASH', 'Server', 'Failed to start server', err);
   console.error('Failed to start server:', err);
   process.exit(1);
 });

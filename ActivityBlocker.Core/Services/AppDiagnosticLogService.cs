@@ -5,12 +5,26 @@ namespace ActivityBlocker.Core.Services;
 public static class AppDiagnosticLogService
 {
     private static readonly object FileLock = new();
-    private static bool _prunedOnce;
+    private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+    private static DateOnly? _lastPruneDate;
 
-    public static string LogDirectory { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "ActivityBlocker",
-        "logs");
+    public static string LogDirectory { get; } = ResolveDefaultLogDirectory();
+
+    private static string ResolveDefaultLogDirectory()
+    {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var baseDir = string.IsNullOrWhiteSpace(localAppData)
+            ? Path.Combine(AppContext.BaseDirectory, "ActivityBlockerData")
+            : Path.Combine(localAppData, "ActivityBlocker");
+        return Path.Combine(baseDir, "logs");
+    }
+
+    public static string EnsureLogDirectoryExists(string? customDirectory = null)
+    {
+        var dir = string.IsNullOrWhiteSpace(customDirectory) ? LogDirectory : customDirectory;
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
 
     public static string GetDailyLogPath(string? customDirectory = null, DateTime? localNow = null)
     {
@@ -90,6 +104,7 @@ public static class AppDiagnosticLogService
         {
             var dir = string.IsNullOrWhiteSpace(customDirectory) ? LogDirectory : customDirectory;
             var now = DateTime.Now;
+            var today = DateOnly.FromDateTime(now);
             var sb = new StringBuilder();
             sb.Append('[')
               .Append(now.ToString("yyyy-MM-dd HH:mm:ss.fff"))
@@ -116,18 +131,18 @@ public static class AppDiagnosticLogService
             lock (FileLock)
             {
                 Directory.CreateDirectory(dir);
-                if (!_prunedOnce && string.IsNullOrWhiteSpace(customDirectory))
+                if (string.IsNullOrWhiteSpace(customDirectory) && _lastPruneDate != today)
                 {
-                    _prunedOnce = true;
+                    _lastPruneDate = today;
                     PruneOldLogs(14, dir);
                 }
 
                 var dailyPath = GetDailyLogPath(dir, now);
-                File.AppendAllText(dailyPath, payload, Encoding.UTF8);
+                AppendSharedUtf8(dailyPath, payload);
 
                 if (isCrash)
                 {
-                    File.WriteAllText(GetLatestCrashPath(dir), payload, Encoding.UTF8);
+                    WriteSharedUtf8(GetLatestCrashPath(dir), payload);
                 }
             }
         }
@@ -137,27 +152,55 @@ public static class AppDiagnosticLogService
         }
     }
 
+    private static void AppendSharedUtf8(string filePath, string content)
+    {
+        using var stream = new FileStream(filePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+        using var writer = new StreamWriter(stream, Utf8NoBom);
+        writer.Write(content);
+    }
+
+    private static void WriteSharedUtf8(string filePath, string content)
+    {
+        using var stream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+        using var writer = new StreamWriter(stream, Utf8NoBom);
+        writer.Write(content);
+    }
+
     private static string FormatExceptionHierarchy(Exception root)
     {
         var sb = new StringBuilder();
-        var current = root;
-        var depth = 0;
-        while (current is not null && depth < 12)
-        {
-            var prefix = depth == 0 ? "  Exception: " : $"  Inner[{depth}]: ";
-            sb.Append(prefix)
-              .Append(current.GetType().FullName)
-              .Append(" (HResult=0x")
-              .Append(current.HResult.ToString("X8"))
-              .Append("): ")
-              .AppendLine(current.Message);
-            if (!string.IsNullOrWhiteSpace(current.StackTrace))
-            {
-                sb.AppendLine(current.StackTrace);
-            }
-            current = current.InnerException;
-            depth++;
-        }
+        FormatSingleException(sb, root, "  Exception: ", 0);
         return sb.ToString();
+    }
+
+    private static void FormatSingleException(StringBuilder sb, Exception current, string label, int depth)
+    {
+        if (depth >= 12) return;
+
+        sb.Append(label)
+          .Append(current.GetType().FullName)
+          .Append(" (HResult=0x")
+          .Append(current.HResult.ToString("X8"))
+          .Append("): ")
+          .AppendLine(current.Message);
+
+        if (!string.IsNullOrWhiteSpace(current.StackTrace))
+        {
+            sb.AppendLine(current.StackTrace);
+        }
+
+        if (current is AggregateException agg && agg.InnerExceptions.Count > 0)
+        {
+            for (var i = 0; i < agg.InnerExceptions.Count && i < 8; i++)
+            {
+                FormatSingleException(sb, agg.InnerExceptions[i], $"  AggregateInner[{depth}.{i}]: ", depth + 1);
+            }
+            return;
+        }
+
+        if (current.InnerException is not null)
+        {
+            FormatSingleException(sb, current.InnerException, $"  Inner[{depth + 1}]: ", depth + 1);
+        }
     }
 }

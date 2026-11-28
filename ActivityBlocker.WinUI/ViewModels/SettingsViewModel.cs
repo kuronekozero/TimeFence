@@ -83,6 +83,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _backupDescText = "Export all settings, schedules, and limits to a file, or import on another PC";
     [ObservableProperty] private string _exportConfigButtonText = "Export configuration";
     [ObservableProperty] private string _importConfigButtonText = "Import configuration";
+    [ObservableProperty] private string _logsTitleText = "Diagnostics & logs";
+    [ObservableProperty] private string _logsDescText = "Open the folder containing daily diagnostic logs and crash reports";
+    [ObservableProperty] private string _openLogsButtonText = "Open logs folder";
     [ObservableProperty] private string _saveButtonText = "Save settings";
 
     public string ManagePasswordButtonText => IsPasswordEditorExpanded
@@ -249,6 +252,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         BackupDescText = _localization.GetClean("settings_backup_desc", "Export all settings, schedules, and limits to a file, or import on another PC");
         ExportConfigButtonText = _localization.GetClean("settings_export_config", "Export configuration");
         ImportConfigButtonText = _localization.GetClean("settings_import_config", "Import configuration");
+        LogsTitleText = _localization.GetClean("settings_logs_title", "Diagnostics & logs");
+        LogsDescText = _localization.GetClean("settings_logs_desc", "Open the folder containing daily diagnostic logs and crash reports");
+        OpenLogsButtonText = _localization.GetClean("settings_open_logs_folder", "Open logs folder");
         SaveButtonText = _localization.GetClean("save_settings_button", "Save settings");
         OnPropertyChanged(nameof(ManagePasswordButtonText));
     }
@@ -401,6 +407,12 @@ public sealed partial class SettingsViewModel : ObservableObject
             StatusBannerMessage = _localization.GetClean("settings_backup_invalid", "The selected file is not a valid TimeFence configuration backup.");
             IsStatusBannerError = true;
         }
+    }
+
+    public void NotifyOpenLogsFolderFailed()
+    {
+        StatusBannerMessage = _localization.GetClean("settings_logs_open_error", "Could not open the logs folder.");
+        IsStatusBannerError = true;
     }
 
     public bool RequiresPasswordConfirmationToSave()

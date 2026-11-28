@@ -647,5 +647,9 @@
     "activities_sim_launch": "App starten",
     "activities_sim_stop": "App beenden",
     "backup_one_profile": "1 Profil",
-    "backup_days_count": "{count} Tage"
+    "backup_days_count": "{count} Tage",
+    "settings_logs_title": "Diagnose & Protokolle",
+    "settings_logs_desc": "Ordner mit täglichen Diagnoseprotokollen und Absturzberichten öffnen",
+    "settings_open_logs_folder": "Protokollordner öffnen",
+    "settings_logs_open_error": "Der Protokollordner konnte nicht geöffnet werden."
 }

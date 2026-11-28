@@ -9,7 +9,9 @@ internal static class Program
     private static int Main(string[] args)
     {
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
-            LogWatchdog($"CRASH: {e.ExceptionObject}");
+        {
+            LogWatchdog($"CRASH: {e.ExceptionObject}", isCrash: true);
+        };
 
         if (!TryParseArgs(args, out var parentPid, out var targetExePath))
         {
@@ -104,17 +106,38 @@ internal static class Program
         }
     }
 
-    private static void LogWatchdog(string message)
+    private static void LogWatchdog(string message, bool isCrash = false)
     {
         try
         {
-            var dir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "ActivityBlocker",
-                "logs");
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var baseDir = string.IsNullOrWhiteSpace(localAppData)
+                ? Path.Combine(AppContext.BaseDirectory, "ActivityBlockerData")
+                : Path.Combine(localAppData, "ActivityBlocker");
+            var dir = Path.Combine(baseDir, "logs");
             Directory.CreateDirectory(dir);
+
+            var logPath = Path.Combine(dir, "watchdog.log");
+            if (File.Exists(logPath) && new FileInfo(logPath).Length > 2 * 1024 * 1024)
+            {
+                var prevPath = Path.Combine(dir, "watchdog.prev.log");
+                File.Move(logPath, prevPath, overwrite: true);
+            }
+
             var line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [PID:{Environment.ProcessId}] {message}{Environment.NewLine}";
-            File.AppendAllText(Path.Combine(dir, "watchdog.log"), line);
+            using (var stream = new FileStream(logPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
+            using (var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(false)))
+            {
+                writer.Write(line);
+            }
+
+            if (isCrash)
+            {
+                var crashPath = Path.Combine(dir, "crash-latest.log");
+                using var crashStream = new FileStream(crashPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+                using var crashWriter = new StreamWriter(crashStream, new System.Text.UTF8Encoding(false));
+                crashWriter.Write(line);
+            }
         }
         catch
         {

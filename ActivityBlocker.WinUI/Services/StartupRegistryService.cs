@@ -1,3 +1,4 @@
+using ActivityBlocker.Core.Services;
 using Microsoft.Win32;
 
 namespace ActivityBlocker.WinUI.Services;
@@ -39,9 +40,9 @@ public sealed class StartupRegistryService
                 key.DeleteValue(ValueName, throwOnMissingValue: false);
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // Ignore registry permission issues gracefully
+            AppDiagnosticLogService.LogWarning("StartupRegistry", "Failed updating Windows startup registry entry", ex);
         }
     }
 }

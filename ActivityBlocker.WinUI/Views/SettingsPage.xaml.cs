@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ActivityBlocker.Core.Services;
 using ActivityBlocker.WinUI.Dialogs;
 using ActivityBlocker.WinUI.Services;
@@ -50,7 +51,7 @@ public sealed partial class SettingsPage : Page
             if (App.MainAppWindow is null || XamlRoot is null || !App.TryEnterDialog()) return;
 
             bool confirmed;
-            ActivityBlocker.Core.Models.BackupSelection selection;
+            BackupSelection selection;
             try
             {
                 var dialog = _services.GetRequiredService<BackupTransferDialog>();
@@ -149,8 +150,8 @@ public sealed partial class SettingsPage : Page
             if (XamlRoot is null || !App.TryEnterDialog()) return;
 
             bool confirmed;
-            ActivityBlocker.Core.Models.BackupSelection selection;
-            ActivityBlocker.Core.Models.BackupImportMode importMode;
+            BackupSelection selection;
+            BackupImportMode importMode;
             try
             {
                 var dialog = _services.GetRequiredService<BackupTransferDialog>();
@@ -176,6 +177,36 @@ public sealed partial class SettingsPage : Page
         {
             AppDiagnosticLogService.LogError("Settings.Import", "Failed importing backup configuration", ex);
             ViewModel.NotifyBackupImportResult(false);
+        }
+    }
+
+    private void OpenLogsFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var logDir = AppDiagnosticLogService.EnsureLogDirectoryExists();
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = logDir,
+                    UseShellExecute = true
+                });
+            }
+            catch
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = $"\"{logDir}\"",
+                    UseShellExecute = true
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            AppDiagnosticLogService.LogError("Settings.OpenLogs", "Failed opening diagnostic logs folder", ex);
+            ViewModel.NotifyOpenLogsFolderFailed();
         }
     }
 

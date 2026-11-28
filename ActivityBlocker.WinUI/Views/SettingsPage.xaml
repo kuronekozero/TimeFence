@@ -405,6 +405,26 @@
                 </Grid>
             </Border>
 
+            <!-- Diagnostics & Logs Card -->
+            <Border Style="{StaticResource SurfaceCardStyle}" CornerRadius="9" Padding="18,14">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="3">
+                        <TextBlock Text="{x:Bind ViewModel.LogsTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
+                        <TextBlock Text="{x:Bind ViewModel.LogsDescText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
+                    </StackPanel>
+                    <Button
+                        Grid.Column="1"
+                        Content="{x:Bind ViewModel.OpenLogsButtonText, Mode=OneWay}"
+                        Style="{StaticResource SubtleNeutralButtonStyle}"
+                        VerticalAlignment="Center"
+                        Click="OpenLogsFolderButton_Click" />
+                </Grid>
+            </Border>
+
             <!-- Save & Feedback Footer -->
             <Grid>
                 <TextBlock

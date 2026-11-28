@@ -6,6 +6,7 @@ import { BackupTransferModal } from './components/BackupTransferModal';
 import { CustomDialogModal } from './components/CustomDialogModal';
 import { DashboardView } from './components/DashboardView';
 import { GroupEditorModal } from './components/GroupEditorModal';
+import { LogsFolderModal, type DiagnosticLogFileInfo } from './components/LogsFolderModal';
 import { PasswordModal } from './components/PasswordModal';
 import { ScheduleEventModal } from './components/ScheduleEventModal';
 import { SchedulerView } from './components/SchedulerView';
@@ -162,6 +163,11 @@ export default function App() {
     mode: 'export' | 'import' | null;
     inspection: BackupInspectionSummary | null;
   }>({ mode: null, inspection: null });
+  const [logsModalState, setLogsModalState] = useState<{
+    isOpen: boolean;
+    directory: string;
+    files: DiagnosticLogFileInfo[];
+  }>({ isOpen: false, directory: '', files: [] });
   const [warningToasts, setWarningToasts] = useState<
     { id: string; appName: string; message: string; subtitle: string }[]
   >([]);
@@ -1703,6 +1709,43 @@ export default function App() {
             }}
             onExportConfig={handleExportConfig}
             onImportConfig={handleImportConfig}
+            onOpenLogsFolder={async () => {
+              try {
+                const res = await fetch('/api/logs/open', { method: 'POST' });
+                if (!res.ok) {
+                  showAlert(
+                    tClean('settings_logs_title'),
+                    tClean('settings_logs_open_error'),
+                    'error'
+                  );
+                  return;
+                }
+                const data = (await res.json()) as {
+                  opened?: boolean;
+                  directory?: string;
+                  files?: DiagnosticLogFileInfo[];
+                };
+                if (data.opened) {
+                  showAlert(
+                    tClean('settings_logs_title'),
+                    data.directory || '',
+                    'info'
+                  );
+                } else {
+                  setLogsModalState({
+                    isOpen: true,
+                    directory: data.directory || '',
+                    files: Array.isArray(data.files) ? data.files : [],
+                  });
+                }
+              } catch {
+                showAlert(
+                  tClean('settings_logs_title'),
+                  tClean('settings_logs_open_error'),
+                  'error'
+                );
+              }
+            }}
             onDirtyChange={setSettingsDirty}
             saveActionRef={saveSettingsActionRef}
             onShowAlert={showAlert}
@@ -1854,6 +1897,17 @@ export default function App() {
           tClean={tClean}
         />
       )}
+
+      {/* Diagnostics & Logs Folder Modal */}
+      <LogsFolderModal
+        isOpen={logsModalState.isOpen}
+        directory={logsModalState.directory}
+        files={logsModalState.files}
+        onClose={() =>
+          setLogsModalState({ isOpen: false, directory: '', files: [] })
+        }
+        tClean={tClean}
+      />
 
       {/* Confirm / Info Dialog */}
       <CustomDialogModal dialog={dialog} onClose={() => setDialog(null)} />

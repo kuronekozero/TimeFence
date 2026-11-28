@@ -689,6 +689,10 @@ describe('ruleEngine: groups, reverse mode, and selective v2 backup', async () =
       'activities_sim_stop',
       'backup_one_profile',
       'backup_days_count',
+      'settings_logs_title',
+      'settings_logs_desc',
+      'settings_open_logs_folder',
+      'settings_logs_open_error',
     ];
     for (const k of requiredNewKeys) {
       assert.ok(k in enJson, `Missing required key in en.json: ${k}`);
