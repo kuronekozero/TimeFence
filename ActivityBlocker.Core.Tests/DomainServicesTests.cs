@@ -267,7 +267,8 @@ public sealed class DomainServicesTests
         Assert.True(backup.TryImportJson(json, out var imported, out var err));
         Assert.Null(err);
         Assert.NotNull(imported);
-        Assert.Equal("ru", imported!.Settings.Language);
+        Assert.NotNull(imported!.Settings);
+        Assert.Equal("ru", imported.Settings!.Language);
         Assert.True(imported.Settings.DarkModeEnabled);
         Assert.False(imported.Settings.WarningWidgetEnabled);
         Assert.True(imported.Settings.SoundEnabled);
@@ -751,7 +752,7 @@ public sealed class DomainServicesTests
                 [ytTimer.Id] = ytTimer,
                 [redditTimer.Id] = redditTimer
             },
-            KeywordConfigs =
+            KeywordRulesByTimer =
             {
                 [ytTimer.Id] = new KeywordRuleConfig
                 {
@@ -791,7 +792,7 @@ public sealed class DomainServicesTests
         Assert.False(engine.ShouldIncrementTimerOnTick(
             redditTimer,
             state.Groups,
-            state.KeywordConfigs[redditTimer.Id],
+            state.KeywordRulesByTimer[redditTimer.Id],
             new BackgroundDetectionConfig { Enabled = false },
             redditWin,
             new[] { redditWin },
