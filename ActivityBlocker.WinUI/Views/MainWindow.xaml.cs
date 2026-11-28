@@ -414,8 +414,7 @@ public sealed partial class MainWindow : Window
 
             AppDiagnosticLogService.RecordBreadcrumb("Nav", $"-> {target}", persistMarker: true);
 
-            // Pause previous off-screen ViewModels before switching visual trees
-            UpdateActiveViewFlags(target, _isWindowVisible);
+            // Attach target page to the visual tree before activating its ViewModel so live bindings stay synced
             if (target == AppPageKey.Settings)
             {
                 _services.GetRequiredService<SettingsViewModel>().RefreshOnEnter();
@@ -435,6 +434,7 @@ public sealed partial class MainWindow : Window
             ViewModel.CurrentPage = target;
             PageContentHost.Content = page;
             UpdateSidebarVisualState(target);
+            UpdateActiveViewFlags(target, _isWindowVisible);
         }
         finally
         {

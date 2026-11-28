@@ -10,69 +10,86 @@ namespace ActivityBlocker.WinUI.ViewModels;
 public sealed partial class TimelineBarItemViewModel : ObservableObject
 {
     public string DateKey { get; init; } = string.Empty;
-    public string AxisLabel { get; init; } = string.Empty;
-    public string TooltipText { get; init; } = string.Empty;
-    public bool IsClickable { get; init; }
-    public bool IsSelected { get; init; }
-    public double BarWidth { get; init; }
-    public double SpacerHeight { get; init; }
-    public double WorkHeight { get; init; }
-    public double BrowserHeight { get; init; }
-    public double GamesHeight { get; init; }
-    public double SocialHeight { get; init; }
-    public double MediaHeight { get; init; }
-    public double OtherHeight { get; init; }
-    public string SelectionBorderHex { get; init; } = "#00000000";
-    public string AxisForegroundHex { get; init; } = "#667085";
+
+    [ObservableProperty] private string _axisLabel = string.Empty;
+    [ObservableProperty] private string _tooltipText = string.Empty;
+    [ObservableProperty] private bool _isClickable;
+    [ObservableProperty] private bool _isSelected;
+    [ObservableProperty] private double _barWidth;
+    [ObservableProperty] private double _spacerHeight;
+    [ObservableProperty] private double _workHeight;
+    [ObservableProperty] private double _browserHeight;
+    [ObservableProperty] private double _gamesHeight;
+    [ObservableProperty] private double _socialHeight;
+    [ObservableProperty] private double _mediaHeight;
+    [ObservableProperty] private double _otherHeight;
+    [ObservableProperty] private string _selectionBorderHex = "#00000000";
+    [ObservableProperty] private string _axisForegroundHex = "#667085";
 }
 
-public sealed class CategoryShareItemViewModel
+public sealed partial class CategoryShareItemViewModel : ObservableObject
 {
-    public string Label { get; init; } = string.Empty;
-    public string DurationText { get; init; } = string.Empty;
-    public string ShareText { get; init; } = string.Empty;
-    public double Percentage { get; init; }
-    public string ColorHex { get; init; } = "#2563EB";
+    public AppCategory Category { get; init; }
+
+    [ObservableProperty] private string _label = string.Empty;
+    [ObservableProperty] private string _durationText = string.Empty;
+    [ObservableProperty] private string _shareText = string.Empty;
+    [ObservableProperty] private double _percentage;
+    [ObservableProperty] private string _colorHex = "#2563EB";
 }
 
-public sealed class StatAppItemViewModel
+public sealed partial class StatAppItemViewModel : ObservableObject
 {
     public string AppName { get; init; } = string.Empty;
-    public string DisplayName { get; init; } = string.Empty;
-    public string InitialLetter { get; init; } = "A";
-    public string CategoryLabel { get; init; } = string.Empty;
-    public string CategoryBadgeBgHex { get; init; } = "#EFF6FF";
-    public string CategoryBadgeFgHex { get; init; } = "#2563EB";
-    public string SubtitleText { get; init; } = string.Empty;
-    public string DurationText { get; init; } = string.Empty;
-    public string ShareText { get; init; } = string.Empty;
-    public double Percentage { get; init; }
-    public bool IsControlled { get; init; }
-    public bool IsLimited { get; init; }
+
+    [ObservableProperty] private string _displayName = string.Empty;
+    [ObservableProperty] private string _initialLetter = "A";
+    [ObservableProperty] private string _categoryLabel = string.Empty;
+    [ObservableProperty] private string _categoryBadgeBgHex = "#EFF6FF";
+    [ObservableProperty] private string _categoryBadgeFgHex = "#2563EB";
+    [ObservableProperty] private string _subtitleText = string.Empty;
+    [ObservableProperty] private string _durationText = string.Empty;
+    [ObservableProperty] private string _shareText = string.Empty;
+    [ObservableProperty] private double _percentage;
+    [ObservableProperty] private bool _isControlled;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActiveRule))]
+    [NotifyPropertyChangedFor(nameof(CanQuickLimit))]
+    private bool _isLimited;
+
     public bool HasActiveRule => IsLimited;
     public bool CanQuickLimit => !IsLimited;
-    public string StatusLabel { get; init; } = string.Empty;
-    public string ActionButtonLabel { get; init; } = string.Empty;
+
+    [ObservableProperty] private string _statusLabel = string.Empty;
+    [ObservableProperty] private string _actionButtonLabel = string.Empty;
 }
 
-public sealed class StatWebsiteItemViewModel
+public sealed partial class StatWebsiteItemViewModel : ObservableObject
 {
     public string Site { get; init; } = string.Empty;
-    public string Browser { get; init; } = string.Empty;
-    public string BrowserDisplayName { get; init; } = string.Empty;
-    public string SubtitleText { get; init; } = string.Empty;
-    public string DurationText { get; init; } = string.Empty;
-    public string ShareText { get; init; } = string.Empty;
-    public double Percentage { get; init; }
-    public bool IsControlled { get; init; }
+
+    [ObservableProperty] private string _browser = string.Empty;
+    [ObservableProperty] private string _browserDisplayName = string.Empty;
+    [ObservableProperty] private string _subtitleText = string.Empty;
+    [ObservableProperty] private string _durationText = string.Empty;
+    [ObservableProperty] private string _shareText = string.Empty;
+    [ObservableProperty] private double _percentage;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanQuickLimit))]
+    private bool _isControlled;
+
     public bool CanQuickLimit => !IsControlled;
-    public string StatusLabel { get; init; } = string.Empty;
-    public string ActionButtonLabel { get; init; } = string.Empty;
+
+    [ObservableProperty] private string _statusLabel = string.Empty;
+    [ObservableProperty] private string _actionButtonLabel = string.Empty;
 }
 
 public sealed partial class StatisticsViewModel : ObservableObject
 {
     private const double ChartPlotHeight = 172.0;
+    private const int InitialRowLimit = 25;
 
     private readonly MonitoringCoordinatorService _coordinator;
     private readonly UsageStatisticsService _statsService;
@@ -91,6 +108,12 @@ public sealed partial class StatisticsViewModel : ObservableObject
     [ObservableProperty] private DateOnly _anchorDate = DateOnly.FromDateTime(DateTime.Now);
     [ObservableProperty] private DateTimeOffset? _selectedDateOffset = DateTimeOffset.Now;
     [ObservableProperty] private int _filterModeIndex;
+    [ObservableProperty] private bool _showAllApps;
+    [ObservableProperty] private bool _showAllWebsites;
+    [ObservableProperty] private bool _hasMoreApps;
+    [ObservableProperty] private bool _hasMoreWebsites;
+    [ObservableProperty] private string _appsToggleButtonText = string.Empty;
+    [ObservableProperty] private string _websitesToggleButtonText = string.Empty;
 
     [ObservableProperty] private string _pageTitleText = "Statistics";
     [ObservableProperty] private string _pageSubtitleText = "Daily screen time breakdown across apps, browsers, and websites.";
@@ -127,6 +150,8 @@ public sealed partial class StatisticsViewModel : ObservableObject
     [ObservableProperty] private string _liveTrackingText = "Live";
     [ObservableProperty] private string? _statusBannerMessage;
 
+    public bool IsViewActive => _isViewActive;
+
     public bool IsViewingLiveToday => AnchorDate == DateOnly.FromDateTime(DateTime.Now) ||
                                       (RangeMode != StatsRangeMode.Day && AnchorDate >= DateOnly.FromDateTime(DateTime.Now).AddDays(-6));
 
@@ -134,7 +159,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
     public bool IsWeekRange => RangeMode == StatsRangeMode.Week;
     public bool IsMonthRange => RangeMode == StatsRangeMode.Month;
 
-    private string InactiveSegBgHex => _themeService.IsDarkMode ? "#00000000" : "#00000000";
+    private string InactiveSegBgHex => "#00000000";
     private string InactiveSegFgHex => _themeService.IsDarkMode ? "#CBD5E1" : "#344054";
     private string ActiveSegBgHex => _themeService.IsDarkMode ? "#3B82F6" : "#2563EB";
     private const string ActiveSegFgHex = "#FFFFFF";
@@ -209,6 +234,17 @@ public sealed partial class StatisticsViewModel : ObservableObject
             _lastLiveRefreshUtc = DateTimeOffset.UtcNow;
             Refresh();
         }
+        else
+        {
+            _lastLiveRefreshUtc = DateTimeOffset.MinValue;
+        }
+    }
+
+    public void EnsureActiveRefresh()
+    {
+        _isViewActive = true;
+        _lastLiveRefreshUtc = DateTimeOffset.UtcNow;
+        Refresh();
     }
 
     partial void OnSelectedDateOffsetChanged(DateTimeOffset? value)
@@ -257,6 +293,20 @@ public sealed partial class StatisticsViewModel : ObservableObject
 
     [RelayCommand]
     public void SelectFilterWebsites() => SetFilter(2);
+
+    [RelayCommand]
+    public void ToggleShowAllApps()
+    {
+        ShowAllApps = !ShowAllApps;
+        Refresh();
+    }
+
+    [RelayCommand]
+    public void ToggleShowAllWebsites()
+    {
+        ShowAllWebsites = !ShowAllWebsites;
+        Refresh();
+    }
 
     public void InspectDayBucket(string dateKey)
     {
@@ -369,6 +419,18 @@ public sealed partial class StatisticsViewModel : ObservableObject
 
     public void Refresh()
     {
+        try
+        {
+            RefreshCore();
+        }
+        catch (Exception ex)
+        {
+            AppDiagnosticLogService.LogError("Statistics.Refresh", "Failed refreshing statistics view", ex);
+        }
+    }
+
+    private void RefreshCore()
+    {
         var dayNames = new[]
         {
             _localization.GetClean("day_mon", "Mon"),
@@ -455,132 +517,167 @@ public sealed partial class StatisticsViewModel : ObservableObject
         var scheduledApps = ruleSnap.scheduled;
         OnPropertyChanged(nameof(IsViewingLiveToday));
 
-        // Timeline bars
+        // Timeline bars (in-place sync to avoid UI tree churn every 2 seconds)
         var maxSec = agg.Timeline.Count > 0 ? agg.Timeline.Max(b => b.TotalSeconds) : 0;
         if (maxSec <= 0) maxSec = 3600;
-
-        TimelineBars.Clear();
         var barWidth = RangeMode == StatsRangeMode.Week ? 44.0 : RangeMode == StatsRangeMode.Day ? 18.0 : 15.0;
-        for (var i = 0; i < agg.Timeline.Count; i++)
-        {
-            var b = agg.Timeline[i];
-            var showAxis = RangeMode == StatsRangeMode.Week ||
-                           (RangeMode == StatsRangeMode.Day && i % 3 == 0) ||
-                           (RangeMode == StatsRangeMode.Month && (i % 5 == 0 || i == agg.Timeline.Count - 1));
 
-            var totalBarHeight = b.TotalSeconds > 0
-                ? Math.Max(6.0, b.TotalSeconds / maxSec * ChartPlotHeight)
-                : 0.0;
-            double Scale(AppCategory cat) =>
-                b.TotalSeconds > 0 && totalBarHeight > 0
-                    ? b.ByCategory.GetValueOrDefault(cat) / b.TotalSeconds * totalBarHeight
+        var timelineSource = agg.Timeline
+            .Select((bucket, index) => (Bucket: bucket, Index: index))
+            .ToList();
+
+        SyncCollectionByKey(
+            TimelineBars,
+            timelineSource,
+            item => item.DateKey,
+            src => src.Bucket.Key,
+            src => new TimelineBarItemViewModel { DateKey = src.Bucket.Key },
+            (vm, src) =>
+            {
+                var b = src.Bucket;
+                var i = src.Index;
+                var showAxis = RangeMode == StatsRangeMode.Week ||
+                               (RangeMode == StatsRangeMode.Day && i % 3 == 0) ||
+                               (RangeMode == StatsRangeMode.Month && (i % 5 == 0 || i == agg.Timeline.Count - 1));
+
+                var totalBarHeight = b.TotalSeconds > 0
+                    ? Math.Max(6.0, b.TotalSeconds / maxSec * ChartPlotHeight)
                     : 0.0;
+                double Scale(AppCategory cat) =>
+                    b.TotalSeconds > 0 && totalBarHeight > 0
+                        ? b.ByCategory.GetValueOrDefault(cat) / b.TotalSeconds * totalBarHeight
+                        : 0.0;
 
-            var workH = Scale(AppCategory.Work);
-            var browserH = Scale(AppCategory.Browser);
-            var gamesH = Scale(AppCategory.Games);
-            var socialH = Scale(AppCategory.Social);
-            var mediaH = Scale(AppCategory.Media);
-            var otherH = Math.Max(0, totalBarHeight - (workH + browserH + gamesH + socialH + mediaH));
+                var workH = Scale(AppCategory.Work);
+                var browserH = Scale(AppCategory.Browser);
+                var gamesH = Scale(AppCategory.Games);
+                var socialH = Scale(AppCategory.Social);
+                var mediaH = Scale(AppCategory.Media);
+                var otherH = Math.Max(0, totalBarHeight - (workH + browserH + gamesH + socialH + mediaH));
 
-            TimelineBars.Add(new TimelineBarItemViewModel
-            {
-                DateKey = b.Key,
-                AxisLabel = showAxis ? b.Label : string.Empty,
-                TooltipText = $"{b.SubLabel}: {KeywordMatcherService.FormatBudgetDuration(b.TotalSeconds)}",
-                IsClickable = RangeMode != StatsRangeMode.Day && b.TotalSeconds > 0,
-                IsSelected = b.IsSelectedDay,
-                BarWidth = barWidth,
-                SpacerHeight = Math.Max(0, ChartPlotHeight - totalBarHeight),
-                WorkHeight = workH,
-                BrowserHeight = browserH,
-                GamesHeight = gamesH,
-                SocialHeight = socialH,
-                MediaHeight = mediaH,
-                OtherHeight = otherH,
-                SelectionBorderHex = b.IsSelectedDay ? "#2563EB" : "#00000000",
-                AxisForegroundHex = b.IsSelectedDay
+                vm.AxisLabel = showAxis ? b.Label : string.Empty;
+                vm.TooltipText = $"{b.SubLabel}: {KeywordMatcherService.FormatBudgetDuration(b.TotalSeconds)}";
+                vm.IsClickable = RangeMode != StatsRangeMode.Day && b.TotalSeconds > 0;
+                vm.IsSelected = b.IsSelectedDay;
+                vm.BarWidth = barWidth;
+                vm.SpacerHeight = Math.Max(0, ChartPlotHeight - totalBarHeight);
+                vm.WorkHeight = workH;
+                vm.BrowserHeight = browserH;
+                vm.GamesHeight = gamesH;
+                vm.SocialHeight = socialH;
+                vm.MediaHeight = mediaH;
+                vm.OtherHeight = otherH;
+                vm.SelectionBorderHex = b.IsSelectedDay ? "#2563EB" : "#00000000";
+                vm.AxisForegroundHex = b.IsSelectedDay
                     ? (isDark ? "#60A5FA" : "#2563EB")
-                    : (isDark ? "#94A3B8" : "#667085")
+                    : (isDark ? "#94A3B8" : "#667085");
             });
-        }
 
-        // Category rows
-        CategoryRows.Clear();
-        foreach (var c in agg.Categories)
-        {
-            CategoryRows.Add(new CategoryShareItemViewModel
+        // Category rows (in-place sync)
+        SyncCollectionByKey(
+            CategoryRows,
+            agg.Categories,
+            item => item.Category.ToString(),
+            src => src.Category.ToString(),
+            src => new CategoryShareItemViewModel { Category = src.Category },
+            (vm, c) =>
             {
-                Label = GetCategoryLabel(c.Category),
-                DurationText = KeywordMatcherService.FormatBudgetDuration(c.Seconds),
-                ShareText = $"{c.Percentage:0.#}%",
-                Percentage = c.Percentage,
-                ColorHex = GetCategoryColorHex(c.Category)
+                vm.Label = GetCategoryLabel(c.Category);
+                vm.DurationText = KeywordMatcherService.FormatBudgetDuration(c.Seconds);
+                vm.ShareText = $"{c.Percentage:0.#}%";
+                vm.Percentage = c.Percentage;
+                vm.ColorHex = GetCategoryColorHex(c.Category);
             });
-        }
 
-        // Filtered app rows
+        // Filtered app rows (capped initially for instant open & smooth scrolling, updated in place so hover never sticks)
         var setLimitBtnText = _localization.GetClean("stats_action_set_limit", "+ Set limit");
         var ruleActiveTag = _localization.GetClean("stats_action_kw_configured", "Rule active");
 
-        var appsFiltered = FilterModeIndex == 2
-            ? Enumerable.Empty<AggregatedAppResult>()
+        var allFilteredApps = FilterModeIndex == 2
+            ? new List<AggregatedAppResult>()
             : agg.Apps;
 
-        AppRows.Clear();
-        foreach (var app in appsFiltered)
-        {
-            var isLimited = limitedApps.Contains(app.App);
-            var isScheduled = scheduledApps.Contains(app.App);
-            var clean = CleanAppTitle(app.App);
-            var initial = string.IsNullOrEmpty(clean) ? "A" : char.ToUpperInvariant(clean[0]).ToString();
-            var catHex = GetCategoryColorHex(app.Category);
+        HasMoreApps = allFilteredApps.Count > InitialRowLimit;
+        AppsToggleButtonText = HasMoreApps
+            ? (ShowAllApps
+                ? _localization.GetClean("stats_show_top_apps", "Show top 25")
+                : _localization.FormatClean("stats_show_all_apps", "Show all ({count})", ("count", allFilteredApps.Count)))
+            : string.Empty;
 
-            AppRows.Add(new StatAppItemViewModel
+        var visibleApps = (HasMoreApps && !ShowAllApps
+            ? allFilteredApps.Take(InitialRowLimit)
+            : allFilteredApps).ToList();
+
+        SyncCollectionByKey(
+            AppRows,
+            visibleApps,
+            item => item.AppName,
+            src => src.App,
+            src => new StatAppItemViewModel { AppName = src.App },
+            (vm, app) =>
             {
-                AppName = app.App,
-                DisplayName = clean,
-                InitialLetter = initial,
-                CategoryLabel = GetCategoryLabel(app.Category),
-                CategoryBadgeBgHex = isDark ? "#1E293B" : "#F2F4F7",
-                CategoryBadgeFgHex = catHex,
-                SubtitleText = string.IsNullOrWhiteSpace(app.LastTitle) ? app.App : $"{app.App} · {app.LastTitle}",
-                DurationText = KeywordMatcherService.FormatBudgetDuration(app.Seconds),
-                ShareText = $"{app.Percentage:0.#}%",
-                Percentage = app.Percentage,
-                IsControlled = isLimited || isScheduled,
-                IsLimited = isLimited,
-                StatusLabel = isLimited ? ruleActiveTag : string.Empty,
-                ActionButtonLabel = setLimitBtnText
-            });
-        }
+                var isLimited = limitedApps.Contains(app.App);
+                var isScheduled = scheduledApps.Contains(app.App);
+                var clean = CleanAppTitle(app.App);
+                var initial = string.IsNullOrEmpty(clean) ? "A" : char.ToUpperInvariant(clean[0]).ToString();
+                var catHex = GetCategoryColorHex(app.Category);
 
-        // Website rows
+                vm.DisplayName = clean;
+                vm.InitialLetter = initial;
+                vm.CategoryLabel = GetCategoryLabel(app.Category);
+                vm.CategoryBadgeBgHex = isDark ? "#1E293B" : "#F2F4F7";
+                vm.CategoryBadgeFgHex = catHex;
+                vm.SubtitleText = string.IsNullOrWhiteSpace(app.LastTitle) ? app.App : $"{app.App} · {app.LastTitle}";
+                vm.DurationText = KeywordMatcherService.FormatBudgetDuration(app.Seconds);
+                vm.ShareText = $"{app.Percentage:0.#}%";
+                vm.Percentage = app.Percentage;
+                vm.IsControlled = isLimited || isScheduled;
+                vm.IsLimited = isLimited;
+                vm.StatusLabel = isLimited ? ruleActiveTag : string.Empty;
+                vm.ActionButtonLabel = setLimitBtnText;
+            });
+
+        // Website rows (capped initially, updated in place so "+ Limit site" hover never sticks)
         var limitedKeywords = ruleSnap.kwSet;
-
         var limitSiteBtnText = _localization.GetClean("stats_action_limit_site", "+ Limit site");
-        WebsiteRows.Clear();
-        foreach (var site in agg.Websites)
-        {
-            var baseName = System.Text.RegularExpressions.Regex.Replace(site.Site, @"\.[a-z.]+$", string.Empty);
-            var isSiteLimited = limitedKeywords.Contains(site.Site) || limitedKeywords.Contains(baseName);
-            var browserClean = CleanAppTitle(site.Browser);
-            var viaText = _localization.FormatClean("stats_via_browser", "via {browser}", ("browser", browserClean));
+        var allWebsites = FilterModeIndex == 1
+            ? new List<AggregatedWebsiteResult>()
+            : agg.Websites;
 
-            WebsiteRows.Add(new StatWebsiteItemViewModel
+        HasMoreWebsites = allWebsites.Count > InitialRowLimit;
+        WebsitesToggleButtonText = HasMoreWebsites
+            ? (ShowAllWebsites
+                ? _localization.GetClean("stats_show_top_sites", "Show top 25")
+                : _localization.FormatClean("stats_show_all_sites", "Show all ({count})", ("count", allWebsites.Count)))
+            : string.Empty;
+
+        var visibleWebsites = (HasMoreWebsites && !ShowAllWebsites
+            ? allWebsites.Take(InitialRowLimit)
+            : allWebsites).ToList();
+
+        SyncCollectionByKey(
+            WebsiteRows,
+            visibleWebsites,
+            item => item.Site,
+            src => src.Site,
+            src => new StatWebsiteItemViewModel { Site = src.Site },
+            (vm, site) =>
             {
-                Site = site.Site,
-                Browser = site.Browser,
-                BrowserDisplayName = browserClean,
-                SubtitleText = string.IsNullOrWhiteSpace(site.LastTitle) ? viaText : $"{viaText} · {site.LastTitle}",
-                DurationText = KeywordMatcherService.FormatBudgetDuration(site.Seconds),
-                ShareText = $"{site.Percentage:0.#}%",
-                Percentage = site.Percentage,
-                IsControlled = isSiteLimited,
-                StatusLabel = ruleActiveTag,
-                ActionButtonLabel = limitSiteBtnText
+                var baseName = System.Text.RegularExpressions.Regex.Replace(site.Site, @"\.[a-z.]+$", string.Empty);
+                var isSiteLimited = limitedKeywords.Contains(site.Site) || limitedKeywords.Contains(baseName);
+                var browserClean = CleanAppTitle(site.Browser);
+                var viaText = _localization.FormatClean("stats_via_browser", "via {browser}", ("browser", browserClean));
+
+                vm.Browser = site.Browser;
+                vm.BrowserDisplayName = browserClean;
+                vm.SubtitleText = string.IsNullOrWhiteSpace(site.LastTitle) ? viaText : $"{viaText} · {site.LastTitle}";
+                vm.DurationText = KeywordMatcherService.FormatBudgetDuration(site.Seconds);
+                vm.ShareText = $"{site.Percentage:0.#}%";
+                vm.Percentage = site.Percentage;
+                vm.IsControlled = isSiteLimited;
+                vm.StatusLabel = ruleActiveTag;
+                vm.ActionButtonLabel = limitSiteBtnText;
             });
-        }
 
         NotifySegmentStylingProperties();
         OnPropertyChanged(nameof(HasTimelineData));
@@ -589,6 +686,61 @@ public sealed partial class StatisticsViewModel : ObservableObject
         OnPropertyChanged(nameof(HasNoApps));
         OnPropertyChanged(nameof(HasWebsites));
         OnPropertyChanged(nameof(HasNoWebsites));
+    }
+
+    private static void SyncCollectionByKey<TItem, TSource>(
+        ObservableCollection<TItem> target,
+        IReadOnlyList<TSource> source,
+        Func<TItem, string> getTargetKey,
+        Func<TSource, string> getSourceKey,
+        Func<TSource, TItem> createItem,
+        Action<TItem, TSource> updateItem)
+    {
+        var desiredKeys = new HashSet<string>(source.Count, StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < source.Count; i++)
+        {
+            desiredKeys.Add(getSourceKey(source[i]));
+        }
+
+        for (var i = target.Count - 1; i >= 0; i--)
+        {
+            if (!desiredKeys.Contains(getTargetKey(target[i])))
+            {
+                target.RemoveAt(i);
+            }
+        }
+
+        for (var i = 0; i < source.Count; i++)
+        {
+            var src = source[i];
+            var srcKey = getSourceKey(src);
+
+            var existingIndex = -1;
+            for (var j = i; j < target.Count; j++)
+            {
+                if (string.Equals(getTargetKey(target[j]), srcKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    existingIndex = j;
+                    break;
+                }
+            }
+
+            if (existingIndex == i)
+            {
+                updateItem(target[i], src);
+            }
+            else if (existingIndex > i)
+            {
+                target.Move(existingIndex, i);
+                updateItem(target[i], src);
+            }
+            else
+            {
+                var created = createItem(src);
+                updateItem(created, src);
+                target.Insert(i, created);
+            }
+        }
     }
 
     private string GetCategoryLabel(AppCategory cat) => cat switch

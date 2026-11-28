@@ -220,22 +220,22 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:TimelineBarItemViewModel">
-                                        <StackPanel Spacing="6" Width="{x:Bind BarWidth}" HorizontalAlignment="Center">
+                                        <StackPanel Spacing="6" Width="{x:Bind BarWidth, Mode=OneWay}" HorizontalAlignment="Center">
                                             <Button
                                                 Tag="{x:Bind DateKey}"
                                                 Click="TimelineBar_Click"
-                                                ToolTipService.ToolTip="{x:Bind TooltipText}"
+                                                ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneWay}"
                                                 Background="Transparent"
                                                 BorderThickness="0"
                                                 Padding="0"
-                                                Width="{x:Bind BarWidth}"
+                                                Width="{x:Bind BarWidth, Mode=OneWay}"
                                                 Height="176">
                                                 <Border
                                                     BorderBrush="{x:Bind SelectionBorderHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
                                                     BorderThickness="1"
                                                     CornerRadius="5"
                                                     VerticalAlignment="Bottom"
-                                                    Width="{x:Bind BarWidth}">
+                                                    Width="{x:Bind BarWidth, Mode=OneWay}">
                                                     <StackPanel Orientation="Vertical" Spacing="0">
                                                         <Border Height="{x:Bind SpacerHeight, Mode=OneWay}" Background="Transparent" />
                                                         <Border Height="{x:Bind OtherHeight, Mode=OneWay}" Background="#64748B" />
@@ -248,7 +248,7 @@
                                                 </Border>
                                             </Button>
                                             <TextBlock
-                                                Text="{x:Bind AxisLabel}"
+                                                Text="{x:Bind AxisLabel, Mode=OneWay}"
                                                 FontSize="10"
                                                 FontWeight="SemiBold"
                                                 Foreground="{x:Bind AxisForegroundHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
@@ -277,19 +277,19 @@
                                     <StackPanel Spacing="4">
                                         <Grid>
                                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                                <Border Width="10" Height="10" CornerRadius="5" Background="{x:Bind ColorHex, Converter={StaticResource HexToBrushConverter}}" />
-                                                <TextBlock Text="{x:Bind Label}" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
+                                                <Border Width="10" Height="10" CornerRadius="5" Background="{x:Bind ColorHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}" />
+                                                <TextBlock Text="{x:Bind Label, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                                                <TextBlock Text="{x:Bind DurationText}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondaryBrush}" />
-                                                <TextBlock Text="{x:Bind ShareText}" FontSize="12" Foreground="{ThemeResource TextMutedBrush}" />
+                                                <TextBlock Text="{x:Bind DurationText, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondaryBrush}" />
+                                                <TextBlock Text="{x:Bind ShareText, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource TextMutedBrush}" />
                                             </StackPanel>
                                         </Grid>
                                         <ProgressBar
                                             Minimum="0"
                                             Maximum="100"
-                                            Value="{x:Bind Percentage}"
-                                            Foreground="{x:Bind ColorHex, Converter={StaticResource HexToBrushConverter}}"
+                                            Value="{x:Bind Percentage, Mode=OneWay}"
+                                            Foreground="{x:Bind ColorHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
                                             Background="{ThemeResource ProgressTrackBrush}"
                                             Height="6"
                                             CornerRadius="3" />
@@ -375,25 +375,25 @@
                                         </Grid.ColumnDefinitions>
 
                                         <Border Grid.Column="0" Width="32" Height="32" CornerRadius="16" Background="{ThemeResource AvatarChipBrush}" VerticalAlignment="Center">
-                                            <TextBlock Text="{x:Bind InitialLetter}" FontSize="13" FontWeight="Bold" Foreground="{ThemeResource TextPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <TextBlock Text="{x:Bind InitialLetter, Mode=OneWay}" FontSize="13" FontWeight="Bold" Foreground="{ThemeResource TextPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
 
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <TextBlock Text="{x:Bind DisplayName}" FontSize="14" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
-                                                <Border Background="{x:Bind CategoryBadgeBgHex, Converter={StaticResource HexToBrushConverter}}" CornerRadius="10" Padding="8,2">
-                                                    <TextBlock Text="{x:Bind CategoryLabel}" FontSize="10" FontWeight="SemiBold" Foreground="{x:Bind CategoryBadgeFgHex, Converter={StaticResource HexToBrushConverter}}" />
+                                                <TextBlock Text="{x:Bind DisplayName, Mode=OneWay}" FontSize="14" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
+                                                <Border Background="{x:Bind CategoryBadgeBgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}" CornerRadius="10" Padding="8,2" VerticalAlignment="Center">
+                                                    <TextBlock Text="{x:Bind CategoryLabel, Mode=OneWay}" FontSize="10" FontWeight="SemiBold" Foreground="{x:Bind CategoryBadgeFgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}" VerticalAlignment="Center" />
                                                 </Border>
                                             </StackPanel>
-                                            <TextBlock Text="{x:Bind SubtitleText}" FontSize="11" Foreground="{ThemeResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{x:Bind SubtitleText, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
 
                                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="5">
                                             <Grid>
-                                                <TextBlock Text="{x:Bind DurationText}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondaryBrush}" />
-                                                <TextBlock Text="{x:Bind ShareText}" FontSize="11" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Right" />
+                                                <TextBlock Text="{x:Bind DurationText, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondaryBrush}" />
+                                                <TextBlock Text="{x:Bind ShareText, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Right" />
                                             </Grid>
-                                            <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind Percentage}" Foreground="{x:Bind CategoryBadgeFgHex, Converter={StaticResource HexToBrushConverter}}" Background="{ThemeResource ProgressTrackBrush}" Height="6" CornerRadius="3" />
+                                            <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind Percentage, Mode=OneWay}" Foreground="{x:Bind CategoryBadgeFgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}" Background="{ThemeResource ProgressTrackBrush}" Height="6" CornerRadius="3" />
                                         </StackPanel>
 
                                         <Grid Grid.Column="3" VerticalAlignment="Center">
@@ -401,23 +401,33 @@
                                                 Background="{ThemeResource SuccessBgBrush}"
                                                 CornerRadius="8"
                                                 Padding="12,5"
-                                                Visibility="{x:Bind HasActiveRule, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                <TextBlock Text="{x:Bind StatusLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource SuccessGreenBrush}" />
+                                                VerticalAlignment="Center"
+                                                Visibility="{x:Bind HasActiveRule, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <TextBlock Text="{x:Bind StatusLabel, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource SuccessGreenBrush}" VerticalAlignment="Center" />
                                             </Border>
                                             <Button
-                                                Content="{x:Bind ActionButtonLabel}"
+                                                Content="{x:Bind ActionButtonLabel, Mode=OneWay}"
                                                 Tag="{x:Bind AppName}"
                                                 Style="{StaticResource OutlineBlueButtonStyle}"
                                                 Padding="12,5"
                                                 FontSize="12"
                                                 Click="QuickLimitApp_Click"
-                                                Visibility="{x:Bind CanQuickLimit, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                Visibility="{x:Bind CanQuickLimit, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                                         </Grid>
                                     </Grid>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+
+                    <Button
+                        Content="{x:Bind ViewModel.AppsToggleButtonText, Mode=OneWay}"
+                        Command="{x:Bind ViewModel.ToggleShowAllAppsCommand}"
+                        Style="{StaticResource SubtleNeutralButtonStyle}"
+                        HorizontalAlignment="Center"
+                        Padding="16,6"
+                        FontSize="12"
+                        Visibility="{x:Bind ViewModel.HasMoreApps, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                 </StackPanel>
             </Border>
 
@@ -453,15 +463,15 @@
 
                                         <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
                                             <TextBlock Text="{x:Bind Site}" FontSize="14" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
-                                            <TextBlock Text="{x:Bind SubtitleText}" FontSize="11" Foreground="{ThemeResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{x:Bind SubtitleText, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
 
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="5">
                                             <Grid>
-                                                <TextBlock Text="{x:Bind DurationText}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondaryBrush}" />
-                                                <TextBlock Text="{x:Bind ShareText}" FontSize="11" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Right" />
+                                                <TextBlock Text="{x:Bind DurationText, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondaryBrush}" />
+                                                <TextBlock Text="{x:Bind ShareText, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Right" />
                                             </Grid>
-                                            <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind Percentage}" Foreground="#0EA5E9" Background="{ThemeResource ProgressTrackBrush}" Height="6" CornerRadius="3" />
+                                            <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind Percentage, Mode=OneWay}" Foreground="#0EA5E9" Background="{ThemeResource ProgressTrackBrush}" Height="6" CornerRadius="3" />
                                         </StackPanel>
 
                                         <Grid Grid.Column="2" VerticalAlignment="Center">
@@ -469,23 +479,33 @@
                                                 Background="{ThemeResource SuccessBgBrush}"
                                                 CornerRadius="8"
                                                 Padding="12,5"
-                                                Visibility="{x:Bind IsControlled, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                <TextBlock Text="{x:Bind StatusLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource SuccessGreenBrush}" />
+                                                VerticalAlignment="Center"
+                                                Visibility="{x:Bind IsControlled, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <TextBlock Text="{x:Bind StatusLabel, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource SuccessGreenBrush}" VerticalAlignment="Center" />
                                             </Border>
                                             <Button
-                                                Content="{x:Bind ActionButtonLabel}"
+                                                Content="{x:Bind ActionButtonLabel, Mode=OneWay}"
                                                 Tag="{x:Bind}"
                                                 Style="{StaticResource OutlineBlueButtonStyle}"
                                                 Padding="12,5"
                                                 FontSize="12"
                                                 Click="QuickLimitSite_Click"
-                                                Visibility="{x:Bind CanQuickLimit, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                Visibility="{x:Bind CanQuickLimit, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                                         </Grid>
                                     </Grid>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+
+                    <Button
+                        Content="{x:Bind ViewModel.WebsitesToggleButtonText, Mode=OneWay}"
+                        Command="{x:Bind ViewModel.ToggleShowAllWebsitesCommand}"
+                        Style="{StaticResource SubtleNeutralButtonStyle}"
+                        HorizontalAlignment="Center"
+                        Padding="16,6"
+                        FontSize="12"
+                        Visibility="{x:Bind ViewModel.HasMoreWebsites, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                 </StackPanel>
             </Border>
         </StackPanel>

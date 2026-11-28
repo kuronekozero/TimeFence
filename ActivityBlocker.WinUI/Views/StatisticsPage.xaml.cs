@@ -28,6 +28,16 @@ public sealed partial class StatisticsPage : Page
         _services = services;
         _themeService = themeService;
         InitializeComponent();
+
+        Loaded += (_, _) =>
+        {
+            if (!ViewModel.IsViewActive)
+            {
+                ViewModel.EnsureActiveRefresh();
+            }
+            Bindings.Update();
+        };
+        Unloaded += (_, _) => ViewModel.SetViewActive(false);
     }
 
     private void TimelineBar_Click(object sender, RoutedEventArgs e)

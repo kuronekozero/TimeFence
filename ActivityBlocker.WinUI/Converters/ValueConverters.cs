@@ -39,14 +39,33 @@ public sealed class InverseBoolConverter : IValueConverter
 
 public sealed class HexStringToBrushConverter : IValueConverter
 {
+    private readonly Dictionary<string, SolidColorBrush> _brushCache = new(StringComparer.OrdinalIgnoreCase);
+    private SolidColorBrush? _fallbackBrush;
+
     public object Convert(object value, Type targetType, object parameter, string language)
     {
-        if (value is string hex && TryParseHex(hex, out var color))
+        if (value is string hex && !string.IsNullOrWhiteSpace(hex))
         {
-            return new SolidColorBrush(color);
+            var trimmed = hex.Trim();
+            if (_brushCache.TryGetValue(trimmed, out var cached))
+            {
+                return cached;
+            }
+
+            if (TryParseHex(trimmed, out var color))
+            {
+                if (_brushCache.Count > 256)
+                {
+                    _brushCache.Clear();
+                }
+
+                var brush = new SolidColorBrush(color);
+                _brushCache[trimmed] = brush;
+                return brush;
+            }
         }
 
-        return new SolidColorBrush(Color.FromArgb(255, 53, 111, 227));
+        return _fallbackBrush ??= new SolidColorBrush(Color.FromArgb(255, 53, 111, 227));
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, string language) =>
