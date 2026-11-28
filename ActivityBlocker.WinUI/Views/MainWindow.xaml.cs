@@ -36,6 +36,7 @@ public sealed partial class MainWindow : Window
 
     private bool _allowRealExit;
     private bool _isPromptingAuth;
+    private bool _isWindowClosed;
 
     public MainShellViewModel ViewModel { get; }
 
@@ -60,27 +61,86 @@ public sealed partial class MainWindow : Window
 
         InitializeComponent();
 
+        Closed += (_, _) => _isWindowClosed = true;
         ConfigureWindowChrome();
         ApplyTheme(_themeService.IsDarkMode);
-        _themeService.ThemeChanged += (_, _) => DispatcherQueue.TryEnqueue(() => ApplyTheme(_themeService.IsDarkMode));
-
-        _trayIconService.Initialize(this);
-        _trayIconService.SetReversePausedState(_coordinator.State.ReverseBlockingPaused);
-
-        _trayIconService.ShowRequested += (_, _) => DispatcherQueue.TryEnqueue(async () => await RestoreFromTrayAsync());
-        _trayIconService.SettingsRequested += (_, _) => DispatcherQueue.TryEnqueue(async () =>
+        _themeService.ThemeChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
         {
-            if (await RestoreFromTrayAsync())
+            if (!_isWindowClosed)
             {
-                await NavigateToAsync(AppPageKey.Settings);
+                ApplyTheme(_themeService.IsDarkMode);
             }
         });
-        _trayIconService.ToggleReversePauseRequested += (_, _) => DispatcherQueue.TryEnqueue(async () => await ToggleReversePauseFromTrayAsync());
-        _trayIconService.ExitRequested += (_, _) => DispatcherQueue.TryEnqueue(async () => await RequestAuthenticatedExitAsync());
-        _inputHook.RestoreShortcutPressed += (_, _) => DispatcherQueue.TryEnqueue(async () => await RestoreFromTrayAsync());
+
+        _trayIconService.Initialize(this);
+        _trayIconService.SetReversePausedState(_coordinator.ReadState(s => s.ReverseBlockingPaused));
+
+        _trayIconService.ShowRequested += (_, _) => DispatcherQueue.TryEnqueue(async () =>
+        {
+            try
+            {
+                if (!_isWindowClosed) await RestoreFromTrayAsync();
+            }
+            catch (Exception ex)
+            {
+                AppDiagnosticLogService.LogError("MainWindow.TrayShow", "Failed restoring window from tray", ex);
+            }
+        });
+        _trayIconService.SettingsRequested += (_, _) => DispatcherQueue.TryEnqueue(async () =>
+        {
+            try
+            {
+                if (!_isWindowClosed && await RestoreFromTrayAsync())
+                {
+                    await NavigateToAsync(AppPageKey.Settings);
+                }
+            }
+            catch (Exception ex)
+            {
+                AppDiagnosticLogService.LogError("MainWindow.TraySettings", "Failed opening settings from tray", ex);
+            }
+        });
+        _trayIconService.ToggleReversePauseRequested += (_, _) => DispatcherQueue.TryEnqueue(async () =>
+        {
+            try
+            {
+                if (!_isWindowClosed) await ToggleReversePauseFromTrayAsync();
+            }
+            catch (Exception ex)
+            {
+                AppDiagnosticLogService.LogError("MainWindow.TrayReversePause", "Failed toggling reverse pause from tray", ex);
+            }
+        });
+        _trayIconService.ExitRequested += (_, _) => DispatcherQueue.TryEnqueue(async () =>
+        {
+            try
+            {
+                if (!_isWindowClosed) await RequestAuthenticatedExitAsync();
+            }
+            catch (Exception ex)
+            {
+                AppDiagnosticLogService.LogError("MainWindow.TrayExit", "Failed processing tray exit request", ex);
+            }
+        });
+        _inputHook.RestoreShortcutPressed += (_, _) => DispatcherQueue.TryEnqueue(async () =>
+        {
+            try
+            {
+                if (!_isWindowClosed) await RestoreFromTrayAsync();
+            }
+            catch (Exception ex)
+            {
+                AppDiagnosticLogService.LogError("MainWindow.Hotkey", "Failed handling restore shortcut", ex);
+            }
+        });
 
         _coordinator.StateUpdated += (_, _) =>
-            _trayIconService.SetReversePausedState(_coordinator.State.ReverseBlockingPaused);
+        {
+            if (!_isWindowClosed)
+            {
+                _trayIconService.SetReversePausedState(_coordinator.ReadState(s => s.ReverseBlockingPaused));
+            }
+        };
         _coordinator.WarningTriggered += (_, args) => ShowTimeLimitWarningToast(args);
         AppWindow.Closing += AppWindow_Closing;
 
@@ -248,27 +308,50 @@ public sealed partial class MainWindow : Window
 
     private async void NavButton_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button btn || btn.Tag is not string tagStr) return;
-        if (!Enum.TryParse<AppPageKey>(tagStr, out var target)) return;
+        try
+        {
+            if (sender is not Button btn || btn.Tag is not string tagStr) return;
+            if (!Enum.TryParse<AppPageKey>(tagStr, out var target)) return;
 
-        await NavigateToAsync(target);
+            await NavigateToAsync(target);
+        }
+        catch (Exception ex)
+        {
+            AppDiagnosticLogService.LogError("MainWindow.Nav", "Unhandled error during navigation", ex);
+        }
     }
 
     public async Task NavigateToAsync(AppPageKey target)
     {
+        if (_isWindowClosed) return;
+
         if (ViewModel.CurrentPage == AppPageKey.Settings && target != AppPageKey.Settings)
         {
             var settingsVm = _services.GetRequiredService<SettingsViewModel>();
             if (settingsVm.IsDirty)
             {
-                var confirm = new UnsavedChangesDialog(_localization)
+                if (Content?.XamlRoot is null || !App.TryEnterDialog())
                 {
-                    XamlRoot = Content.XamlRoot,
-                    RequestedTheme = _themeService.CurrentTheme
-                };
-                await confirm.ShowAsync();
+                    return;
+                }
 
-                switch (confirm.Outcome)
+                UnsavedChangesOutcome outcome;
+                try
+                {
+                    var confirm = new UnsavedChangesDialog(_localization)
+                    {
+                        XamlRoot = Content.XamlRoot,
+                        RequestedTheme = _themeService.CurrentTheme
+                    };
+                    await confirm.ShowAsync();
+                    outcome = confirm.Outcome;
+                }
+                finally
+                {
+                    App.ExitDialog();
+                }
+
+                switch (outcome)
                 {
                     case UnsavedChangesOutcome.KeepEditing:
                         return;
@@ -389,7 +472,9 @@ public sealed partial class MainWindow : Window
 
     private async Task<bool> PromptPasswordAsync(string promptMessage)
     {
-        if (_isPromptingAuth || Content.XamlRoot is null) return false;
+        if (_isPromptingAuth || _isWindowClosed || Content?.XamlRoot is null) return false;
+        if (!App.TryEnterDialog()) return false;
+
         _isPromptingAuth = true;
         try
         {
@@ -405,48 +490,63 @@ public sealed partial class MainWindow : Window
             await unlock.ShowAsync();
             return unlock.IsAuthenticated;
         }
+        catch (Exception ex)
+        {
+            AppDiagnosticLogService.LogError("MainWindow.PromptPassword", "Failed showing unlock prompt dialog", ex);
+            return false;
+        }
         finally
         {
+            App.ExitDialog();
             _isPromptingAuth = false;
         }
     }
 
     private void ShowTimeLimitWarningToast(TimeLimitWarningArgs args)
     {
-        var cleanName = args.AppName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-            ? args.AppName[..^4]
-            : args.AppName;
-        var unit = _localization.CurrentLanguage == "en"
-            ? (args.MinutesRemaining == 1 ? "minute" : "minutes")
-            : _localization.GetClean("settings_min_unit", "min");
-        var headline = args.IsReverse
-            ? _localization.FormatClean(
-                "warning_toast_reverse",
-                "Reverse mode activates in {count} {unit} (only {app} allowed).",
-                ("app", cleanName),
-                ("count", args.MinutesRemaining),
-                ("unit", unit))
-            : _localization.FormatClean(
-                "warning_toast_will_block",
-                "{app} will be blocked in {count} {unit}.",
-                ("app", cleanName),
-                ("count", args.MinutesRemaining),
-                ("unit", unit));
+        if (_isWindowClosed) return;
 
-        var toast = new TimeLimitWarningWindow(
-            args.AppName,
-            args.MinutesRemaining,
-            _themeService.CurrentTheme,
-            _localization.GetClean("warning_toast_title", "Time limit warning"),
-            headline,
-            _localization.GetClean("warning_toast_subtitle", "Save your session before the limit is reached."),
-            _localization.GetClean("warning_toast_dismiss", "Click anywhere to dismiss"));
-        toast.ShowWithoutStealingFocus();
+        try
+        {
+            var cleanName = args.AppName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                ? args.AppName[..^4]
+                : args.AppName;
+            var unit = _localization.CurrentLanguage == "en"
+                ? (args.MinutesRemaining == 1 ? "minute" : "minutes")
+                : _localization.GetClean("settings_min_unit", "min");
+            var headline = args.IsReverse
+                ? _localization.FormatClean(
+                    "warning_toast_reverse",
+                    "Reverse mode activates in {count} {unit} (only {app} allowed).",
+                    ("app", cleanName),
+                    ("count", args.MinutesRemaining),
+                    ("unit", unit))
+                : _localization.FormatClean(
+                    "warning_toast_will_block",
+                    "{app} will be blocked in {count} {unit}.",
+                    ("app", cleanName),
+                    ("count", args.MinutesRemaining),
+                    ("unit", unit));
+
+            var toast = new TimeLimitWarningWindow(
+                args.AppName,
+                args.MinutesRemaining,
+                _themeService.CurrentTheme,
+                _localization.GetClean("warning_toast_title", "Time limit warning"),
+                headline,
+                _localization.GetClean("warning_toast_subtitle", "Save your session before the limit is reached."),
+                _localization.GetClean("warning_toast_dismiss", "Click anywhere to dismiss"));
+            toast.ShowWithoutStealingFocus();
+        }
+        catch (Exception ex)
+        {
+            AppDiagnosticLogService.LogError("MainWindow.Toast", "Failed displaying time limit warning toast", ex);
+        }
     }
 
     private async Task ToggleReversePauseFromTrayAsync()
     {
-        var nextPaused = !_coordinator.State.ReverseBlockingPaused;
+        var nextPaused = !_coordinator.ReadState(s => s.ReverseBlockingPaused);
         if (nextPaused && _coordinator.Settings.PasswordEnabled && !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
         {
             var wasHidden = !AppWindow.IsVisible || ShellBodyGrid.Visibility != Visibility.Visible;
@@ -520,10 +620,21 @@ public sealed partial class MainWindow : Window
             !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
         {
             args.Cancel = true;
-            DispatcherQueue.TryEnqueue(async () => await RequestAuthenticatedExitAsync());
+            DispatcherQueue.TryEnqueue(async () =>
+            {
+                try
+                {
+                    if (!_isWindowClosed) await RequestAuthenticatedExitAsync();
+                }
+                catch (Exception ex)
+                {
+                    AppDiagnosticLogService.LogError("MainWindow.ClosingAuth", "Failed showing exit authentication dialog", ex);
+                }
+            });
             return;
         }
 
+        _isWindowClosed = true;
         _coordinator.PrepareCleanShutdown();
         _coordinator.Dispose();
         _trayIconService.Dispose();
@@ -532,6 +643,7 @@ public sealed partial class MainWindow : Window
 
     private void ExitApplicationCleanly()
     {
+        _isWindowClosed = true;
         _allowRealExit = true;
         _coordinator.PrepareCleanShutdown();
         _coordinator.Dispose();

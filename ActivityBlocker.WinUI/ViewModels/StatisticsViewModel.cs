@@ -403,23 +403,42 @@ public sealed partial class StatisticsViewModel : ObservableObject
             ? $"{KeywordMatcherService.FormatBudgetDuration(topSite.Seconds)} · {_localization.FormatClean("stats_via_browser", "via {browser}", ("browser", CleanAppTitle(topSite.Browser)))}"
             : _localization.GetClean("stats_kpi_no_data", "No activity yet");
 
-        var limitedApps = _coordinator.State.Timers.Values
-            .SelectMany(t => RuleEngineService.ResolveTimerTargetApps(t, _coordinator.State.Groups))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var scheduledApps = _coordinator.State.Schedules
-            .SelectMany(s =>
-            {
-                var set = new List<string>(s.AppNames);
-                foreach (var gid in s.GroupIds)
+        var ruleSnap = _coordinator.ReadState(state =>
+        {
+            var limited = state.Timers.Values
+                .SelectMany(t => RuleEngineService.ResolveTimerTargetApps(t, state.Groups))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var scheduled = state.Schedules
+                .SelectMany(s =>
                 {
-                    if (_coordinator.State.Groups.TryGetValue(gid, out var g))
+                    var set = new List<string>(s.AppNames);
+                    foreach (var gid in s.GroupIds)
                     {
-                        set.AddRange(g.AppNames);
+                        if (state.Groups.TryGetValue(gid, out var g))
+                        {
+                            set.AddRange(g.AppNames);
+                        }
                     }
-                }
-                return set;
-            })
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    return set;
+                })
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var kwSet = state.KeywordRulesByTimer.Values
+                .Where(k => k.Enabled)
+                .SelectMany(k => k.Keywords)
+                .Concat(state.Groups.Values
+                    .SelectMany(g => g.MemberKeywordRules.Values)
+                    .Where(k => k.Enabled)
+                    .SelectMany(k => k.Keywords))
+                .Select(w => w.Trim().ToLowerInvariant())
+                .Where(w => !string.IsNullOrEmpty(w))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            return (limited, scheduled, kwSet);
+        });
+        var limitedApps = ruleSnap.limited;
+        var scheduledApps = ruleSnap.scheduled;
         OnPropertyChanged(nameof(IsViewingLiveToday));
 
         // Timeline bars
@@ -523,16 +542,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
         }
 
         // Website rows
-        var limitedKeywords = _coordinator.State.KeywordRulesByTimer.Values
-            .Where(k => k.Enabled)
-            .SelectMany(k => k.Keywords)
-            .Concat(_coordinator.State.Groups.Values
-                .SelectMany(g => g.MemberKeywordRules.Values)
-                .Where(k => k.Enabled)
-                .SelectMany(k => k.Keywords))
-            .Select(w => w.Trim().ToLowerInvariant())
-            .Where(w => !string.IsNullOrEmpty(w))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var limitedKeywords = ruleSnap.kwSet;
 
         var limitSiteBtnText = _localization.GetClean("stats_action_limit_site", "+ Limit site");
         WebsiteRows.Clear();

@@ -48,6 +48,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
     private DateOnly _lastDailyResetDate;
     private DateTimeOffset _lastPersistUtc = DateTimeOffset.UtcNow;
     private DateTimeOffset _lastSoundPlayedUtc = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastLoopErrorLogUtc = DateTimeOffset.MinValue;
     private readonly Dictionary<string, DateTimeOffset> _lastScheduleLogUtc = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _stateLock = new();
 
@@ -279,6 +280,14 @@ public sealed class MonitoringCoordinatorService : IDisposable
         AppendLog("Configuration imported from backup", ActivityStatusKind.Settings);
         RaiseStateUpdated();
         return true;
+    }
+
+    public T ReadState<T>(Func<PersistedAppState, T> reader)
+    {
+        lock (_stateLock)
+        {
+            return reader(State);
+        }
     }
 
     public Dictionary<string, DailyUsageSnapshot> GetDailyHistorySnapshot()
@@ -796,9 +805,14 @@ public sealed class MonitoringCoordinatorService : IDisposable
             {
                 break;
             }
-            catch
+            catch (Exception ex)
             {
-                // Keep monitoring loop resilient
+                var errUtc = DateTimeOffset.UtcNow;
+                if ((errUtc - _lastLoopErrorLogUtc).TotalSeconds >= 10)
+                {
+                    _lastLoopErrorLogUtc = errUtc;
+                    AppDiagnosticLogService.LogError("MonitorLoop", "Unhandled exception in monitoring tick", ex);
+                }
             }
         }
     }
@@ -1223,9 +1237,9 @@ public sealed class MonitoringCoordinatorService : IDisposable
             _soundPlayer.Source = MediaSource.CreateFromUri(new Uri(path));
             _soundPlayer.Play();
         }
-        catch
+        catch (Exception ex)
         {
-            // Ignore audio device errors
+            AppDiagnosticLogService.LogWarning("MonitorAudio", "Failed playing warning sound", ex);
         }
     }
 

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using ActivityBlocker.Core.Services;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
@@ -93,25 +94,48 @@ public sealed partial class TimeLimitWarningWindow : Window
         };
         _autoCloseTimer.Tick += (_, _) => Dismiss();
         _autoCloseTimer.Start();
+
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            _autoCloseTimer.Stop();
+            OpenToasts.Remove(this);
+        };
     }
 
     public void ShowWithoutStealingFocus()
     {
-        var hwnd = WindowNative.GetWindowHandle(this);
-        if (hwnd != nint.Zero)
+        if (_closed) return;
+
+        try
         {
-            _ = ShowWindow(hwnd, SwShowNoActivate);
+            var hwnd = WindowNative.GetWindowHandle(this);
+            if (hwnd != nint.Zero)
+            {
+                _ = ShowWindow(hwnd, SwShowNoActivate);
+            }
+            else
+            {
+                AppWindow?.Show();
+            }
         }
-        else
+        catch (Exception ex)
         {
-            AppWindow?.Show();
+            AppDiagnosticLogService.LogWarning("WarningToast.Show", "Failed showing warning toast window", ex);
+            Dismiss();
         }
     }
 
     private void ConfigureBorderlessBottomRightWindow(int stackIndex)
     {
-        var hwnd = WindowNative.GetWindowHandle(this);
-        var dpi = GetDpiForWindow(hwnd);
+        if (_closed) return;
+
+        try
+        {
+            var hwnd = WindowNative.GetWindowHandle(this);
+            if (hwnd == nint.Zero || AppWindow is null) return;
+
+            var dpi = GetDpiForWindow(hwnd);
         var scale = dpi > 0 ? dpi / 96.0 : 1.0;
 
         var physicalWidth = (int)Math.Round(520 * scale);
@@ -138,15 +162,20 @@ public sealed partial class TimeLimitWarningWindow : Window
             // Older Windows 10 builds ignore DWMWA_WINDOW_CORNER_PREFERENCE cleanly
         }
 
-        var displayArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
-        var workArea = displayArea.WorkArea;
-        var x = workArea.X + workArea.Width - physicalWidth - margin;
-        var y = workArea.Y + workArea.Height - physicalHeight - margin - (stackIndex * (physicalHeight + stackGap));
-        if (y < workArea.Y + margin)
-        {
-            y = workArea.Y + margin;
+            var displayArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
+            var workArea = displayArea.WorkArea;
+            var x = workArea.X + workArea.Width - physicalWidth - margin;
+            var y = workArea.Y + workArea.Height - physicalHeight - margin - (stackIndex * (physicalHeight + stackGap));
+            if (y < workArea.Y + margin)
+            {
+                y = workArea.Y + margin;
+            }
+            AppWindow.MoveAndResize(new RectInt32(x, y, physicalWidth, physicalHeight));
         }
-        AppWindow.MoveAndResize(new RectInt32(x, y, physicalWidth, physicalHeight));
+        catch (Exception ex)
+        {
+            AppDiagnosticLogService.LogWarning("WarningToast.Layout", "Failed configuring warning toast bounds", ex);
+        }
     }
 
     private void RootGrid_PointerPressed(object sender, PointerRoutedEventArgs e)
@@ -158,12 +187,19 @@ public sealed partial class TimeLimitWarningWindow : Window
     {
         if (_closed) return;
         _closed = true;
-        _autoCloseTimer.Stop();
-        OpenToasts.Remove(this);
-        for (var i = 0; i < OpenToasts.Count; i++)
+        try
         {
-            OpenToasts[i].ConfigureBorderlessBottomRightWindow(i);
+            _autoCloseTimer.Stop();
+            OpenToasts.Remove(this);
+            for (var i = 0; i < OpenToasts.Count; i++)
+            {
+                OpenToasts[i].ConfigureBorderlessBottomRightWindow(i);
+            }
+            Close();
         }
-        Close();
+        catch (Exception ex)
+        {
+            AppDiagnosticLogService.LogWarning("WarningToast.Dismiss", "Failed closing warning toast cleanly", ex);
+        }
     }
 }

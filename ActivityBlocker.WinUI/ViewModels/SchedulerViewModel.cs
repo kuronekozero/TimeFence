@@ -105,11 +105,11 @@ public sealed partial class SchedulerViewModel : ObservableObject
             WeekRangeHeader = $"{WeekStartMonday.Day} {startMonth} – {weekEnd.Day} {endMonth} {weekEnd.Year}";
         }
 
-        VisibleWeekSchedules = _coordinator.State.Schedules
+        VisibleWeekSchedules = _coordinator.ReadState(state => state.Schedules
             .Where(s => s.Date >= WeekStartMonday && s.Date <= weekEnd)
             .OrderBy(s => s.Date)
             .ThenBy(s => s.StartTime)
-            .ToList();
+            .ToList());
 
         WeekScheduleUpdated?.Invoke(this, EventArgs.Empty);
     }

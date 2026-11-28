@@ -41,13 +41,16 @@ public sealed partial class SchedulerPage : Page
 
     private void RenderCurrentWeek()
     {
+        var groupsSnapshot = _coordinator.GetGroupsSnapshot()
+            .ToDictionary(g => g.Id, g => g, StringComparer.OrdinalIgnoreCase);
+
         ScheduleGrid.RenderWeek(
             ViewModel.WeekStartMonday,
             ViewModel.VisibleWeekSchedules,
             ViewModel.LocalizedDayHeaders,
             _themeService.IsDarkMode,
             ViewModel.LimitBadgeLabel,
-            _coordinator.State.Groups);
+            groupsSnapshot);
     }
 
     private async Task<bool> ConfirmPasswordIfEnabledAsync(string promptMessage)
@@ -57,73 +60,128 @@ public sealed partial class SchedulerPage : Page
             return true;
         }
 
-        var unlock = new UnlockPromptDialog(_localization)
+        if (XamlRoot is null || !App.TryEnterDialog())
         {
-            XamlRoot = XamlRoot,
-            RequestedTheme = _themeService.CurrentTheme
-        };
-        unlock.Configure(
-            _localization.GetClean("password_required_title", "Password Required"),
-            promptMessage,
-            _coordinator.Settings.HashedPassword);
-        await unlock.ShowAsync();
-        return unlock.IsAuthenticated;
+            return false;
+        }
+
+        try
+        {
+            var unlock = new UnlockPromptDialog(_localization)
+            {
+                XamlRoot = XamlRoot,
+                RequestedTheme = _themeService.CurrentTheme
+            };
+            unlock.Configure(
+                _localization.GetClean("password_required_title", "Password Required"),
+                promptMessage,
+                _coordinator.Settings.HashedPassword);
+            await unlock.ShowAsync();
+            return unlock.IsAuthenticated;
+        }
+        finally
+        {
+            App.ExitDialog();
+        }
     }
 
     private async void ScheduleGrid_SlotClicked(object? sender, TimeSlotClickedArgs e)
     {
-        await OpenCreateDialogAsync(e.Date, e.StartTime);
+        try
+        {
+            await OpenCreateDialogAsync(e.Date, e.StartTime);
+        }
+        catch (Exception ex)
+        {
+            AppDiagnosticLogService.LogError("Scheduler.SlotClick", "Failed opening schedule creation dialog", ex);
+        }
     }
 
     private async void NewBlockButton_Click(object sender, RoutedEventArgs e)
     {
-        var now = DateTime.Now;
-        await OpenCreateDialogAsync(DateOnly.FromDateTime(now), new TimeOnly(now.Hour, 0));
+        try
+        {
+            var now = DateTime.Now;
+            await OpenCreateDialogAsync(DateOnly.FromDateTime(now), new TimeOnly(now.Hour, 0));
+        }
+        catch (Exception ex)
+        {
+            AppDiagnosticLogService.LogError("Scheduler.NewBlock", "Failed creating new schedule block", ex);
+        }
     }
 
     private async Task OpenCreateDialogAsync(DateOnly date, TimeOnly startTime)
     {
-        if (App.MainAppWindow is null) return;
-        var dialog = _services.GetRequiredService<ScheduleEditorDialog>();
-        dialog.XamlRoot = XamlRoot;
-        dialog.RequestedTheme = _themeService.CurrentTheme;
-        dialog.AttachHostWindow(WindowNative.GetWindowHandle(App.MainAppWindow));
-        dialog.PrepareCreate(date, startTime, _coordinator.GetKnownTrackedAndRunningApps(), _coordinator.GetGroupsSnapshot());
-        await dialog.ShowAsync();
+        if (App.MainAppWindow is null || XamlRoot is null || !App.TryEnterDialog()) return;
 
-        if (dialog.Outcome == ScheduleDialogOutcome.Saved && dialog.CreatedBlocks.Count > 0)
+        try
         {
-            _coordinator.AddSchedules(dialog.CreatedBlocks);
+            var dialog = _services.GetRequiredService<ScheduleEditorDialog>();
+            dialog.XamlRoot = XamlRoot;
+            dialog.RequestedTheme = _themeService.CurrentTheme;
+            dialog.AttachHostWindow(WindowNative.GetWindowHandle(App.MainAppWindow));
+            dialog.PrepareCreate(date, startTime, _coordinator.GetKnownTrackedAndRunningApps(), _coordinator.GetGroupsSnapshot());
+            await dialog.ShowAsync();
+
+            if (dialog.Outcome == ScheduleDialogOutcome.Saved && dialog.CreatedBlocks.Count > 0)
+            {
+                _coordinator.AddSchedules(dialog.CreatedBlocks);
+            }
+        }
+        finally
+        {
+            App.ExitDialog();
         }
     }
 
     private async void ScheduleGrid_BlockClicked(object? sender, ScheduleBlock block)
     {
-        if (App.MainAppWindow is null) return;
-        if (!await ConfirmPasswordIfEnabledAsync(
-                _localization.GetClean("password_schedule_prompt", "Enter your password to modify or delete this schedule.")))
+        try
         {
-            return;
+            if (App.MainAppWindow is null) return;
+            if (!await ConfirmPasswordIfEnabledAsync(
+                    _localization.GetClean("password_schedule_prompt", "Enter your password to modify or delete this schedule.")))
+            {
+                return;
+            }
+
+            if (XamlRoot is null || !App.TryEnterDialog()) return;
+
+            ScheduleDialogOutcome outcome;
+            ScheduleBlock? updatedBlock;
+            try
+            {
+                var dialog = _services.GetRequiredService<ScheduleEditorDialog>();
+                dialog.XamlRoot = XamlRoot;
+                dialog.RequestedTheme = _themeService.CurrentTheme;
+                dialog.AttachHostWindow(WindowNative.GetWindowHandle(App.MainAppWindow));
+                dialog.PrepareEdit(block, _coordinator.GetKnownTrackedAndRunningApps(), _coordinator.GetGroupsSnapshot());
+                await dialog.ShowAsync();
+
+                outcome = dialog.Outcome;
+                updatedBlock = dialog.UpdatedBlock;
+            }
+            finally
+            {
+                App.ExitDialog();
+            }
+
+            switch (outcome)
+            {
+                case ScheduleDialogOutcome.Saved when updatedBlock is not null:
+                    _coordinator.UpdateSingleSchedule(updatedBlock);
+                    break;
+                case ScheduleDialogOutcome.DeletedSingle:
+                    _coordinator.DeleteSchedule(block.Id, deleteEntireRecurringSeries: false);
+                    break;
+                case ScheduleDialogOutcome.DeletedSeries:
+                    _coordinator.DeleteSchedule(block.Id, deleteEntireRecurringSeries: true);
+                    break;
+            }
         }
-
-        var dialog = _services.GetRequiredService<ScheduleEditorDialog>();
-        dialog.XamlRoot = XamlRoot;
-        dialog.RequestedTheme = _themeService.CurrentTheme;
-        dialog.AttachHostWindow(WindowNative.GetWindowHandle(App.MainAppWindow));
-        dialog.PrepareEdit(block, _coordinator.GetKnownTrackedAndRunningApps(), _coordinator.GetGroupsSnapshot());
-        await dialog.ShowAsync();
-
-        switch (dialog.Outcome)
+        catch (Exception ex)
         {
-            case ScheduleDialogOutcome.Saved when dialog.UpdatedBlock is not null:
-                _coordinator.UpdateSingleSchedule(dialog.UpdatedBlock);
-                break;
-            case ScheduleDialogOutcome.DeletedSingle:
-                _coordinator.DeleteSchedule(block.Id, deleteEntireRecurringSeries: false);
-                break;
-            case ScheduleDialogOutcome.DeletedSeries:
-                _coordinator.DeleteSchedule(block.Id, deleteEntireRecurringSeries: true);
-                break;
+            AppDiagnosticLogService.LogError("Scheduler.EditBlock", "Failed editing schedule block", ex);
         }
     }
 }

@@ -265,11 +265,64 @@ public sealed partial class DashboardViewModel : ObservableObject
             SelectedApp = AvailableApps[0];
         }
 
+        var snapshot = _coordinator.ReadState(state => new
+        {
+            HasAnyReverseRules = state.Timers.Values.Any(t => t.ReverseMode) || state.Schedules.Any(s => s.ReverseMode),
+            ReverseBlockingPaused = state.ReverseBlockingPaused,
+            Groups = state.Groups.ToDictionary(
+                kvp => kvp.Key,
+                kvp => new AppGroup
+                {
+                    Id = kvp.Value.Id,
+                    Name = kvp.Value.Name,
+                    AppNames = new List<string>(kvp.Value.AppNames),
+                    MemberKeywordRules = kvp.Value.MemberKeywordRules.ToDictionary(
+                        mk => mk.Key,
+                        mk => new KeywordRuleConfig
+                        {
+                            Enabled = mk.Value.Enabled,
+                            ReverseMatching = mk.Value.ReverseMatching,
+                            CaseSensitive = mk.Value.CaseSensitive,
+                            BlockMode = mk.Value.BlockMode,
+                            Keywords = new List<string>(mk.Value.Keywords ?? new List<string>())
+                        },
+                        StringComparer.OrdinalIgnoreCase),
+                    ColorHex = kvp.Value.ColorHex,
+                    CreatedAtUtc = kvp.Value.CreatedAtUtc
+                },
+                StringComparer.OrdinalIgnoreCase),
+            Timers = state.Timers.Values.Select(t => new AppTimer
+            {
+                Id = t.Id,
+                AppName = t.AppName,
+                TargetType = t.TargetType,
+                GroupId = t.GroupId,
+                LimitSeconds = t.LimitSeconds,
+                UsageOffsetSeconds = t.UsageOffsetSeconds,
+                DisplayName = t.DisplayName,
+                ScheduleType = t.ScheduleType,
+                ActiveDays = new List<DayOfWeek>(t.ActiveDays),
+                SpecificDate = t.SpecificDate,
+                ReverseMode = t.ReverseMode
+            }).ToList(),
+            UsageSeconds = state.TimerUsage.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.TotalSeconds),
+            BlockedIds = state.BlockedForToday.Keys.ToHashSet(StringComparer.Ordinal),
+            KeywordRules = state.KeywordRulesByTimer.ToDictionary(
+                kvp => kvp.Key,
+                kvp => new KeywordRuleConfig
+                {
+                    Enabled = kvp.Value.Enabled,
+                    ReverseMatching = kvp.Value.ReverseMatching,
+                    CaseSensitive = kvp.Value.CaseSensitive,
+                    BlockMode = kvp.Value.BlockMode,
+                    Keywords = new List<string>(kvp.Value.Keywords ?? new List<string>())
+                }),
+            BackgroundEnabled = state.BackgroundConfigsByTimer.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.Enabled)
+        });
+
         // Reverse blocking emergency banner
-        var hasAnyReverseRules = _coordinator.State.Timers.Values.Any(t => t.ReverseMode) ||
-                                 _coordinator.State.Schedules.Any(s => s.ReverseMode);
-        ShowReverseBanner = hasAnyReverseRules || _coordinator.State.ReverseBlockingPaused || _coordinator.IsReverseBlockingActiveNow;
-        if (_coordinator.State.ReverseBlockingPaused)
+        ShowReverseBanner = snapshot.HasAnyReverseRules || snapshot.ReverseBlockingPaused || _coordinator.IsReverseBlockingActiveNow;
+        if (snapshot.ReverseBlockingPaused)
         {
             ReverseBannerTitleText = _localization.GetClean("reverse_banner_paused_title", "Reverse blocking is paused (emergency recovery)");
             ReverseBannerSubtitleText = _localization.GetClean("reverse_banner_paused_desc", "Allowlist enforcement is temporarily suspended. Resume whenever you are ready.");
@@ -288,13 +341,24 @@ public sealed partial class DashboardViewModel : ObservableObject
             ReverseBannerActionText = _localization.GetClean("reverse_emergency_pause", "Emergency pause");
         }
 
-        // Application Groups folder cards
-        var groupsOrdered = _coordinator.GetGroupsSnapshot();
-        ApplicationGroups.Clear();
-        foreach (var grp in groupsOrdered)
+        // Application Groups folder cards (update in-place when IDs match to avoid ItemsRepeater churn)
+        var groupsOrdered = snapshot.Groups.Values
+            .OrderBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var canReuseGroupCards = ApplicationGroups.Count == groupsOrdered.Count &&
+            groupsOrdered.Select((g, i) => string.Equals(ApplicationGroups[i].GroupId, g.Id, StringComparison.OrdinalIgnoreCase)).All(x => x);
+
+        if (!canReuseGroupCards)
         {
+            ApplicationGroups.Clear();
+        }
+
+        for (var i = 0; i < groupsOrdered.Count; i++)
+        {
+            var grp = groupsOrdered[i];
             var expanded = _expandedGroupIds.Contains(grp.Id);
-            var groupTimer = _coordinator.State.Timers.Values.FirstOrDefault(t =>
+            var groupTimer = snapshot.Timers.FirstOrDefault(t =>
                 t.TargetType == TimerTargetType.Group &&
                 string.Equals(t.GroupId, grp.Id, StringComparison.OrdinalIgnoreCase));
 
@@ -303,45 +367,51 @@ public sealed partial class DashboardViewModel : ObservableObject
             var hasTimer = groupTimer is not null;
             if (groupTimer is not null)
             {
-                _coordinator.State.TimerUsage.TryGetValue(groupTimer.Id, out var gUsage);
-                used = gUsage?.TotalSeconds ?? 0;
+                snapshot.UsageSeconds.TryGetValue(groupTimer.Id, out used);
                 limit = Math.Max(1, groupTimer.LimitSeconds);
             }
 
-            var card = new AppGroupCardViewModel
-            {
-                GroupId = grp.Id,
-                Name = grp.Name,
-                MembersCountText = grp.AppNames.Count == 1
-                    ? _localization.FormatClean("group_member_singular", "{count} app", ("count", grp.AppNames.Count))
-                    : _localization.FormatClean("group_member_plural", "{count} apps", ("count", grp.AppNames.Count)),
-                IsExpanded = expanded,
-                ChevronGlyph = expanded ? "▾" : "▸",
-                HasGroupLimit = hasTimer,
-                CombinedProgressText = hasTimer
-                    ? $"{KeywordMatcherService.FormatBudgetDuration(used)} / {KeywordMatcherService.FormatBudgetDuration(limit)}"
-                    : _localization.GetClean("group_no_limit_yet", "No group timer set"),
-                CombinedProgressRatio = hasTimer ? Math.Clamp(used / limit, 0.0, 1.0) : 0.0,
-                GroupLimitButtonLabel = hasTimer
-                    ? _localization.GetClean("group_edit_limit_btn", "Edit limit")
-                    : _localization.GetClean("group_set_limit_btn", "Set group limit"),
-                EditButtonLabel = _localization.GetClean("dashboard_edit", "Edit"),
-                DeleteButtonLabel = _localization.GetClean("group_delete_short", "Delete")
-            };
+            var card = canReuseGroupCards
+                ? ApplicationGroups[i]
+                : new AppGroupCardViewModel { GroupId = grp.Id };
+
+            card.Name = grp.Name;
+            card.MembersCountText = grp.AppNames.Count == 1
+                ? _localization.FormatClean("group_member_singular", "{count} app", ("count", grp.AppNames.Count))
+                : _localization.FormatClean("group_member_plural", "{count} apps", ("count", grp.AppNames.Count));
+            card.IsExpanded = expanded;
+            card.ChevronGlyph = expanded ? "▾" : "▸";
+            card.HasGroupLimit = hasTimer;
+            card.CombinedProgressText = hasTimer
+                ? $"{KeywordMatcherService.FormatBudgetDuration(used)} / {KeywordMatcherService.FormatBudgetDuration(limit)}"
+                : _localization.GetClean("group_no_limit_yet", "No group timer set");
+            card.CombinedProgressRatio = hasTimer ? Math.Clamp(used / limit, 0.0, 1.0) : 0.0;
+            card.GroupLimitButtonLabel = hasTimer
+                ? _localization.GetClean("group_edit_limit_btn", "Edit limit")
+                : _localization.GetClean("group_set_limit_btn", "Set group limit");
+            card.EditButtonLabel = _localization.GetClean("dashboard_edit", "Edit");
+            card.DeleteButtonLabel = _localization.GetClean("group_delete_short", "Delete");
+
+            var memberLabels = new List<string>(grp.AppNames.Count);
             foreach (var app in grp.AppNames)
             {
                 if (grp.MemberKeywordRules.TryGetValue(app, out var mRule) &&
                     mRule.Enabled &&
                     mRule.Keywords.Count > 0)
                 {
-                    card.MemberApps.Add($"{app} · {mRule.Keywords.Count} kw");
+                    memberLabels.Add($"{app} · {mRule.Keywords.Count} kw");
                 }
                 else
                 {
-                    card.MemberApps.Add(app);
+                    memberLabels.Add(app);
                 }
             }
-            ApplicationGroups.Add(card);
+            SyncCollectionInPlace(card.MemberApps, memberLabels);
+
+            if (!canReuseGroupCards)
+            {
+                ApplicationGroups.Add(card);
+            }
         }
 
         GroupsCountBadgeText = groupsOrdered.Count == 1
@@ -349,34 +419,64 @@ public sealed partial class DashboardViewModel : ObservableObject
             : _localization.FormatClean("group_count_plural", "{count} groups", ("count", groupsOrdered.Count));
         OnPropertyChanged(nameof(HasNoGroups));
 
-        // Active Limit rows
-        var orderedTimers = _coordinator.State.Timers.Values
+        // Active Limit rows (update in-place when IDs & titles match to avoid ItemsRepeater churn every 1s)
+        var orderedTimers = snapshot.Timers
             .OrderBy(t => t.TargetType == TimerTargetType.Group ? 0 : 1)
-            .ThenBy(t => RuleEngineService.GetTimerLabel(t, _coordinator.State.Groups), StringComparer.OrdinalIgnoreCase)
+            .ThenBy(t => RuleEngineService.GetTimerLabel(t, snapshot.Groups), StringComparer.OrdinalIgnoreCase)
             .ThenBy(t => t.ScheduleType)
             .ToList();
 
-        ActiveLimits.Clear();
-        for (var index = 0; index < orderedTimers.Count; index++)
+        var resolvedMeta = orderedTimers.Select(timer =>
         {
-            var timer = orderedTimers[index];
-            var resolvedTitle = RuleEngineService.GetTimerLabel(timer, _coordinator.State.Groups);
+            var resolvedTitle = RuleEngineService.GetTimerLabel(timer, snapshot.Groups);
             var cleanName = resolvedTitle.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
                 ? resolvedTitle[..^4]
                 : resolvedTitle;
             var initial = string.IsNullOrEmpty(cleanName) ? "A" : char.ToUpperInvariant(cleanName[0]).ToString();
+            return (timer, cleanName, initial);
+        }).ToList();
 
-            var row = new ActiveLimitRowViewModel
+        var canReuseLimitRows = ActiveLimits.Count == resolvedMeta.Count &&
+            resolvedMeta.Select((m, idx) =>
             {
-                TimerId = timer.Id,
-                AppName = timer.AppName,
-                CleanTitle = cleanName,
-                InitialLetter = initial,
-                IsGroupTarget = timer.TargetType == TimerTargetType.Group,
-                IsReverseMode = timer.ReverseMode
-            };
-            UpdateRowState(row, timer, index);
-            ActiveLimits.Add(row);
+                var existing = ActiveLimits[idx];
+                return string.Equals(existing.TimerId, m.timer.Id, StringComparison.Ordinal) &&
+                       string.Equals(existing.CleanTitle, m.cleanName, StringComparison.Ordinal) &&
+                       existing.IsGroupTarget == (m.timer.TargetType == TimerTargetType.Group) &&
+                       existing.IsReverseMode == m.timer.ReverseMode;
+            }).All(x => x);
+
+        if (!canReuseLimitRows)
+        {
+            ActiveLimits.Clear();
+        }
+
+        for (var index = 0; index < resolvedMeta.Count; index++)
+        {
+            var (timer, cleanName, initial) = resolvedMeta[index];
+            var row = canReuseLimitRows
+                ? ActiveLimits[index]
+                : new ActiveLimitRowViewModel
+                {
+                    TimerId = timer.Id,
+                    AppName = timer.AppName,
+                    CleanTitle = cleanName,
+                    InitialLetter = initial,
+                    IsGroupTarget = timer.TargetType == TimerTargetType.Group,
+                    IsReverseMode = timer.ReverseMode
+                };
+
+            snapshot.UsageSeconds.TryGetValue(timer.Id, out var usedSec);
+            snapshot.KeywordRules.TryGetValue(timer.Id, out var kwRule);
+            snapshot.BackgroundEnabled.TryGetValue(timer.Id, out var bgEnabled);
+            var isBlockedForToday = snapshot.BlockedIds.Contains(timer.Id);
+
+            UpdateRowState(row, timer, index, usedSec, isBlockedForToday, kwRule, bgEnabled, snapshot.Groups);
+
+            if (!canReuseLimitRows)
+            {
+                ActiveLimits.Add(row);
+            }
         }
 
         AppsCountBadgeText = orderedTimers.Count == 1
@@ -385,29 +485,30 @@ public sealed partial class DashboardViewModel : ObservableObject
         OnPropertyChanged(nameof(HasNoActiveLimits));
     }
 
-    private void UpdateRowState(ActiveLimitRowViewModel row, AppTimer timer, int index)
+    private void UpdateRowState(
+        ActiveLimitRowViewModel row,
+        AppTimer timer,
+        int index,
+        double usedSec,
+        bool isBlockedForToday,
+        KeywordRuleConfig? kwRule,
+        bool bgEnabled,
+        IReadOnlyDictionary<string, AppGroup> groups)
     {
         var today = DateOnly.FromDateTime(DateTime.Now);
         var isDark = _themeService.IsDarkMode;
-        _coordinator.State.TimerUsage.TryGetValue(timer.Id, out var usage);
-        var usedSec = usage?.TotalSeconds ?? 0;
         var limitSec = Math.Max(1, timer.LimitSeconds);
         var ratio = Math.Clamp(usedSec / limitSec, 0.0, 1.0);
 
         var isActiveToday = _scheduleEvaluator.IsTimerActiveOnDate(timer, today);
         var isExpired = _scheduleEvaluator.IsTimerExpired(timer, today);
-        var isBlocked = isActiveToday &&
-                        (_coordinator.State.BlockedForToday.ContainsKey(timer.Id) ||
-                         usedSec >= limitSec);
-
-        _coordinator.State.KeywordRulesByTimer.TryGetValue(timer.Id, out var kwRule);
-        _coordinator.State.BackgroundConfigsByTimer.TryGetValue(timer.Id, out var bgRule);
-        var hasRules = (kwRule?.Enabled == true && kwRule.Keywords.Count > 0) || bgRule?.Enabled == true;
+        var isBlocked = isActiveToday && (isBlockedForToday || usedSec >= limitSec);
+        _ = bgEnabled;
 
         var scheduleSummary = FormatTimerScheduleSummary(timer);
         if (timer.TargetType == TimerTargetType.Group &&
             !string.IsNullOrWhiteSpace(timer.GroupId) &&
-            _coordinator.State.Groups.TryGetValue(timer.GroupId, out var grp))
+            groups.TryGetValue(timer.GroupId, out var grp))
         {
             var previewMembers = string.Join(", ", grp.AppNames.Take(4));
             if (grp.AppNames.Count > 4) previewMembers += $" +{grp.AppNames.Count - 4}";

@@ -17,72 +17,105 @@ public partial class App : Application
     private EventWaitHandle? _bringToFrontEvent;
     private ServiceProvider? _serviceProvider;
 
+    private static int _dialogOpenFlag;
+
     public static MainWindow? MainAppWindow { get; private set; }
+
+    public static bool TryEnterDialog() => Interlocked.CompareExchange(ref _dialogOpenFlag, 1, 0) == 0;
+
+    public static void ExitDialog() => Interlocked.Exchange(ref _dialogOpenFlag, 0);
 
     public App()
     {
+        AppDiagnosticLogService.LogInfo("App", "TimeFence starting up");
+
+        UnhandledException += (_, e) =>
+        {
+            AppDiagnosticLogService.LogCrash("WinUI.UnhandledException", e.Exception, e.Message);
+        };
+
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            AppDiagnosticLogService.LogCrashObject("AppDomain.UnhandledException", e.ExceptionObject, e.IsTerminating);
+        };
+
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            AppDiagnosticLogService.LogCrash("TaskScheduler.UnobservedTaskException", e.Exception);
+            e.SetObserved();
+        };
+
         InitializeComponent();
     }
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var cmdArgs = Environment.GetCommandLineArgs();
-        if (cmdArgs.Any(a => string.Equals(a, "--uninstall-auth", StringComparison.OrdinalIgnoreCase)))
+        try
         {
-            await RunUninstallAuthModeAsync();
-            return;
-        }
-
-        _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out var createdNew);
-        if (!createdNew)
-        {
-            // Signal the running instance (e.g. minimized in tray) to restore its window
-            try
+            var cmdArgs = Environment.GetCommandLineArgs();
+            if (cmdArgs.Any(a => string.Equals(a, "--uninstall-auth", StringComparison.OrdinalIgnoreCase)))
             {
-                if (EventWaitHandle.TryOpenExisting(BringToFrontEventName, out var existingEvent))
+                await RunUninstallAuthModeAsync();
+                return;
+            }
+
+            _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out var createdNew);
+            if (!createdNew)
+            {
+                AppDiagnosticLogService.LogInfo("App", "Secondary instance detected; signaling existing instance to restore.");
+                try
                 {
-                    using (existingEvent)
+                    if (EventWaitHandle.TryOpenExisting(BringToFrontEventName, out var existingEvent))
                     {
-                        existingEvent.Set();
+                        using (existingEvent)
+                        {
+                            existingEvent.Set();
+                        }
                     }
                 }
+                catch (Exception ex)
+                {
+                    AppDiagnosticLogService.LogWarning("App", "Failed to signal existing instance.", ex);
+                }
+
+                Exit();
+                return;
             }
-            catch
+
+            _bringToFrontEvent = new EventWaitHandle(
+                initialState: false,
+                EventResetMode.AutoReset,
+                BringToFrontEventName);
+
+            _serviceProvider = ConfigureServices();
+
+            var localization = _serviceProvider.GetRequiredService<LocalizationService>();
+            var coordinator = _serviceProvider.GetRequiredService<MonitoringCoordinatorService>();
+            var themeService = _serviceProvider.GetRequiredService<ThemeService>();
+            var steamworks = _serviceProvider.GetRequiredService<SteamworksService>();
+            steamworks.InitializeIfLaunchedFromSteam(cmdArgs);
+            localization.SetLanguage(coordinator.Settings.Language);
+            themeService.Initialize(coordinator.Settings.DarkModeEnabled);
+
+            MainAppWindow = _serviceProvider.GetRequiredService<MainWindow>();
+            StartBringToFrontListener(MainAppWindow);
+
+            var startInTray = cmdArgs
+                .Any(a => string.Equals(a, "--start-in-tray", StringComparison.OrdinalIgnoreCase));
+
+            if (!startInTray)
             {
-                // Ignore if cross-session signaling isn't available
+                MainAppWindow.Activate();
             }
 
-            Exit();
-            return;
+            await MainAppWindow.StartUpAsync(startInTray);
+            AppDiagnosticLogService.LogInfo("App", $"Startup complete (startInTray={startInTray}, pid={Environment.ProcessId})");
         }
-
-        _bringToFrontEvent = new EventWaitHandle(
-            initialState: false,
-            EventResetMode.AutoReset,
-            BringToFrontEventName);
-
-        _serviceProvider = ConfigureServices();
-
-        var localization = _serviceProvider.GetRequiredService<LocalizationService>();
-        var coordinator = _serviceProvider.GetRequiredService<MonitoringCoordinatorService>();
-        var themeService = _serviceProvider.GetRequiredService<ThemeService>();
-        var steamworks = _serviceProvider.GetRequiredService<SteamworksService>();
-        steamworks.InitializeIfLaunchedFromSteam(cmdArgs);
-        localization.SetLanguage(coordinator.Settings.Language);
-        themeService.Initialize(coordinator.Settings.DarkModeEnabled);
-
-        MainAppWindow = _serviceProvider.GetRequiredService<MainWindow>();
-        StartBringToFrontListener(MainAppWindow);
-
-        var startInTray = cmdArgs
-            .Any(a => string.Equals(a, "--start-in-tray", StringComparison.OrdinalIgnoreCase));
-
-        if (!startInTray)
+        catch (Exception ex)
         {
-            MainAppWindow.Activate();
+            AppDiagnosticLogService.LogCrash("App.OnLaunched", ex, "Fatal error during application launch");
+            throw;
         }
-
-        await MainAppWindow.StartUpAsync(startInTray);
     }
 
     private void StartBringToFrontListener(MainWindow window)
@@ -95,7 +128,24 @@ public partial class App : Application
             {
                 if (state is MainWindow win)
                 {
-                    win.DispatcherQueue.TryEnqueue(async () => await win.RestoreFromTrayAsync());
+                    try
+                    {
+                        win.DispatcherQueue.TryEnqueue(async () =>
+                        {
+                            try
+                            {
+                                await win.RestoreFromTrayAsync();
+                            }
+                            catch (Exception ex)
+                            {
+                                AppDiagnosticLogService.LogError("App.BringToFront", "Failed restoring window from tray.", ex);
+                            }
+                        });
+                    }
+                    catch
+                    {
+                        // Dispatcher already shut down
+                    }
                 }
             },
             window,
@@ -178,8 +228,9 @@ public partial class App : Application
             var verified = await authWindow.WaitForOutcomeAsync();
             Environment.Exit(verified ? 0 : 2);
         }
-        catch
+        catch (Exception ex)
         {
+            AppDiagnosticLogService.LogCrash("App.RunUninstallAuth", ex);
             Environment.Exit(2);
         }
     }

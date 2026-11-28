@@ -799,6 +799,37 @@ public sealed class DomainServicesTests
             isAfk: false,
             explicitlyBlockedApps: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "chrome.exe" }));
     }
+
+    [Fact]
+    public void AppDiagnosticLogService_WritesDailyLogAndCrashLatestReport()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"timefence-log-test-{Guid.NewGuid():N}");
+        try
+        {
+            AppDiagnosticLogService.LogInfo("UnitTest", "Monitoring loop initialized", tempDir);
+            var boom = new InvalidOperationException("Simulated collection race");
+            AppDiagnosticLogService.LogCrash("WinUI.UnhandledException", boom, "Crash on dashboard refresh", tempDir);
+
+            var dailyPath = AppDiagnosticLogService.GetDailyLogPath(tempDir);
+            var crashPath = AppDiagnosticLogService.GetLatestCrashPath(tempDir);
+
+            Assert.True(File.Exists(dailyPath));
+            Assert.True(File.Exists(crashPath));
+
+            var dailyText = File.ReadAllText(dailyPath);
+            var crashText = File.ReadAllText(crashPath);
+
+            Assert.Contains("Monitoring loop initialized", dailyText);
+            Assert.Contains("Crash on dashboard refresh", dailyText);
+            Assert.Contains("InvalidOperationException", crashText);
+            Assert.Contains("Simulated collection race", crashText);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
 }
-
-

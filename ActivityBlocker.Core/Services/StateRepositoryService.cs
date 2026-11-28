@@ -84,9 +84,9 @@ public sealed class StateRepositoryService
                     return loaded;
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Fall back to fresh state if file is unreadable
+                AppDiagnosticLogService.LogWarning("StateRepository", "Failed to load state.json; falling back.", ex);
             }
         }
 
@@ -106,8 +106,21 @@ public sealed class StateRepositoryService
         Directory.CreateDirectory(_dataDirectory);
         var tempPath = _stateFilePath + ".tmp";
         var json = JsonSerializer.Serialize(state, JsonOptions);
-        File.WriteAllText(tempPath, json);
-        File.Move(tempPath, _stateFilePath, overwrite: true);
+
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                File.WriteAllText(tempPath, json);
+                File.Move(tempPath, _stateFilePath, overwrite: true);
+                return;
+            }
+            catch (IOException ex) when (attempt < 2)
+            {
+                AppDiagnosticLogService.LogWarning("StateRepository", $"Transient IO lock saving state (attempt {attempt + 1})", ex);
+                Thread.Sleep(30);
+            }
+        }
     }
 
     private PersistedAppState? TryImportLegacyPythonState()

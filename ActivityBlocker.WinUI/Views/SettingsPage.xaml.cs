@@ -45,27 +45,46 @@ public sealed partial class SettingsPage : Page
 
     private async void ExportConfigButton_Click(object sender, RoutedEventArgs e)
     {
-        if (App.MainAppWindow is null) return;
-
-        var dialog = _services.GetRequiredService<BackupTransferDialog>();
-        dialog.XamlRoot = XamlRoot;
-        dialog.RequestedTheme = _themeService.CurrentTheme;
-        dialog.PrepareForExport();
-        await dialog.ShowAsync();
-        if (!dialog.Confirmed) return;
-
-        var picker = new FileSavePicker();
-        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
-        picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
-        picker.FileTypeChoices.Add("TimeFence Backup", new List<string> { ".json" });
-        picker.SuggestedFileName = $"TimeFence_Backup_{DateTime.Now:yyyyMMdd_HHmm}";
-
-        var file = await picker.PickSaveFileAsync();
-        if (file is not null)
+        try
         {
-            var json = _coordinator.ExportConfigurationJson(dialog.Selection);
-            await FileIO.WriteTextAsync(file, json);
-            ViewModel.NotifyBackupExported();
+            if (App.MainAppWindow is null || XamlRoot is null || !App.TryEnterDialog()) return;
+
+            bool confirmed;
+            ActivityBlocker.Core.Models.BackupSelection selection;
+            try
+            {
+                var dialog = _services.GetRequiredService<BackupTransferDialog>();
+                dialog.XamlRoot = XamlRoot;
+                dialog.RequestedTheme = _themeService.CurrentTheme;
+                dialog.PrepareForExport();
+                await dialog.ShowAsync();
+                confirmed = dialog.Confirmed;
+                selection = dialog.Selection;
+            }
+            finally
+            {
+                App.ExitDialog();
+            }
+
+            if (!confirmed) return;
+
+            var picker = new FileSavePicker();
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
+            picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
+            picker.FileTypeChoices.Add("TimeFence Backup", new List<string> { ".json" });
+            picker.SuggestedFileName = $"TimeFence_Backup_{DateTime.Now:yyyyMMdd_HHmm}";
+
+            var file = await picker.PickSaveFileAsync();
+            if (file is not null)
+            {
+                var json = _coordinator.ExportConfigurationJson(selection);
+                await FileIO.WriteTextAsync(file, json);
+                ViewModel.NotifyBackupExported();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppDiagnosticLogService.LogError("Settings.Export", "Failed exporting backup configuration", ex);
         }
     }
 
@@ -76,74 +95,117 @@ public sealed partial class SettingsPage : Page
             return true;
         }
 
-        var unlock = new UnlockPromptDialog(_localization)
+        if (XamlRoot is null || !App.TryEnterDialog())
         {
-            XamlRoot = XamlRoot,
-            RequestedTheme = _themeService.CurrentTheme
-        };
-        unlock.Configure(
-            _localization.GetClean("password_required_title", "Password Required"),
-            promptMessage,
-            _coordinator.Settings.HashedPassword);
-        await unlock.ShowAsync();
-        return unlock.IsAuthenticated;
+            return false;
+        }
+
+        try
+        {
+            var unlock = new UnlockPromptDialog(_localization)
+            {
+                XamlRoot = XamlRoot,
+                RequestedTheme = _themeService.CurrentTheme
+            };
+            unlock.Configure(
+                _localization.GetClean("password_required_title", "Password Required"),
+                promptMessage,
+                _coordinator.Settings.HashedPassword);
+            await unlock.ShowAsync();
+            return unlock.IsAuthenticated;
+        }
+        finally
+        {
+            App.ExitDialog();
+        }
     }
 
     private async void ImportConfigButton_Click(object sender, RoutedEventArgs e)
     {
-        if (App.MainAppWindow is null) return;
-        if (!await ConfirmPasswordIfEnabledAsync(
-                _localization.GetClean("password_import_prompt", "Enter your current password to import configuration settings.")))
+        try
         {
-            return;
+            if (App.MainAppWindow is null) return;
+            if (!await ConfirmPasswordIfEnabledAsync(
+                    _localization.GetClean("password_import_prompt", "Enter your current password to import configuration settings.")))
+            {
+                return;
+            }
+
+            var picker = new FileOpenPicker();
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
+            picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
+            picker.FileTypeFilter.Add(".json");
+
+            var file = await picker.PickSingleFileAsync();
+            if (file is null) return;
+
+            var json = await FileIO.ReadTextAsync(file);
+            if (!_coordinator.TryInspectBackupJson(json, out var inspection, out _) || inspection is null)
+            {
+                ViewModel.NotifyBackupImportResult(false);
+                return;
+            }
+
+            if (XamlRoot is null || !App.TryEnterDialog()) return;
+
+            bool confirmed;
+            ActivityBlocker.Core.Models.BackupSelection selection;
+            ActivityBlocker.Core.Models.BackupImportMode importMode;
+            try
+            {
+                var dialog = _services.GetRequiredService<BackupTransferDialog>();
+                dialog.XamlRoot = XamlRoot;
+                dialog.RequestedTheme = _themeService.CurrentTheme;
+                dialog.PrepareForImport(inspection);
+                await dialog.ShowAsync();
+                confirmed = dialog.Confirmed;
+                selection = dialog.Selection;
+                importMode = dialog.ImportMode;
+            }
+            finally
+            {
+                App.ExitDialog();
+            }
+
+            if (!confirmed) return;
+
+            var ok = _coordinator.TryImportConfigurationJson(json, selection, importMode, out _);
+            ViewModel.NotifyBackupImportResult(ok);
         }
-
-        var picker = new FileOpenPicker();
-        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
-        picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
-        picker.FileTypeFilter.Add(".json");
-
-        var file = await picker.PickSingleFileAsync();
-        if (file is null) return;
-
-        var json = await FileIO.ReadTextAsync(file);
-        if (!_coordinator.TryInspectBackupJson(json, out var inspection, out _) || inspection is null)
+        catch (Exception ex)
         {
+            AppDiagnosticLogService.LogError("Settings.Import", "Failed importing backup configuration", ex);
             ViewModel.NotifyBackupImportResult(false);
-            return;
         }
-
-        var dialog = _services.GetRequiredService<BackupTransferDialog>();
-        dialog.XamlRoot = XamlRoot;
-        dialog.RequestedTheme = _themeService.CurrentTheme;
-        dialog.PrepareForImport(inspection);
-        await dialog.ShowAsync();
-        if (!dialog.Confirmed) return;
-
-        var ok = _coordinator.TryImportConfigurationJson(json, dialog.Selection, dialog.ImportMode, out _);
-        ViewModel.NotifyBackupImportResult(ok);
     }
 
     private async void SaveSettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.RequiresPasswordConfirmationToSave())
+        try
         {
-            var promptKey = ViewModel.PasswordEnabled
-                ? "password_protection_setting_prompt"
-                : "disable_password_prompt";
-            var fallback = ViewModel.PasswordEnabled
-                ? "Enter your current password to modify security or protection settings."
-                : "Enter your current password to disable protection.";
-            if (!await ConfirmPasswordIfEnabledAsync(_localization.GetClean(promptKey, fallback)))
+            if (ViewModel.RequiresPasswordConfirmationToSave())
             {
-                if (!ViewModel.PasswordEnabled)
+                var promptKey = ViewModel.PasswordEnabled
+                    ? "password_protection_setting_prompt"
+                    : "disable_password_prompt";
+                var fallback = ViewModel.PasswordEnabled
+                    ? "Enter your current password to modify security or protection settings."
+                    : "Enter your current password to disable protection.";
+                if (!await ConfirmPasswordIfEnabledAsync(_localization.GetClean(promptKey, fallback)))
                 {
-                    ViewModel.PasswordEnabled = true;
+                    if (!ViewModel.PasswordEnabled)
+                    {
+                        ViewModel.PasswordEnabled = true;
+                    }
+                    return;
                 }
-                return;
             }
-        }
 
-        ViewModel.TrySaveSettings();
+            ViewModel.TrySaveSettings();
+        }
+        catch (Exception ex)
+        {
+            AppDiagnosticLogService.LogError("Settings.Save", "Failed saving settings", ex);
+        }
     }
 }

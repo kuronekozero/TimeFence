@@ -8,15 +8,22 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            LogWatchdog($"CRASH: {e.ExceptionObject}");
+
         if (!TryParseArgs(args, out var parentPid, out var targetExePath))
         {
+            LogWatchdog("Exited with code 1: invalid arguments.");
             return 1;
         }
 
         if (!File.Exists(targetExePath))
         {
+            LogWatchdog($"Exited with code 2: target missing at '{targetExePath}'.");
             return 2;
         }
+
+        LogWatchdog($"Watchdog started for parent PID={parentPid}.");
 
         using var cleanExitEvent = new EventWaitHandle(
             initialState: false,
@@ -27,6 +34,7 @@ internal static class Program
         {
             if (cleanExitEvent.WaitOne(0))
             {
+                LogWatchdog("Clean exit event signaled; stopping watchdog.");
                 return 0;
             }
 
@@ -48,6 +56,7 @@ internal static class Program
                     {
                         if (cleanExitEvent.WaitOne(0))
                         {
+                            LogWatchdog("Clean exit event signaled while monitoring; stopping watchdog.");
                             return 0;
                         }
                     }
@@ -57,10 +66,12 @@ internal static class Program
             // Re-check clean-exit flag after process exit
             if (cleanExitEvent.WaitOne(250))
             {
+                LogWatchdog("Clean exit confirmed after parent process exited.");
                 return 0;
             }
 
             // Parent terminated unexpectedly — restart TimeFence at standard user integrity
+            LogWatchdog($"Parent PID={parentPid} exited unexpectedly without clean-exit signal; relaunching '{targetExePath}'.");
             try
             {
                 var startInfo = new ProcessStartInfo
@@ -75,18 +86,39 @@ internal static class Program
                 var restarted = Process.Start(startInfo);
                 if (restarted is null)
                 {
+                    LogWatchdog("Process.Start returned null; retrying in 2s.");
                     Thread.Sleep(2000);
                     continue;
                 }
 
                 // Exit this watchdog instance because the restarted main app spawns its own watchdog with its new PID
+                LogWatchdog($"Relaunched TimeFence successfully (new PID={restarted.Id}).");
                 restarted.Dispose();
                 return 0;
             }
-            catch
+            catch (Exception ex)
             {
+                LogWatchdog($"Failed to relaunch TimeFence: {ex.GetType().Name}: {ex.Message}");
                 Thread.Sleep(2000);
             }
+        }
+    }
+
+    private static void LogWatchdog(string message)
+    {
+        try
+        {
+            var dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "ActivityBlocker",
+                "logs");
+            Directory.CreateDirectory(dir);
+            var line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [PID:{Environment.ProcessId}] {message}{Environment.NewLine}";
+            File.AppendAllText(Path.Combine(dir, "watchdog.log"), line);
+        }
+        catch
+        {
+            // Never fail watchdog loop due to logging IO
         }
     }
 
