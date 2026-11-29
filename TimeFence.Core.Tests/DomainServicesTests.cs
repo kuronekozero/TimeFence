@@ -309,6 +309,40 @@ public sealed class DomainServicesTests
     }
 
     [Fact]
+    public void AppDataPaths_DoesNotReMigrateLegacyDataAfterCleanReset()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"tf_clean_reset_{Guid.NewGuid():N}");
+        var srcDir = Path.Combine(root, "legacy");
+        var destDir = Path.Combine(root, "current");
+        try
+        {
+            Directory.CreateDirectory(srcDir);
+            File.WriteAllText(Path.Combine(srcDir, "state.json"), """{"LastDailyResetDate":"2026-11-28"}""");
+            File.WriteAllText(Path.Combine(srcDir, "settings.enc"), "old-enc");
+
+            // First migration copies legacy files once
+            AppDataPaths.MigrateLegacyDataIfNeeded(destDir, srcDir);
+            Assert.True(File.Exists(Path.Combine(destDir, "state.json")));
+            Assert.True(File.Exists(Path.Combine(destDir, "settings.enc")));
+
+            // Simulate uninstall / clean reset deleting TimeFence data while legacy folder remains
+            Directory.Delete(destDir, recursive: true);
+
+            // Next clean launch must NOT resurrect legacy data
+            AppDataPaths.MigrateLegacyDataIfNeeded(destDir, srcDir);
+            Assert.False(File.Exists(Path.Combine(destDir, "state.json")));
+            Assert.False(File.Exists(Path.Combine(destDir, "settings.enc")));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void UsageStatistics_ExtractsWebsitesAndAggregatesPeriods()
     {
         Assert.True(UsageStatisticsService.IsBrowserProcess("chrome.exe"));

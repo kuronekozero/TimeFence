@@ -6,6 +6,8 @@ public static class AppDataPaths
     public const string PortableFallbackFolderName = "TimeFenceData";
     private const string LegacyFolderName = "ActivityBlocker";
     private const string LegacyPortableFallbackFolderName = "ActivityBlockerData";
+    private const string LegacyMigrationMarkerFileName = ".migrated_to_timefence";
+    private static readonly string[] LegacyDataFiles = { "state.json", "settings.enc", "settings.key" };
 
     private static int _migrationAttempted;
 
@@ -23,7 +25,7 @@ public static class AppDataPaths
 
     /// <summary>
     /// Automatically copies state and encrypted settings from prior builds into %LocalAppData%\TimeFence once
-    /// if the new folder does not yet contain those files.
+    /// if the new folder does not yet contain those files and legacy data has not already been migrated.
     /// </summary>
     public static void MigrateLegacyDataIfNeeded(string? targetDataDirectory = null, string? legacySourceDirectory = null)
     {
@@ -50,9 +52,21 @@ public static class AppDataPaths
                 return;
             }
 
+            var markerPath = Path.Combine(srcDir, LegacyMigrationMarkerFileName);
+            if (File.Exists(markerPath))
+            {
+                return;
+            }
+
+            var hasAnyLegacyFile = LegacyDataFiles.Any(fileName => File.Exists(Path.Combine(srcDir, fileName)));
+            if (!hasAnyLegacyFile)
+            {
+                return;
+            }
+
             Directory.CreateDirectory(destDir);
 
-            foreach (var fileName in new[] { "state.json", "settings.enc", "settings.key" })
+            foreach (var fileName in LegacyDataFiles)
             {
                 var srcFile = Path.Combine(srcDir, fileName);
                 var destFile = Path.Combine(destDir, fileName);
@@ -61,6 +75,8 @@ public static class AppDataPaths
                     File.Copy(srcFile, destFile, overwrite: false);
                 }
             }
+
+            File.WriteAllText(markerPath, DateTimeOffset.UtcNow.ToString("O"));
         }
         catch
         {

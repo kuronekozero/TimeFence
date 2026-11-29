@@ -55,6 +55,7 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 Name: "autostart"; Description: "Start TimeFence automatically when Windows starts"; GroupDescription: "Startup options:"; Flags: unchecked
+Name: "cleandata"; Description: "Reset saved settings, limits, schedules, and usage history (clean install)"; GroupDescription: "Data options:"; Flags: unchecked
 
 [Files]
 Source: "{#StagingDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -78,13 +79,60 @@ begin
   // Terminate Watchdog BEFORE main app so anti-bypass does not relaunch during setup/uninstall
   Exec('taskkill.exe', '/F /IM {#MyWatchdogExeName} /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec('taskkill.exe', '/F /IM {#MyAppExeName} /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Sleep(400);
+  Exec('taskkill.exe', '/F /IM TimeFence.WinUI.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('taskkill.exe', '/F /IM ActivityBlocker.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(500);
+end;
+
+procedure DeleteDirWithRetry(const TargetDir: String);
+begin
+  if DirExists(TargetDir) then
+  begin
+    if not DelTree(TargetDir, True, True, True) then
+    begin
+      Sleep(300);
+      DelTree(TargetDir, True, True, True);
+    end;
+  end;
+end;
+
+procedure RemoveAllSavedUserData(const AppDir: String);
+begin
+  DeleteDirWithRetry(ExpandConstant('{localappdata}\TimeFence'));
+  DeleteDirWithRetry(ExpandConstant('{localappdata}\ActivityBlocker'));
+  if AppDir <> '' then
+  begin
+    DeleteDirWithRetry(AddBackslash(AppDir) + 'TimeFenceData');
+    DeleteDirWithRetry(AddBackslash(AppDir) + 'ActivityBlockerData');
+  end;
+end;
+
+function HasAnySavedUserData(const AppDir: String): Boolean;
+begin
+  Result :=
+    DirExists(ExpandConstant('{localappdata}\TimeFence')) or
+    DirExists(ExpandConstant('{localappdata}\ActivityBlocker')) or
+    ((AppDir <> '') and (
+      DirExists(AddBackslash(AppDir) + 'TimeFenceData') or
+      DirExists(AddBackslash(AppDir) + 'ActivityBlockerData')
+    ));
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   StopRunningTimeFenceProcesses();
   Result := '';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssInstall) and WizardIsTaskSelected('cleandata') then
+  begin
+    StopRunningTimeFenceProcesses();
+    RemoveAllSavedUserData(ExpandConstant('{app}'));
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'TimeFence');
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'ActivityBlocker');
+  end;
 end;
 
 function InitializeUninstall(): Boolean;
@@ -113,22 +161,27 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  UserDataDir: String;
+  AppDir: String;
 begin
   if CurUninstallStep = usUninstall then
   begin
-    // Remove startup entry if user turned it on from inside Settings
+    // Remove startup entries if user turned autostart on from inside Settings or legacy builds
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'TimeFence');
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'ActivityBlocker');
   end
   else if CurUninstallStep = usPostUninstall then
   begin
-    UserDataDir := ExpandConstant('{localappdata}\TimeFence');
-    if DirExists(UserDataDir) then
+    AppDir := ExpandConstant('{app}');
+    if HasAnySavedUserData(AppDir) then
     begin
-      if MsgBox('Do you also want to remove your saved TimeFence settings, timers, and schedules?',
+      if MsgBox('Do you also want to remove all saved TimeFence settings, timers, schedules, and usage history? (Choose Yes for a clean reinstall.)',
                 mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       begin
-        DelTree(UserDataDir, True, True, True);
+        RemoveAllSavedUserData(AppDir);
+        if DirExists(AppDir) then
+        begin
+          RemoveDir(AppDir);
+        end;
       end;
     end;
   end;
