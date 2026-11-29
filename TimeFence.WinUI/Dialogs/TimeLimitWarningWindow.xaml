@@ -1,0 +1,90 @@
+<Window
+    x:Class="TimeFence.WinUI.Dialogs.TimeLimitWarningWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Border
+        x:Name="ToastRootBorder"
+        Background="{ThemeResource SurfaceWhiteBrush}"
+        BorderBrush="{ThemeResource BorderDialogBrush}"
+        BorderThickness="1"
+        PointerPressed="RootGrid_PointerPressed">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="7" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 7px Amber Left Accent Stripe -->
+            <Border
+                Grid.Column="0"
+                Background="{ThemeResource WarningAmberBrush}" />
+
+            <!-- Notification Content -->
+            <Grid Grid.Column="1" Padding="20,18,22,16" RowSpacing="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="14" VerticalAlignment="Top">
+                    <Border
+                        Width="34"
+                        Height="34"
+                        CornerRadius="17"
+                        Background="{ThemeResource WarningBgBrush}"
+                        VerticalAlignment="Top">
+                        <TextBlock
+                            Text="!"
+                            FontSize="19"
+                            FontWeight="Bold"
+                            Foreground="{ThemeResource WarningAmberBrush}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+                    </Border>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock
+                            x:Name="WarningTitleText"
+                            Text="Time limit warning"
+                            FontSize="18"
+                            FontWeight="Bold"
+                            Foreground="{ThemeResource TextPrimaryBrush}" />
+                        <TextBlock
+                            x:Name="WarningHeadlineText"
+                            Text="App will be blocked in 5 minutes."
+                            FontSize="15"
+                            FontWeight="Medium"
+                            Foreground="{ThemeResource TextSecondaryBrush}"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            x:Name="WarningSubtitleText"
+                            Text="Save your session before the limit is reached."
+                            FontSize="12"
+                            Foreground="{ThemeResource TextMutedBrush}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+
+                <Border Grid.Row="1" Height="1" Background="{ThemeResource BorderHairlineBrush}" />
+
+                <Grid Grid.Row="2">
+                    <TextBlock
+                        Text="TimeFence"
+                        FontSize="11"
+                        FontWeight="Medium"
+                        Foreground="{ThemeResource TextCaptionBrush}"
+                        HorizontalAlignment="Left" />
+                    <TextBlock
+                        x:Name="DismissHintText"
+                        Text="Click anywhere to dismiss"
+                        FontSize="12"
+                        FontWeight="Medium"
+                        Foreground="{ThemeResource TextMutedBrush}"
+                        HorizontalAlignment="Right" />
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

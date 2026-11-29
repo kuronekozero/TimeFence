@@ -1,6 +1,6 @@
 "DepotBuildConfig"
 {
-	// Replace 0000001 with your real Windows 64-bit DepotID
+	// Replace 0000001 with your real Windows 64-bit DepotID from partner.steamgames.com
 	"DepotID" "0000001"
 
 	"FileMapping"
@@ -10,10 +10,12 @@
 		"recursive" "1"
 	}
 
-	// Never ship debug symbols, dev steam_appid overrides, or local logs
+	// Never ship debug symbols, dev steam_appid overrides, local logs, or test backups
 	"FileExclusion" "*.pdb"
 	"FileExclusion" "steam_appid.txt"
 	"FileExclusion" "steam_appid.dev.txt"
 	"FileExclusion" "*.log"
 	"FileExclusion" "logs\*"
+	"FileExclusion" "bug_reports\*"
+	"FileExclusion" "TimeFenceData\*"
 }

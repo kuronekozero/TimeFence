@@ -1,0 +1,275 @@
+using TimeFence.Core.Models;
+
+namespace TimeFence.Core.Services;
+
+public sealed record ActiveWindowSnapshotLite(
+    string ProcessName,
+    int ProcessId,
+    string WindowTitle,
+    nint Hwnd,
+    string? ActiveUrl = null,
+    IReadOnlyList<string>? OpenTabTitles = null,
+    string? ProcessPath = null);
+
+public sealed record EnforcementDecision(
+    HashSet<string> CloseWholeProcessApps,
+    Dictionary<string, HashSet<nint>> CloseSpecificWindowsByApp);
+
+public sealed class RuleEngineService
+{
+    private readonly KeywordMatcherService _keywordMatcher;
+    private readonly ScheduleEvaluatorService _scheduleEvaluator;
+
+    public RuleEngineService(
+        KeywordMatcherService keywordMatcher,
+        ScheduleEvaluatorService scheduleEvaluator)
+    {
+        _keywordMatcher = keywordMatcher;
+        _scheduleEvaluator = scheduleEvaluator;
+    }
+
+    public static HashSet<string> ResolveTimerTargetApps(
+        AppTimer timer,
+        IReadOnlyDictionary<string, AppGroup>? groups)
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (timer.TargetType == TimerTargetType.Group &&
+            !string.IsNullOrWhiteSpace(timer.GroupId) &&
+            groups is not null &&
+            groups.TryGetValue(timer.GroupId, out var group))
+        {
+            foreach (var app in group.AppNames)
+            {
+                if (!string.IsNullOrWhiteSpace(app))
+                {
+                    result.Add(app.Trim());
+                }
+            }
+            return result;
+        }
+
+        if (!string.IsNullOrWhiteSpace(timer.AppName))
+        {
+            result.Add(timer.AppName.Trim());
+        }
+        return result;
+    }
+
+    public static string GetTimerLabel(
+        AppTimer timer,
+        IReadOnlyDictionary<string, AppGroup>? groups)
+    {
+        if (timer.TargetType == TimerTargetType.Group &&
+            !string.IsNullOrWhiteSpace(timer.GroupId) &&
+            groups is not null &&
+            groups.TryGetValue(timer.GroupId, out var group) &&
+            !string.IsNullOrWhiteSpace(group.Name))
+        {
+            return group.Name;
+        }
+        return timer.AppName;
+    }
+
+    private static KeywordRuleConfig? GetEffectiveMemberKeywordRule(
+        AppTimer timer,
+        IReadOnlyDictionary<string, AppGroup>? groups,
+        KeywordRuleConfig? timerKwRule,
+        string? processName)
+    {
+        if (timer.TargetType == TimerTargetType.Group &&
+            !string.IsNullOrWhiteSpace(timer.GroupId) &&
+            !string.IsNullOrWhiteSpace(processName) &&
+            groups is not null &&
+            groups.TryGetValue(timer.GroupId, out var group) &&
+            group.MemberKeywordRules is { Count: > 0 })
+        {
+            var trimmed = processName.Trim();
+            foreach (var (appKey, rule) in group.MemberKeywordRules)
+            {
+                if (string.Equals(appKey.Trim(), trimmed, StringComparison.OrdinalIgnoreCase) &&
+                    rule is { Enabled: true })
+                {
+                    return rule;
+                }
+            }
+        }
+        return timerKwRule;
+    }
+
+    public bool ShouldIncrementTimerOnTick(
+        AppTimer timer,
+        IReadOnlyDictionary<string, AppGroup>? groups,
+        KeywordRuleConfig? kwRule,
+        BackgroundDetectionConfig? bgRule,
+        ActiveWindowSnapshotLite? foreground,
+        IReadOnlyList<ActiveWindowSnapshotLite> allWindows,
+        bool isAfk,
+        ISet<string> explicitlyBlockedApps)
+    {
+        if (isAfk)
+        {
+            return false;
+        }
+
+        var targetApps = ResolveTimerTargetApps(timer, groups);
+        if (targetApps.Count == 0)
+        {
+            return false;
+        }
+
+        // Standard app or group timer:
+        // Group timers increment at most ONCE per tick even if several member apps or windows run concurrently.
+        if (bgRule?.Enabled == true)
+        {
+            return allWindows.Any(w =>
+                targetApps.Contains(w.ProcessName) &&
+                !explicitlyBlockedApps.Contains(w.ProcessName) &&
+                _keywordMatcher.ShouldTrackTimer(
+                    GetEffectiveMemberKeywordRule(timer, groups, kwRule, w.ProcessName),
+                    w.WindowTitle,
+                    w.ActiveUrl,
+                    w.OpenTabTitles));
+        }
+
+        if (foreground is null || !targetApps.Contains(foreground.ProcessName))
+        {
+            return false;
+        }
+
+        if (explicitlyBlockedApps.Contains(foreground.ProcessName))
+        {
+            return false;
+        }
+
+        var effFgKw = GetEffectiveMemberKeywordRule(timer, groups, kwRule, foreground.ProcessName);
+        return _keywordMatcher.ShouldTrackTimer(
+            effFgKw,
+            foreground.WindowTitle,
+            foreground.ActiveUrl,
+            foreground.OpenTabTitles);
+    }
+
+    public EnforcementDecision EvaluateEnforcement(
+        PersistedAppState state,
+        DateTime localNow,
+        IReadOnlyList<ActiveWindowSnapshotLite> allWindows,
+        ISet<string> scheduledLimitExceededApps)
+    {
+        var today = DateOnly.FromDateTime(localNow);
+        var closeWholeApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var closeSpecificWindows = new Dictionary<string, HashSet<nint>>(StringComparer.OrdinalIgnoreCase);
+
+        // 1. Scheduled full-block windows
+        var scheduledBlocked = _scheduleEvaluator.GetAppsBlockedAt(state.Schedules, localNow, state.Groups);
+        foreach (var app in scheduledBlocked)
+        {
+            if (!_keywordMatcher.IsProtectedSelfProgram(app))
+            {
+                closeWholeApps.Add(app);
+            }
+        }
+
+        // 2. Exceeded time-limit schedules
+        foreach (var app in scheduledLimitExceededApps)
+        {
+            if (!_keywordMatcher.IsProtectedSelfProgram(app))
+            {
+                closeWholeApps.Add(app);
+            }
+        }
+
+        // 3. Exhausted active limits (App or Group)
+        foreach (var timer in state.Timers.Values)
+        {
+            if (!_scheduleEvaluator.IsTimerActiveOnDate(timer, today))
+            {
+                continue;
+            }
+
+            state.TimerUsage.TryGetValue(timer.Id, out var usage);
+            var used = usage?.TotalSeconds ?? 0;
+            var isExhausted = state.BlockedForToday.ContainsKey(timer.Id) ||
+                              used >= timer.LimitSeconds;
+
+            if (!isExhausted)
+            {
+                continue;
+            }
+
+            var targetApps = ResolveTimerTargetApps(timer, state.Groups);
+            state.KeywordRulesByTimer.TryGetValue(timer.Id, out var kwRule);
+            state.BackgroundConfigsByTimer.TryGetValue(timer.Id, out var bgRule);
+
+            foreach (var app in targetApps)
+            {
+                if (_keywordMatcher.IsProtectedSelfProgram(app)) continue;
+
+                var effKw = GetEffectiveMemberKeywordRule(timer, state.Groups, kwRule, app);
+                if (effKw?.BlockMode != KeywordBlockMode.KeywordOnly)
+                {
+                    closeWholeApps.Add(app);
+                }
+                else
+                {
+                    var includeTabs = bgRule?.Enabled == true;
+                    foreach (var w in allWindows.Where(win => string.Equals(win.ProcessName, app, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        var shouldBlockWin = _keywordMatcher.ShouldBlockApplicationNow(
+                            effKw,
+                            w.WindowTitle,
+                            w.ActiveUrl,
+                            includeTabs ? w.OpenTabTitles : null);
+
+                        if (shouldBlockWin)
+                        {
+                            if (!closeSpecificWindows.TryGetValue(w.ProcessName, out var hwnds))
+                            {
+                                hwnds = new HashSet<nint>();
+                                closeSpecificWindows[w.ProcessName] = hwnds;
+                            }
+                            hwnds.Add(w.Hwnd);
+                        }
+                    }
+                }
+            }
+        }
+
+        return new EnforcementDecision(closeWholeApps, closeSpecificWindows);
+    }
+
+    public static bool RemoveGroupCleanly(PersistedAppState state, string groupId)
+    {
+        if (!state.Groups.Remove(groupId))
+        {
+            return false;
+        }
+
+        var groupTimerIds = state.Timers.Values
+            .Where(t => t.TargetType == TimerTargetType.Group && string.Equals(t.GroupId, groupId, StringComparison.OrdinalIgnoreCase))
+            .Select(t => t.Id)
+            .ToList();
+
+        foreach (var tid in groupTimerIds)
+        {
+            state.Timers.Remove(tid);
+            state.TimerUsage.Remove(tid);
+            state.KeywordRulesByTimer.Remove(tid);
+            state.BackgroundConfigsByTimer.Remove(tid);
+            state.BlockedForToday.Remove(tid);
+        }
+
+        for (var i = state.Schedules.Count - 1; i >= 0; i--)
+        {
+            var sched = state.Schedules[i];
+            if (sched.GroupIds.RemoveAll(g => string.Equals(g, groupId, StringComparison.OrdinalIgnoreCase)) > 0)
+            {
+                if (sched.AppNames.Count == 0 && sched.GroupIds.Count == 0)
+                {
+                    state.Schedules.RemoveAt(i);
+                }
+            }
+        }
+
+        return true;
+    }
+}

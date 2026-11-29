@@ -1,34 +1,38 @@
-# ActivityBlocker — C# (.NET 8) + WinUI 3 Desktop Solution
+# TimeFence — C# (.NET 8) + WinUI 3 Desktop Solution
 
-This workspace includes the native **C# (.NET 8) + WinUI 3 (Windows App SDK)** rewrite and complete visual redesign of **ActivityBlocker**, modeled directly after `activityblocker_windows_redesign.svg`, along with a **standard Windows Setup Installer** (`Inno Setup 6`).
+This workspace contains the native **C# (.NET 8) + WinUI 3 (Windows App SDK)** desktop application **TimeFence**, together with its Windows setup wizard (`Inno Setup 6`) and SteamPipe distribution configuration.
 
 ## Solution Structure
 
-- `ActivityBlocker.sln` — Visual Studio 2022 solution linking all projects (`Core`, `WinUI`, `Watchdog`, `Core.Tests`).
-- `ActivityBlocker.Core/` — Platform-neutral domain models, keyword/background matcher, weekly recurring schedule evaluator, reopen delay manager, notification tracker, `AesGcm` + Windows DPAPI encrypted settings, localization loader (`languages/*.json`), and legacy Python JSON migration (`usage_data.json`, `schedules.json`, `keyword_configs.json`, `background_configs.json`).
-- `ActivityBlocker.Core.Tests/` — xUnit test suite covering domain rules, encryption/passwords, schedule evaluation, notification thresholds, and daily reset state persistence.
-- `ActivityBlocker.WinUI/` — Native Windows 10/11 WinUI 3 UI layer (`ThemeResources.xaml`), custom controls (`TimeBudgetInput`, `WeeklyScheduleGrid`), all 5 primary views (`DashboardPage`, `SchedulerPage`, `ActivitiesPage`, `SettingsPage`, `AboutPage`), custom dialogs (`KeywordRulesDialog`, `ScheduleEditorDialog`, `UnlockPromptDialog`, `UnsavedChangesDialog`), DPI-scaled borderless warning toast (`TimeLimitWarningWindow`), and Win32 services (`ProcessMonitorService`, `GlobalInputHookService`, `TrayIconService` via `H.NotifyIcon.WinUI`, `StartupRegistryService`, `WatchdogClientService`, `MonitoringCoordinatorService`).
-- `ActivityBlocker.Watchdog/` — Headless companion anti-bypass executable (`ActivityBlocker.Watchdog.exe`) monitoring parent PID with clean-exit named `EventWaitHandle` synchronization.
-- `installer/` — Inno Setup 6 wizard (`ActivityBlocker.iss`) and automated PowerShell packaging script (`build-installer.ps1`).
-- `.github/workflows/build-windows-installer.yml` — Automated Windows runner CI that compiles, runs tests, builds `ActivityBlocker-Setup-2.0.0-win-x64.exe`, and publishes downloadable artifacts.
+- `TimeFence.sln` — Visual Studio 2022 solution linking all projects (`Core`, `WinUI`, `Watchdog`, `Core.Tests`).
+- `TimeFence.Core/` — Platform-neutral domain models, app data path management & legacy data migration (`AppDataPaths`), keyword/background matcher, weekly recurring schedule evaluator, reopen delay manager, notification tracker, `AesGcm` + Windows DPAPI encrypted settings, localization loader (`languages/*.json`), backup export/import, statistics aggregation, diagnostics logging, and bug report packager.
+- `TimeFence.Core.Tests/` — xUnit test suite covering domain rules, encryption/passwords, schedule evaluation, notification thresholds, backup round-trips, statistics, diagnostics, and bug reporting.
+- `TimeFence.WinUI/` — Native Windows 10/11 WinUI 3 UI layer compiling to `TimeFence.exe` (`ThemeResources.xaml`, custom controls, Dashboard/Statistics/Scheduler/Activities/Settings/About views, dialogs, warning toast, Steamworks bridge, and Win32 monitoring/tray/hotkey/watchdog services).
+- `TimeFence.Watchdog/` — Headless companion anti-bypass executable (`TimeFence.Watchdog.exe`) monitoring parent PID with clean-exit `EventWaitHandle` synchronization.
+- `installer/` — Inno Setup 6 wizard (`TimeFence.iss`) and automated PowerShell packaging script (`build-installer.ps1`).
+- `steam/` — SteamPipe VDF templates (`app_build_template.vdf`, `depot_build_win64.vdf`), pre-flight verification script (`prepare_and_verify_steam.ps1`), and Steamworks release guide (`README_STEAM.md`).
+- `.github/workflows/build-windows-installer.yml` — Automated Windows runner CI that compiles, runs tests, builds `TimeFence-Setup-<version>-win-x64.exe`, and publishes installer + Steam staging artifacts.
 
 ## Requirements to Build on Windows 10/11
 
 1. Windows 10 (1809+) or Windows 11.
 2. [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (or Visual Studio 2022 17.10+ with **.NET desktop development** and **Windows application development** workloads).
-3. [Inno Setup 6](https://jrsoftware.org/isdl.php) (`winget install JRSoftware.InnoSetup`) to produce the standard `Setup.exe` wizard (optional: portable `.zip` is still generated without Inno Setup).
+3. [Inno Setup 6](https://jrsoftware.org/isdl.php) (`winget install JRSoftware.InnoSetup`) to produce the standard `Setup.exe` wizard (optional: portable `.zip` and `dist\steam-staging\` still generate without Inno Setup).
 
-## Build App & Windows Installer (Windows PowerShell)
+## Build App, Installer & Steam Staging (Windows PowerShell)
 
 ```powershell
-# Run tests, publish self-contained WinUI + Watchdog, and create dist\ActivityBlocker-Setup-2.0.0-win-x64.exe
+# Run tests, publish self-contained TimeFence + Watchdog, build Setup.exe, portable ZIP, and Steam staging
 powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
+
+# Prepare and verify Steam release folder only
+powershell -ExecutionPolicy Bypass -File steam\prepare_and_verify_steam.ps1
 ```
 
-Or build/run manually:
+Or build/test manually:
 
 ```powershell
-dotnet restore ActivityBlocker.sln
-dotnet test ActivityBlocker.Core.Tests\ActivityBlocker.Core.Tests.csproj -c Release
-dotnet build ActivityBlocker.sln -c Release -p:Platform=x64
+dotnet restore TimeFence.sln
+dotnet test TimeFence.Core.Tests\TimeFence.Core.Tests.csproj -c Release
+dotnet build TimeFence.sln -c Release -p:Platform=x64
 ```

@@ -1,0 +1,239 @@
+<Window
+    x:Class="TimeFence.WinUI.Views.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="TimeFence">
+
+    <Grid x:Name="ShellRootGrid" Background="{ThemeResource SurfaceWhiteBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="39" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ContentControl
+            x:Name="ShellFocusSink"
+            Grid.Row="0"
+            Width="0"
+            Height="0"
+            IsTabStop="False"
+            IsHitTestVisible="False"
+            UseSystemFocusVisuals="False"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top" />
+
+        <!-- Custom Title Bar (39px) -->
+        <Grid
+            x:Name="AppTitleBar"
+            Grid.Row="0"
+            Background="{ThemeResource SurfaceWhiteBrush}"
+            Padding="12,0">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Image
+                    Source="ms-appx:///logo/logo_small.png"
+                    Width="21"
+                    Height="21"
+                    Stretch="Uniform"
+                    VerticalAlignment="Center" />
+                <TextBlock
+                    Text="{x:Bind ViewModel.BrandNameLabel, Mode=OneWay}"
+                    FontSize="14"
+                    FontWeight="Medium"
+                    Foreground="{ThemeResource TextSecondaryBrush}"
+                    VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Main Shell Body -->
+        <Grid x:Name="ShellBodyGrid" Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="249" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Navigation Sidebar -->
+            <Border
+                Grid.Column="0"
+                Background="{ThemeResource SurfaceSubtleBrush}"
+                BorderBrush="{ThemeResource BorderHairlineBrush}"
+                BorderThickness="0,0,1,0">
+                <Grid Padding="12,20,12,16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Brand Lockup -->
+                    <StackPanel Grid.Row="0" Margin="6,0,0,20">
+                        <StackPanel Orientation="Horizontal" Spacing="11">
+                            <Image
+                                Source="ms-appx:///logo/logo_large.png"
+                                Width="38"
+                                Height="38"
+                                Stretch="Uniform"
+                                VerticalAlignment="Center" />
+                            <StackPanel VerticalAlignment="Center" Spacing="1">
+                                <TextBlock Text="{x:Bind ViewModel.BrandNameLabel}" FontSize="19" FontWeight="Bold" Foreground="{ThemeResource TextPrimaryBrush}" />
+                                <TextBlock Text="{x:Bind ViewModel.BrandSubtitleLabel}" FontSize="9" FontWeight="Bold" CharacterSpacing="60" TextWrapping="Wrap" Foreground="{ThemeResource BrandPrimaryBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Workspace Label -->
+                    <TextBlock
+                        Grid.Row="1"
+                        Text="{x:Bind ViewModel.WorkspaceEyebrowLabel, Mode=OneWay}"
+                        FontSize="11"
+                        FontWeight="Bold"
+                        CharacterSpacing="100"
+                        Foreground="{ThemeResource TextCaptionBrush}"
+                        Margin="12,0,0,10" />
+
+                    <!-- Navigation Items -->
+                    <StackPanel Grid.Row="2" Spacing="4">
+                        <Button
+                            x:Name="NavDashboardButton"
+                            Tag="Dashboard"
+                            Click="NavButton_Click"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Height="40"
+                            Padding="0"
+                            CornerRadius="8"
+                            BorderThickness="0">
+                            <Grid HorizontalAlignment="Stretch" Width="224">
+                                <Border x:Name="IndicatorDashboard" Width="3" Height="26" CornerRadius="2" Background="{ThemeResource BrandPrimaryBrush}" HorizontalAlignment="Left" />
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <FontIcon x:Name="IconDashboard" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE80F;" FontSize="16" Width="22" Foreground="{ThemeResource BrandPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LabelDashboard" Text="{x:Bind ViewModel.NavDashboardLabel, Mode=OneWay}" FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource BrandPrimaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <Button
+                            x:Name="NavStatisticsButton"
+                            Tag="Statistics"
+                            Click="NavButton_Click"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Height="40"
+                            Padding="0"
+                            CornerRadius="8"
+                            BorderThickness="0">
+                            <Grid HorizontalAlignment="Stretch" Width="224">
+                                <Border x:Name="IndicatorStatistics" Width="3" Height="26" CornerRadius="2" Background="{ThemeResource BrandPrimaryBrush}" HorizontalAlignment="Left" Visibility="Collapsed" />
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <FontIcon x:Name="IconStatistics" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE9D2;" FontSize="16" Width="22" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LabelStatistics" Text="{x:Bind ViewModel.NavStatisticsLabel, Mode=OneWay}" FontSize="15" FontWeight="Medium" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <Button
+                            x:Name="NavSchedulerButton"
+                            Tag="Scheduler"
+                            Click="NavButton_Click"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Height="40"
+                            Padding="0"
+                            CornerRadius="8"
+                            BorderThickness="0">
+                            <Grid HorizontalAlignment="Stretch" Width="224">
+                                <Border x:Name="IndicatorScheduler" Width="3" Height="26" CornerRadius="2" Background="{ThemeResource BrandPrimaryBrush}" HorizontalAlignment="Left" Visibility="Collapsed" />
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <FontIcon x:Name="IconScheduler" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE787;" FontSize="16" Width="22" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LabelScheduler" Text="{x:Bind ViewModel.NavSchedulerLabel, Mode=OneWay}" FontSize="15" FontWeight="Medium" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <Button
+                            x:Name="NavActivitiesButton"
+                            Tag="Activities"
+                            Click="NavButton_Click"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Height="40"
+                            Padding="0"
+                            CornerRadius="8"
+                            BorderThickness="0">
+                            <Grid HorizontalAlignment="Stretch" Width="224">
+                                <Border x:Name="IndicatorActivities" Width="3" Height="26" CornerRadius="2" Background="{ThemeResource BrandPrimaryBrush}" HorizontalAlignment="Left" Visibility="Collapsed" />
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <FontIcon x:Name="IconActivities" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE81C;" FontSize="16" Width="22" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LabelActivities" Text="{x:Bind ViewModel.NavActivitiesLabel, Mode=OneWay}" FontSize="15" FontWeight="Medium" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <Button
+                            x:Name="NavSettingsButton"
+                            Tag="Settings"
+                            Click="NavButton_Click"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Height="40"
+                            Padding="0"
+                            CornerRadius="8"
+                            BorderThickness="0">
+                            <Grid HorizontalAlignment="Stretch" Width="224">
+                                <Border x:Name="IndicatorSettings" Width="3" Height="26" CornerRadius="2" Background="{ThemeResource BrandPrimaryBrush}" HorizontalAlignment="Left" Visibility="Collapsed" />
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <FontIcon x:Name="IconSettings" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE713;" FontSize="16" Width="22" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LabelSettings" Text="{x:Bind ViewModel.NavSettingsLabel, Mode=OneWay}" FontSize="15" FontWeight="Medium" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <Button
+                            x:Name="NavAboutButton"
+                            Tag="About"
+                            Click="NavButton_Click"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Height="40"
+                            Padding="0"
+                            CornerRadius="8"
+                            BorderThickness="0">
+                            <Grid HorizontalAlignment="Stretch" Width="224">
+                                <Border x:Name="IndicatorAbout" Width="3" Height="26" CornerRadius="2" Background="{ThemeResource BrandPrimaryBrush}" HorizontalAlignment="Left" Visibility="Collapsed" />
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <FontIcon x:Name="IconAbout" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE946;" FontSize="16" Width="22" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LabelAbout" Text="{x:Bind ViewModel.NavAboutLabel, Mode=OneWay}" FontSize="15" FontWeight="Medium" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Bottom PROTECTION Status Card -->
+                    <Border Grid.Row="3" Style="{StaticResource SurfaceCardStyle}" Padding="14,12">
+                        <StackPanel Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Ellipse
+                                    x:Name="ProtectionStatusDot"
+                                    Width="10"
+                                    Height="10"
+                                    Fill="{ThemeResource SuccessGreenBrush}" />
+                                <TextBlock Text="{x:Bind ViewModel.ProtectionEyebrowLabel, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" FontSize="11" />
+                            </StackPanel>
+                            <TextBlock
+                                x:Name="ProtectionStatusLabel"
+                                Text="{x:Bind ViewModel.ProtectionStatusText, Mode=OneWay}"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource TextPrimaryBrush}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Active Content Viewport (visited singleton pages remain attached and toggle Visibility for zero-lag switching) -->
+            <Grid
+                x:Name="PageContentHost"
+                Grid.Column="1"
+                Background="{ThemeResource SurfaceWhiteBrush}" />
+        </Grid>
+    </Grid>
+</Window>

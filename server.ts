@@ -37,7 +37,9 @@ function formatDateIso(d: Date): string {
 // Seed initial state cleanly from the repository's existing JSON data if present
 function buildInitialState() {
   const blockedNames = new Set([
-    'ActivityBlocker.exe',
+    'TimeFence.exe',
+    'TimeFence.WinUI.exe',
+    'TimeFence.Watchdog.exe',
     'python.exe',
     'pythonw.exe',
     'python3.exe',
@@ -402,9 +404,9 @@ async function startServer() {
 function resolveLogsDirectory(): string {
   if (process.platform === 'win32') {
     const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
-    return path.join(localAppData, 'ActivityBlocker', 'logs');
+    return path.join(localAppData, 'TimeFence', 'logs');
   }
-  return path.join(os.homedir(), '.local', 'share', 'ActivityBlocker', 'logs');
+  return path.join(os.homedir(), '.local', 'share', 'TimeFence', 'logs');
 }
 
 function ensureLogsDirectory(): string {

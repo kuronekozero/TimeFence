@@ -1,0 +1,500 @@
+<Page
+    x:Class="TimeFence.WinUI.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TimeFence.WinUI.Controls"
+    xmlns:converters="using:TimeFence.WinUI.Converters"
+    Background="Transparent">
+
+    <Page.Resources>
+        <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+        <converters:HexStringToBrushConverter x:Key="HexToBrushConverter" />
+    </Page.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="32,24,32,32" Spacing="16">
+            <!-- Header -->
+            <TextBlock Text="{x:Bind ViewModel.PageTitleText, Mode=OneWay}" Style="{StaticResource PageTitleStyle}" />
+
+            <!-- 2-Column Settings Cards Grid -->
+            <Grid ColumnSpacing="18" RowSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Row 0, Col 0: Notifications -->
+                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource SurfaceCardStyle}" CornerRadius="9" Padding="16,14">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,72,0">
+                            <TextBlock Text="{x:Bind ViewModel.NotificationsTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.NotificationsDescText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
+                        </StackPanel>
+                        <ToggleSwitch
+                            IsOn="{x:Bind ViewModel.NotificationsEnabled, Mode=TwoWay}"
+                            OnContent=""
+                            OffContent=""
+                            MinWidth="0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+
+                <!-- Row 0, Col 1: Warning Popup Widget -->
+                <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" CornerRadius="9" Padding="16,14">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,72,0">
+                            <TextBlock Text="{x:Bind ViewModel.WarningWidgetTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.WarningWidgetDescText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
+                        </StackPanel>
+                        <ToggleSwitch
+                            IsOn="{x:Bind ViewModel.WarningWidgetEnabled, Mode=TwoWay}"
+                            OnContent=""
+                            OffContent=""
+                            MinWidth="0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+
+                <!-- Row 1, Col 0: Notification Sound -->
+                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource SurfaceCardStyle}" CornerRadius="9" Padding="16,14">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,72,0">
+                            <TextBlock Text="{x:Bind ViewModel.SoundTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.SoundDescText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
+                        </StackPanel>
+                        <ToggleSwitch
+                            IsOn="{x:Bind ViewModel.SoundEnabled, Mode=TwoWay}"
+                            OnContent=""
+                            OffContent=""
+                            MinWidth="0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+
+                <!-- Row 1, Col 1: Dark Mode (Instant Switch) -->
+                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" CornerRadius="9" Padding="16,14">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,72,0">
+                            <TextBlock Text="{x:Bind ViewModel.DarkModeTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.DarkModeDescText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
+                        </StackPanel>
+                        <ToggleSwitch
+                            IsOn="{x:Bind ViewModel.DarkModeEnabled, Mode=TwoWay}"
+                            OnContent=""
+                            OffContent=""
+                            MinWidth="0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+
+                <!-- Row 2, Col 0: AFK Detection -->
+                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource SurfaceCardStyle}" CornerRadius="9" Padding="16,14">
+                    <Grid ColumnSpacing="14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="3">
+                            <TextBlock Text="{x:Bind ViewModel.AfkTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.AfkSubtitleText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBox
+                                Text="{x:Bind ViewModel.AfkTimeoutInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                Style="{StaticResource CompactNumericTextBoxStyle}"
+                                Width="96"
+                                MaxLength="4"
+                                VerticalAlignment="Center"
+                                BeforeTextChanging="NumericTextBox_BeforeTextChanging"
+                                LostFocus="NumericTextBox_LostFocus" />
+                            <ToggleSwitch
+                                IsOn="{x:Bind ViewModel.AfkEnabled, Mode=TwoWay}"
+                                OnContent=""
+                                OffContent=""
+                                MinWidth="0"
+                                VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Row 2, Col 1: Daily Reset -->
+                <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" CornerRadius="9" Padding="16,14">
+                    <Grid ColumnSpacing="14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="3">
+                            <TextBlock Text="{x:Bind ViewModel.DailyResetTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.DailyResetSubtitleText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBox
+                                Text="{x:Bind ViewModel.DailyResetTimeText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                Style="{StaticResource CompactNumericTextBoxStyle}"
+                                Width="104"
+                                MaxLength="5"
+                                VerticalAlignment="Center" />
+                            <ToggleSwitch
+                                IsOn="{x:Bind ViewModel.DailyResetEnabled, Mode=TwoWay}"
+                                OnContent=""
+                                OffContent=""
+                                MinWidth="0"
+                                VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Row 3, Col 0: Password Protection -->
+                <Border
+                    Grid.Row="3"
+                    Grid.Column="0"
+                    Style="{StaticResource SurfaceCardStyle}"
+                    CornerRadius="9"
+                    Padding="16,14"
+                    controls:QuickHoverTip.Text="{x:Bind ViewModel.PasswordTooltipText, Mode=OneWay}">
+                    <StackPanel Spacing="10">
+                        <Grid>
+                            <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,100,0">
+                                <TextBlock Text="{x:Bind ViewModel.PasswordTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
+                                <TextBlock Text="{x:Bind ViewModel.PasswordDescText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
+                            </StackPanel>
+                            <Button
+                                Content="{x:Bind ViewModel.ManagePasswordButtonText, Mode=OneWay}"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Foreground="{ThemeResource BrandPrimaryBrush}"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Command="{x:Bind ViewModel.TogglePasswordEditorCommand}" />
+                        </Grid>
+
+                        <StackPanel
+                            Spacing="8"
+                            Visibility="{x:Bind ViewModel.IsPasswordEditorExpanded, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <CheckBox
+                                IsChecked="{x:Bind ViewModel.PasswordEnabled, Mode=TwoWay}"
+                                Content="{x:Bind ViewModel.PasswordEnableCheckText, Mode=OneWay}"
+                                FontSize="12"
+                                Foreground="{ThemeResource TextSecondaryBrush}" />
+                            <Grid ColumnSpacing="8" Visibility="{x:Bind ViewModel.PasswordEnabled, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <PasswordBox
+                                    Grid.Column="0"
+                                    Password="{x:Bind ViewModel.NewPassword, Mode=TwoWay}"
+                                    PlaceholderText="{x:Bind ViewModel.PasswordNewPlaceholderText, Mode=OneWay}"
+                                    CornerRadius="6" />
+                                <PasswordBox
+                                    Grid.Column="1"
+                                    Password="{x:Bind ViewModel.ConfirmPassword, Mode=TwoWay}"
+                                    PlaceholderText="{x:Bind ViewModel.PasswordConfirmPlaceholderText, Mode=OneWay}"
+                                    CornerRadius="6" />
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Row 3, Col 1: Language -->
+                <Border
+                    Grid.Row="3"
+                    Grid.Column="1"
+                    Style="{StaticResource SurfaceCardStyle}"
+                    CornerRadius="9"
+                    Padding="16,14"
+                    controls:QuickHoverTip.Text="{x:Bind ViewModel.LanguageTooltipText, Mode=OneWay}">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,170,0">
+                            <TextBlock Text="{x:Bind ViewModel.LanguageTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.LanguageDescText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
+                        </StackPanel>
+                        <ComboBox
+                            ItemsSource="{x:Bind ViewModel.LanguageDisplayNames}"
+                            SelectedIndex="{x:Bind ViewModel.SelectedLanguageIndex, Mode=TwoWay}"
+                            Width="168"
+                            Background="{ThemeResource SurfaceSubtleBrush}"
+                            BorderBrush="{ThemeResource BorderHairlineBrush}"
+                            CornerRadius="6"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+
+                <!-- Row 4, Col 0: Start with Windows -->
+                <Border Grid.Row="4" Grid.Column="0" Style="{StaticResource SurfaceCardStyle}" CornerRadius="9" Padding="16,14">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,72,0">
+                            <TextBlock Text="{x:Bind ViewModel.AutostartTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.AutostartDescText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
+                        </StackPanel>
+                        <ToggleSwitch
+                            IsOn="{x:Bind ViewModel.StartWithWindows, Mode=TwoWay}"
+                            OnContent=""
+                            OffContent=""
+                            MinWidth="0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+
+                <!-- Row 4, Col 1: Run in background -->
+                <Border Grid.Row="4" Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" CornerRadius="9" Padding="16,14">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,72,0">
+                            <TextBlock Text="{x:Bind ViewModel.BackgroundTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.BackgroundDescText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
+                        </StackPanel>
+                        <ToggleSwitch
+                            IsOn="{x:Bind ViewModel.RunInBackground, Mode=TwoWay}"
+                            OnContent=""
+                            OffContent=""
+                            MinWidth="0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+
+                <!-- Row 5, Col 0: Watchdog protection -->
+                <Border
+                    Grid.Row="5"
+                    Grid.Column="0"
+                    Style="{StaticResource SurfaceCardStyle}"
+                    CornerRadius="9"
+                    Padding="16,14"
+                    controls:QuickHoverTip.Text="{x:Bind ViewModel.WatchdogTooltipText, Mode=OneWay}">
+                    <Grid ColumnSpacing="14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="3">
+                            <TextBlock Text="{x:Bind ViewModel.WatchdogTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.WatchdogDescText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Border
+                                Background="{x:Bind ViewModel.WatchdogBadgeBgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
+                                CornerRadius="12"
+                                Padding="11,4"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center">
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.WatchdogBadgeText, Mode=OneWay}"
+                                    Foreground="{x:Bind ViewModel.WatchdogBadgeFgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
+                                    FontSize="11"
+                                    FontWeight="SemiBold"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center" />
+                            </Border>
+                            <ToggleSwitch
+                                IsOn="{x:Bind ViewModel.WatchdogEnabled, Mode=TwoWay}"
+                                OnContent=""
+                                OffContent=""
+                                MinWidth="0"
+                                VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Row 5, Col 1: Blocking delay -->
+                <Border
+                    Grid.Row="5"
+                    Grid.Column="1"
+                    Style="{StaticResource SurfaceCardStyle}"
+                    CornerRadius="9"
+                    Padding="16,14"
+                    controls:QuickHoverTip.Text="{x:Bind ViewModel.BlockingDelayTooltipText, Mode=OneWay}">
+                    <Grid ColumnSpacing="14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="3">
+                            <TextBlock Text="{x:Bind ViewModel.BlockingDelayTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.BlockingDelaySubtitleText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBox
+                                Text="{x:Bind ViewModel.DelayDurationInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                Style="{StaticResource CompactNumericTextBoxStyle}"
+                                Width="92"
+                                MaxLength="3"
+                                VerticalAlignment="Center"
+                                BeforeTextChanging="NumericTextBox_BeforeTextChanging"
+                                LostFocus="NumericTextBox_LostFocus" />
+                            <ToggleSwitch
+                                IsOn="{x:Bind ViewModel.DelayEnabled, Mode=TwoWay}"
+                                OnContent=""
+                                OffContent=""
+                                MinWidth="0"
+                                VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- Warning Times Bar -->
+            <Border Style="{StaticResource SubtleCardStyle}" CornerRadius="8" Padding="16,10">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <TextBlock
+                            Text="{x:Bind ViewModel.WarningTimesLabelText, Mode=OneWay}"
+                            FontSize="12"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TextSecondaryBrush}"
+                            VerticalAlignment="Center" />
+
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.WarningTimesMinutes}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="8" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:Int32">
+                                    <Border
+                                        Background="{ThemeResource SurfaceWhiteBrush}"
+                                        BorderBrush="{ThemeResource BorderHairlineBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="13"
+                                        Padding="10,4"
+                                        VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+                                                <TextBlock Text="{x:Bind}" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                                <TextBlock Text="min" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <Button
+                                                Content="×"
+                                                Tag="{x:Bind}"
+                                                Click="RemoveWarningChip_Click"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Padding="2,0"
+                                                MinWidth="0"
+                                                MinHeight="0"
+                                                VerticalAlignment="Center"
+                                                Foreground="{ThemeResource TextMutedBrush}"
+                                                FontSize="12" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBox
+                            Text="{x:Bind ViewModel.NewWarningMinutesInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            Style="{StaticResource CompactNumericTextBoxStyle}"
+                            Width="84"
+                            Height="32"
+                            MinHeight="32"
+                            Background="{ThemeResource SurfaceWhiteBrush}"
+                            CornerRadius="6"
+                            MaxLength="4"
+                            VerticalAlignment="Center"
+                            BeforeTextChanging="NumericTextBox_BeforeTextChanging" />
+
+                        <Button
+                            Content="{x:Bind ViewModel.AddTimeButtonText, Mode=OneWay}"
+                            Style="{StaticResource OutlineBlueButtonStyle}"
+                            FontSize="11"
+                            Padding="12,5"
+                            VerticalAlignment="Center"
+                            Command="{x:Bind ViewModel.AddWarningTimeCommand}" />
+                    </StackPanel>
+
+                    <TextBlock
+                        Grid.Column="1"
+                        Text="{x:Bind ViewModel.ChangesSavedTogetherText, Mode=OneWay}"
+                        FontSize="11"
+                        Foreground="{ThemeResource TextMutedBrush}"
+                        VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <!-- Backup & Transfer Card -->
+            <Border Style="{StaticResource SurfaceCardStyle}" CornerRadius="9" Padding="18,14">
+                <Grid>
+                    <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,340,0">
+                        <TextBlock Text="{x:Bind ViewModel.BackupTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
+                        <TextBlock Text="{x:Bind ViewModel.BackupDescText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button
+                            Content="{x:Bind ViewModel.ExportConfigButtonText, Mode=OneWay}"
+                            Style="{StaticResource OutlineBlueButtonStyle}"
+                            Click="ExportConfigButton_Click" />
+                        <Button
+                            Content="{x:Bind ViewModel.ImportConfigButtonText, Mode=OneWay}"
+                            Style="{StaticResource SubtleNeutralButtonStyle}"
+                            Click="ImportConfigButton_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Diagnostics & Logs Card -->
+            <Border Style="{StaticResource SurfaceCardStyle}" CornerRadius="9" Padding="18,14">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="3">
+                        <TextBlock Text="{x:Bind ViewModel.LogsTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
+                        <TextBlock Text="{x:Bind ViewModel.LogsDescText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Button
+                            Content="{x:Bind ViewModel.ReportBugButtonText, Mode=OneWay}"
+                            Style="{StaticResource OutlineBlueButtonStyle}"
+                            Click="ReportBugButton_Click" />
+                        <Button
+                            Content="{x:Bind ViewModel.OpenLogsButtonText, Mode=OneWay}"
+                            Style="{StaticResource SubtleNeutralButtonStyle}"
+                            Click="OpenLogsFolderButton_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Save & Feedback Footer -->
+            <Grid>
+                <TextBlock
+                    Text="{x:Bind ViewModel.StatusBannerMessage, Mode=OneWay}"
+                    Foreground="{x:Bind ViewModel.StatusBannerFgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
+                    FontSize="13"
+                    FontWeight="Medium"
+                    VerticalAlignment="Center"
+                    Visibility="{x:Bind ViewModel.StatusBannerMessage, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                <Button
+                    Content="{x:Bind ViewModel.SaveButtonText, Mode=OneWay}"
+                    Style="{StaticResource PrimaryBlueButtonStyle}"
+                    MinWidth="192"
+                    Height="38"
+                    HorizontalAlignment="Right"
+                    Click="SaveSettingsButton_Click" />
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

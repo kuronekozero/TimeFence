@@ -1,0 +1,96 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>TimeFence.WinUI</RootNamespace>
+    <AssemblyName>TimeFence</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>..\logo\logo_icon.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Product>TimeFence</Product>
+    <Company>Timofei Popov</Company>
+    <Authors>Timofei Popov</Authors>
+    <Copyright>© 2026 Timofei Popov. All rights reserved.</Copyright>
+    <Description>TimeFence — Application and website time limits, focus scheduling, and usage analytics for Windows.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Manifest Include="$(ApplicationManifest)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TimeFence.Core\TimeFence.Core.csproj" />
+    <ProjectReference Include="..\TimeFence.Watchdog\TimeFence.Watchdog.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+    </ProjectReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.6.241114003" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.1742" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.1.240916" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+    <PackageReference Include="H.NotifyIcon.WinUI" Version="2.1.3" />
+    <PackageReference Include="System.Drawing.Common" Version="8.0.10" />
+    <PackageReference Include="Interop.UIAutomationClient" Version="10.19041.0" />
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.106">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\languages\*.json">
+      <Link>languages\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\logo\*.*">
+      <Link>logo\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\sounds\*.*">
+      <Link>sounds\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <Target Name="CopyWatchdogExecutable" AfterTargets="Build">
+    <PropertyGroup>
+      <WatchdogOutDir>..\TimeFence.Watchdog\bin\$(Configuration)\net8.0-windows\</WatchdogOutDir>
+      <WatchdogRidOutDir>..\TimeFence.Watchdog\bin\$(Configuration)\net8.0-windows\$(RuntimeIdentifier)\</WatchdogRidOutDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <WatchdogRidFiles Include="$(WatchdogRidOutDir)TimeFence.Watchdog.*" Condition="'$(RuntimeIdentifier)' != '' and Exists('$(WatchdogRidOutDir)TimeFence.Watchdog.exe')" />
+      <WatchdogFiles Include="$(WatchdogOutDir)TimeFence.Watchdog.*" Condition="'@(WatchdogRidFiles)' == '' and Exists('$(WatchdogOutDir)TimeFence.Watchdog.exe')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(WatchdogRidFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="'@(WatchdogRidFiles)' != ''" />
+    <Copy SourceFiles="@(WatchdogFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="'@(WatchdogFiles)' != ''" />
+  </Target>
+
+  <Target Name="CopyWatchdogOnPublish" AfterTargets="Publish">
+    <PropertyGroup>
+      <WatchdogPublishDir>..\TimeFence.Watchdog\bin\$(Configuration)\net8.0-windows\$(RuntimeIdentifier)\publish\</WatchdogPublishDir>
+      <WatchdogFallbackDir>..\TimeFence.Watchdog\bin\$(Configuration)\net8.0-windows\</WatchdogFallbackDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <PublishedWatchdogExe Include="$(WatchdogPublishDir)TimeFence.Watchdog.exe" Condition="Exists('$(WatchdogPublishDir)TimeFence.Watchdog.exe')" />
+      <FallbackWatchdogFiles Include="$(WatchdogFallbackDir)TimeFence.Watchdog.*" Condition="'@(PublishedWatchdogExe)' == '' and Exists('$(WatchdogFallbackDir)TimeFence.Watchdog.exe')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PublishedWatchdogExe)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" Condition="'@(PublishedWatchdogExe)' != ''" />
+    <Copy SourceFiles="@(FallbackWatchdogFiles)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" Condition="'@(FallbackWatchdogFiles)' != ''" />
+  </Target>
+</Project>
