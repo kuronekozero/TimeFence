@@ -97,6 +97,13 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
     [ObservableProperty] private string _cancelButtonText = "Cancel";
     [ObservableProperty] private string _saveButtonText = "Save limit";
 
+    [ObservableProperty] private string _includePreviousUsageTooltipText = "Checks how much time you've already spent in this app today and counts it toward the new timer right away, instead of starting from zero.";
+    [ObservableProperty] private string _enableFilteringTooltipText = "Only counts time and applies limits when a window or browser tab title contains one of your keywords—great for blocking a specific website or Discord channel without limiting the whole app.";
+    [ObservableProperty] private string _backgroundDetectTooltipText = "Counts time even when this app isn't your active window—useful if it keeps running in the background while you do other things.";
+    [ObservableProperty] private string _reverseMatchingTooltipText = "Flips the rule around: the timer counts up as long as NONE of your listed keywords appear on screen. Great for allowing only study or work sites.";
+    [ObservableProperty] private string _blockEntireAppTooltipText = "Once the timer runs out, the entire app will be closed and blocked from reopening until the limit resets.";
+    [ObservableProperty] private string _blockKeywordsOnlyTooltipText = "Once the timer runs out, the app only gets blocked when one of your keywords shows up again—as long as you stay off those pages or tabs, you can keep using it normally.";
+
     public ObservableCollection<string> AvailableApps { get; } = new();
     public ObservableCollection<GroupChoiceItem> AvailableGroups { get; } = new();
     public ObservableCollection<string> Keywords { get; } = new();
@@ -269,6 +276,12 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
         BlockKeywordsOnlyText = _localization.GetClean("keyword_modal_block_kw", "Block only when a keyword matches");
         CancelButtonText = _localization.GetClean("scheduler_cancel", "Cancel");
         SaveButtonText = _localization.GetClean("limit_editor_save", "Save limit");
+        IncludePreviousUsageTooltipText = _localization.GetClean("tooltip_rule_include_previous", "Checks how much time you've already spent in this app today and counts it toward the new timer right away, instead of starting from zero.");
+        EnableFilteringTooltipText = _localization.GetClean("tooltip_rule_keyword_filtering", "Only counts time and applies limits when a window or browser tab title contains one of your keywords—great for blocking a specific website or Discord channel without limiting the whole app.");
+        BackgroundDetectTooltipText = _localization.GetClean("tooltip_rule_bg_detection", "Counts time even when this app isn't your active window—useful if it keeps running in the background while you do other things.");
+        ReverseMatchingTooltipText = _localization.GetClean("tooltip_rule_reverse_matching", "Flips the rule around: the timer counts up as long as NONE of your listed keywords appear on screen. Great for allowing only study or work sites.");
+        BlockEntireAppTooltipText = _localization.GetClean("tooltip_rule_block_entire_app", "Once the timer runs out, the entire app will be closed and blocked from reopening until the limit resets.");
+        BlockKeywordsOnlyTooltipText = _localization.GetClean("tooltip_rule_block_keywords_only", "Once the timer runs out, the app only gets blocked when one of your keywords shows up again—as long as you stay off those pages or tabs, you can keep using it normally.");
         OnPropertyChanged(nameof(KeywordsSectionHeaderText));
 
         var savedModeIndex = ScheduleModeIndex;

@@ -52,6 +52,7 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <!-- Card 1: ABOUT THE APP -->
@@ -87,6 +88,7 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="{x:Bind ViewModel.VersionLabelText, Mode=OneWay}" FontSize="13" FontWeight="Medium" Foreground="{ThemeResource TextMutedBrush}" />
@@ -97,6 +99,9 @@
 
                             <TextBlock Grid.Row="2" Grid.Column="0" Text="{x:Bind ViewModel.UiFrameworkLabelText, Mode=OneWay}" FontSize="13" FontWeight="Medium" Foreground="{ThemeResource TextMutedBrush}" />
                             <TextBlock Grid.Row="2" Grid.Column="1" Text="{x:Bind ViewModel.UiFrameworkText, Mode=OneWay}" FontSize="14" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="{x:Bind ViewModel.EditionLabelText, Mode=OneWay}" FontSize="13" FontWeight="Medium" Foreground="{ThemeResource TextMutedBrush}" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{x:Bind ViewModel.EditionValueText, Mode=OneWay}" FontSize="14" FontWeight="SemiBold" Foreground="{ThemeResource BrandPrimaryBrush}" />
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -164,14 +169,63 @@
                             Foreground="{ThemeResource TextSecondaryBrush}"
                             TextWrapping="Wrap" />
 
-                        <TextBlock Text="{x:Bind ViewModel.DistributionLabelText, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextMutedBrush}" Margin="0,6,0,0" />
-                        <TextBlock Text="{x:Bind ViewModel.DistributionValueText, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
+                        <TextBlock Text="{x:Bind ViewModel.DistributionLabelText, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextMutedBrush}" Margin="0,4,0,0" />
+                        <TextBlock Text="{x:Bind ViewModel.DistributionValueText, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" TextWrapping="Wrap" />
 
-                        <Border Height="1" Background="{ThemeResource BorderHairlineBrush}" Margin="0,6" />
+                        <Border Height="1" Background="{ThemeResource BorderHairlineBrush}" Margin="0,4" />
 
                         <TextBlock Text="{x:Bind ViewModel.ContactLabelText, Mode=OneWay}" FontSize="12" FontWeight="Medium" Foreground="{ThemeResource TextMutedBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.ContactEmail}" FontSize="12" Foreground="{ThemeResource BrandPrimaryBrush}" />
+                        <TextBlock Text="{x:Bind ViewModel.ContactEmail}" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource BrandPrimaryBrush}" IsTextSelectionEnabled="True" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
+                            <Button
+                                x:Name="CopyEmailButton"
+                                Content="{x:Bind ViewModel.CopyEmailButtonText, Mode=OneWay}"
+                                Style="{StaticResource OutlineBlueButtonStyle}"
+                                Padding="12,5"
+                                FontSize="12"
+                                Click="CopyEmailButton_Click" />
+                            <Button
+                                Content="{x:Bind ViewModel.OpenLogsButtonText, Mode=OneWay}"
+                                Style="{StaticResource SubtleNeutralButtonStyle}"
+                                Padding="12,5"
+                                FontSize="12"
+                                Click="OpenLogsFolderButton_Click" />
+                        </StackPanel>
+
                         <TextBlock Text="{x:Bind ViewModel.FooterNoteText, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource TextCaptionBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Card 5: PRIVACY & LOCAL DATA -->
+                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource SurfaceCardStyle}" Padding="22,18">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="{x:Bind ViewModel.PrivacyEyebrowText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" />
+                        <TextBlock
+                            Text="{x:Bind ViewModel.PrivacyBodyText, Mode=OneWay}"
+                            FontSize="13"
+                            LineHeight="20"
+                            Foreground="{ThemeResource TextSecondaryBrush}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Card 6: COPYRIGHT & OPEN-SOURCE NOTICES -->
+                <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" Padding="22,18">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="{x:Bind ViewModel.LegalEyebrowText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" />
+                        <TextBlock
+                            Text="{x:Bind ViewModel.CopyrightNoticeText, Mode=OneWay}"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TextPrimaryBrush}"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            Text="{x:Bind ViewModel.OpenSourceNoticesText, Mode=OneWay}"
+                            FontSize="12"
+                            LineHeight="18"
+                            Foreground="{ThemeResource TextMutedBrush}"
+                            TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
             </Grid>

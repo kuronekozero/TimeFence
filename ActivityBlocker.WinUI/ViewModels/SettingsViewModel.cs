@@ -90,6 +90,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _openLogsButtonText = "Open logs folder";
     [ObservableProperty] private string _saveButtonText = "Save settings";
 
+    [ObservableProperty] private string _passwordTooltipText = "Handy if you're setting TimeFence up for someone else, or if you want an extra lock so you can't turn off timers or protection on impulse.";
+    [ObservableProperty] private string _languageTooltipText = "Switch the app language. Apologies in advance—several translations were done with AI, so a few phrases might sound a bit awkward here and there!";
+    [ObservableProperty] private string _watchdogTooltipText = "Automatically restarts TimeFence if it gets closed unexpectedly (for example, from Task Manager), making it much harder to bypass your limits.";
+    [ObservableProperty] private string _blockingDelayTooltipText = "Gives you a brief grace period before blocking kicks in again. Super helpful if a browser reopens your last blocked tab automatically and would otherwise get closed in an instant loop.";
+
     public string ManagePasswordButtonText => IsPasswordEditorExpanded
         ? _localization.GetClean("settings_hide", "Hide  ›")
         : _localization.GetClean("settings_manage", "Manage  ›");
@@ -247,6 +252,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         LogsDescText = _localization.GetClean("settings_logs_desc", "Open the folder containing daily diagnostic logs and crash reports");
         OpenLogsButtonText = _localization.GetClean("settings_open_logs_folder", "Open logs folder");
         SaveButtonText = _localization.GetClean("save_settings_button", "Save settings");
+        PasswordTooltipText = _localization.GetClean("tooltip_settings_password", "Handy if you're setting TimeFence up for someone else, or if you want an extra lock so you can't turn off timers or protection on impulse.");
+        LanguageTooltipText = _localization.GetClean("tooltip_settings_language", "Switch the app language. Apologies in advance—several translations were done with AI, so a few phrases might sound a bit awkward here and there!");
+        WatchdogTooltipText = _localization.GetClean("tooltip_settings_watchdog", "Automatically restarts TimeFence if it gets closed unexpectedly (for example, from Task Manager), making it much harder to bypass your limits.");
+        BlockingDelayTooltipText = _localization.GetClean("tooltip_settings_delay", "Gives you a brief grace period before blocking kicks in again. Super helpful if a browser reopens your last blocked tab automatically and would otherwise get closed in an instant loop.");
         OnPropertyChanged(nameof(ManagePasswordButtonText));
     }
 

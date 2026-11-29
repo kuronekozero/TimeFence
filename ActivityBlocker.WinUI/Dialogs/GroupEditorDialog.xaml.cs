@@ -62,6 +62,10 @@ public sealed partial class GroupMemberItemViewModel : ObservableObject
     public string CaseSensitiveText { get; }
     public string BlockEntireAppText { get; }
     public string BlockKeywordsOnlyText { get; }
+    public string EnableFilteringTooltipText { get; }
+    public string ReverseMatchingTooltipText { get; }
+    public string BlockEntireAppTooltipText { get; }
+    public string BlockKeywordsOnlyTooltipText { get; }
 
     public bool BlockKeywordsOnly
     {
@@ -99,6 +103,10 @@ public sealed partial class GroupMemberItemViewModel : ObservableObject
         CaseSensitiveText = localization.GetClean("keyword_modal_case_sensitive", "Case-sensitive matching");
         BlockEntireAppText = localization.GetClean("keyword_modal_block_all", "Block entire app");
         BlockKeywordsOnlyText = localization.GetClean("keyword_modal_block_kw", "Block only when keyword matches");
+        EnableFilteringTooltipText = localization.GetClean("tooltip_rule_keyword_filtering", "Only counts time and applies limits when a window or browser tab title contains one of your keywords—great for blocking a specific website or Discord channel without limiting the whole app.");
+        ReverseMatchingTooltipText = localization.GetClean("tooltip_rule_reverse_matching", "Flips the rule around: the timer counts up as long as NONE of your listed keywords appear on screen. Great for allowing only study or work sites.");
+        BlockEntireAppTooltipText = localization.GetClean("tooltip_rule_block_entire_app", "Once the timer runs out, the entire app will be closed and blocked from reopening until the limit resets.");
+        BlockKeywordsOnlyTooltipText = localization.GetClean("tooltip_rule_block_keywords_only", "Once the timer runs out, the app only gets blocked when one of your keywords shows up again—as long as you stay off those pages or tabs, you can keep using it normally.");
 
         if (initialRule is not null)
         {

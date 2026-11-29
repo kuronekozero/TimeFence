@@ -162,7 +162,13 @@
                 </Border>
 
                 <!-- Row 3, Col 0: Password Protection -->
-                <Border Grid.Row="3" Grid.Column="0" Style="{StaticResource SurfaceCardStyle}" CornerRadius="9" Padding="16,14">
+                <Border
+                    Grid.Row="3"
+                    Grid.Column="0"
+                    Style="{StaticResource SurfaceCardStyle}"
+                    CornerRadius="9"
+                    Padding="16,14"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.PasswordTooltipText, Mode=OneWay}">
                     <StackPanel Spacing="10">
                         <Grid>
                             <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,100,0">
@@ -210,7 +216,13 @@
                 </Border>
 
                 <!-- Row 3, Col 1: Language -->
-                <Border Grid.Row="3" Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" CornerRadius="9" Padding="16,14">
+                <Border
+                    Grid.Row="3"
+                    Grid.Column="1"
+                    Style="{StaticResource SurfaceCardStyle}"
+                    CornerRadius="9"
+                    Padding="16,14"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.LanguageTooltipText, Mode=OneWay}">
                     <Grid>
                         <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,170,0">
                             <TextBlock Text="{x:Bind ViewModel.LanguageTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
@@ -263,7 +275,13 @@
                 </Border>
 
                 <!-- Row 5, Col 0: Watchdog protection -->
-                <Border Grid.Row="5" Grid.Column="0" Style="{StaticResource SurfaceCardStyle}" CornerRadius="9" Padding="16,14">
+                <Border
+                    Grid.Row="5"
+                    Grid.Column="0"
+                    Style="{StaticResource SurfaceCardStyle}"
+                    CornerRadius="9"
+                    Padding="16,14"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.WatchdogTooltipText, Mode=OneWay}">
                     <Grid ColumnSpacing="14">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -299,7 +317,13 @@
                 </Border>
 
                 <!-- Row 5, Col 1: Blocking delay -->
-                <Border Grid.Row="5" Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" CornerRadius="9" Padding="16,14">
+                <Border
+                    Grid.Row="5"
+                    Grid.Column="1"
+                    Style="{StaticResource SurfaceCardStyle}"
+                    CornerRadius="9"
+                    Padding="16,14"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.BlockingDelayTooltipText, Mode=OneWay}">
                     <Grid ColumnSpacing="14">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />

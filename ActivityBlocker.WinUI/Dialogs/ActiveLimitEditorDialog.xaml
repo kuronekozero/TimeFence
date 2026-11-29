@@ -176,6 +176,7 @@
                                 <CheckBox
                                     IsChecked="{x:Bind ViewModel.IncludePreviousUsage, Mode=TwoWay}"
                                     Content="{x:Bind ViewModel.IncludePreviousUsageText, Mode=OneWay}"
+                                    ToolTipService.ToolTip="{x:Bind ViewModel.IncludePreviousUsageTooltipText, Mode=OneWay}"
                                     FontSize="12"
                                     Foreground="{ThemeResource TextSecondaryBrush}"
                                     Visibility="{x:Bind ViewModel.ShowIncludePreviousUsage, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
@@ -244,12 +245,14 @@
                             <CheckBox
                                 IsChecked="{x:Bind ViewModel.EnableKeywordFiltering, Mode=TwoWay}"
                                 Content="{x:Bind ViewModel.EnableFilteringText, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind ViewModel.EnableFilteringTooltipText, Mode=OneWay}"
                                 FontSize="13"
                                 Foreground="{ThemeResource TextSecondaryBrush}"
                                 Visibility="{x:Bind ViewModel.ShowKeywordFilteringSection, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                             <CheckBox
                                 IsChecked="{x:Bind ViewModel.BackgroundDetectionEnabled, Mode=TwoWay}"
                                 Content="{x:Bind ViewModel.BackgroundDetectText, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind ViewModel.BackgroundDetectTooltipText, Mode=OneWay}"
                                 FontSize="13"
                                 Foreground="{ThemeResource TextSecondaryBrush}" />
                         </StackPanel>
@@ -310,6 +313,7 @@
                                 <CheckBox
                                     IsChecked="{x:Bind ViewModel.ReverseMatching, Mode=TwoWay}"
                                     Content="{x:Bind ViewModel.ReverseMatchingText, Mode=OneWay}"
+                                    ToolTipService.ToolTip="{x:Bind ViewModel.ReverseMatchingTooltipText, Mode=OneWay}"
                                     FontSize="12"
                                     Foreground="{ThemeResource TextSecondaryBrush}" />
                                 <CheckBox
@@ -323,11 +327,13 @@
                                 <RadioButton
                                     GroupName="EditorKeywordBehaviorGroup"
                                     Content="{x:Bind ViewModel.BlockEntireAppText, Mode=OneWay}"
+                                    ToolTipService.ToolTip="{x:Bind ViewModel.BlockEntireAppTooltipText, Mode=OneWay}"
                                     IsChecked="{x:Bind ViewModel.BlockEntireApp, Mode=TwoWay}"
                                     Foreground="{ThemeResource TextSecondaryBrush}" />
                                 <RadioButton
                                     GroupName="EditorKeywordBehaviorGroup"
                                     Content="{x:Bind ViewModel.BlockKeywordsOnlyText, Mode=OneWay}"
+                                    ToolTipService.ToolTip="{x:Bind ViewModel.BlockKeywordsOnlyTooltipText, Mode=OneWay}"
                                     IsChecked="{x:Bind ViewModel.BlockEntireApp, Mode=TwoWay, Converter={StaticResource InverseBoolConverter}}"
                                     Foreground="{ThemeResource TextSecondaryBrush}" />
                             </StackPanel>

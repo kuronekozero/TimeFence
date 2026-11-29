@@ -632,6 +632,48 @@ public sealed class MonitoringCoordinatorService : IDisposable
         }
     }
 
+    public int ClearExpiredTimers()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var removedCount = 0;
+
+        lock (_stateLock)
+        {
+            var expiredTimers = State.Timers.Values
+                .Where(t => _scheduleEvaluator.IsTimerExpired(t, today))
+                .ToList();
+
+            foreach (var timer in expiredTimers)
+            {
+                State.Timers.Remove(timer.Id);
+                State.TimerUsage.Remove(timer.Id);
+                State.KeywordRulesByTimer.Remove(timer.Id);
+                State.BackgroundConfigsByTimer.Remove(timer.Id);
+                State.BlockedForToday.Remove(timer.Id);
+                if (!State.Timers.Values.Any(t => string.Equals(t.AppName, timer.AppName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    State.BlockedForToday.Remove(timer.AppName);
+                    _delayManager.ClearApp(timer.AppName);
+                }
+                _notificationTracker.ResetForTimer(timer.Id);
+                removedCount++;
+            }
+
+            if (removedCount > 0)
+            {
+                _stateRepository.SaveState(State);
+            }
+        }
+
+        if (removedCount > 0)
+        {
+            AppendLog($"Cleared {removedCount} expired time limit(s)", ActivityStatusKind.Settings);
+            RaiseStateUpdated();
+        }
+
+        return removedCount;
+    }
+
     public void SaveKeywordAndBackgroundRules(
         string timerId,
         KeywordRuleConfig keywordConfig,

@@ -77,6 +77,7 @@
                             <CheckBox
                                 IsChecked="{x:Bind ViewModel.IncludePreviousUsage, Mode=TwoWay}"
                                 Content="{x:Bind ViewModel.IncludePreviousUsageText, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind ViewModel.IncludePreviousUsageTooltipText, Mode=OneWay}"
                                 FontSize="13"
                                 Foreground="{ThemeResource TextSecondaryBrush}" />
                         </StackPanel>
@@ -510,6 +511,170 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <!-- Expired Limits Section (bottom of Dashboard, keeps active list distraction-free) -->
+            <StackPanel
+                Spacing="12"
+                Margin="0,8,0,0"
+                Visibility="{x:Bind ViewModel.HasExpiredLimits, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind ViewModel.ExpiredLimitsHeadingText, Mode=OneWay}" Style="{StaticResource SectionHeadingStyle}" VerticalAlignment="Center" />
+                        <Border
+                            Background="{ThemeResource SurfaceWhiteBrush}"
+                            BorderBrush="{ThemeResource BorderHairlineBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="12,3"
+                            VerticalAlignment="Center">
+                            <TextBlock
+                                Text="{x:Bind ViewModel.ExpiredCountBadgeText, Mode=OneWay}"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource TextMutedBrush}" />
+                        </Border>
+                    </StackPanel>
+                    <Button
+                        Content="{x:Bind ViewModel.ClearExpiredButtonText, Mode=OneWay}"
+                        Style="{StaticResource DangerGhostButtonStyle}"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Click="ClearExpiredButton_Click" />
+                </Grid>
+
+                <ItemsControl ItemsSource="{x:Bind ViewModel.ExpiredLimits}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Vertical" Spacing="10" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ActiveLimitRowViewModel">
+                            <Border Style="{StaticResource SubtleCardStyle}" Padding="20,14" Opacity="0.88">
+                                <Grid ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="1.2*" />
+                                        <ColumnDefinition Width="1.6*" />
+                                        <ColumnDefinition Width="156" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border
+                                        Grid.Column="0"
+                                        Width="36"
+                                        Height="36"
+                                        CornerRadius="18"
+                                        Background="{ThemeResource AvatarChipBrush}"
+                                        VerticalAlignment="Center">
+                                        <TextBlock
+                                            Text="{x:Bind InitialLetter}"
+                                            FontSize="15"
+                                            FontWeight="Bold"
+                                            Foreground="{ThemeResource TextPrimaryBrush}"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center" />
+                                    </Border>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <TextBlock
+                                                Text="{x:Bind CleanTitle}"
+                                                FontSize="16"
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource TextPrimaryBrush}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <Border
+                                                Background="{ThemeResource SidebarActiveFillBrush}"
+                                                CornerRadius="8"
+                                                Padding="7,2"
+                                                VerticalAlignment="Center"
+                                                Visibility="{x:Bind IsGroupTarget, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <TextBlock Text="{x:Bind TargetBadgeText, Mode=OneWay}" FontSize="10" FontWeight="Bold" Foreground="{ThemeResource BrandPrimaryBrush}" />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock
+                                            Text="{x:Bind SubtitleText, Mode=OneWay}"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource TextMutedBrush}"
+                                            TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="6">
+                                        <Grid ColumnSpacing="10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock
+                                                Grid.Column="0"
+                                                Text="{x:Bind UsageText, Mode=OneWay}"
+                                                FontSize="14"
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource TextSecondaryBrush}" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                Text="{x:Bind KeywordsDisplayText, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{x:Bind KeywordsDisplayText, Mode=OneWay}"
+                                                Visibility="{x:Bind HasKeywordsDisplay, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                FontSize="12"
+                                                FontWeight="Medium"
+                                                Foreground="{ThemeResource TextMutedBrush}"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Bottom"
+                                                TextTrimming="CharacterEllipsis" />
+                                        </Grid>
+                                        <controls:LiteProgressBar
+                                            Minimum="0"
+                                            Maximum="1"
+                                            Value="{x:Bind ProgressRatio, Mode=OneWay}"
+                                            IndicatorBrush="{x:Bind ProgressFillHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
+                                            TrackBrush="{ThemeResource ProgressTrackBrush}"
+                                            Height="8"
+                                            CornerRadius="4" />
+                                    </StackPanel>
+
+                                    <Border
+                                        Grid.Column="3"
+                                        Background="{x:Bind StatusBadgeBgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
+                                        CornerRadius="13"
+                                        Padding="12,5"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Visibility="{x:Bind HasStatusBadge, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <TextBlock
+                                            Text="{x:Bind StatusBadgeText, Mode=OneWay}"
+                                            ToolTipService.ToolTip="{x:Bind StatusBadgeText, Mode=OneWay}"
+                                            Foreground="{x:Bind StatusBadgeFgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
+                                            FontSize="12"
+                                            FontWeight="SemiBold"
+                                            TextTrimming="CharacterEllipsis"
+                                            HorizontalAlignment="Center" />
+                                    </Border>
+
+                                    <Button
+                                        Grid.Column="4"
+                                        Content="{x:Bind EditButtonLabel, Mode=OneWay}"
+                                        Tag="{x:Bind TimerId}"
+                                        Style="{StaticResource SubtleNeutralButtonStyle}"
+                                        Height="36"
+                                        VerticalAlignment="Center"
+                                        Click="EditTimerButton_Click" />
+
+                                    <Button
+                                        Grid.Column="5"
+                                        Content="{x:Bind RemoveButtonLabel, Mode=OneWay}"
+                                        Tag="{x:Bind TimerId}"
+                                        Style="{StaticResource DangerGhostButtonStyle}"
+                                        VerticalAlignment="Center"
+                                        Click="RemoveTimerButton_Click" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </Page>

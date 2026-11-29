@@ -352,4 +352,22 @@ public sealed partial class DashboardPage : Page
             AppDiagnosticLogService.LogError("Dashboard.RemoveTimer", "Failed removing active limit", ex);
         }
     }
+
+    private async void ClearExpiredButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!await ConfirmPasswordIfEnabledAsync(
+                    _localization.GetClean("password_clear_expired_prompt", "Enter your password to clear all expired limits.")))
+            {
+                return;
+            }
+
+            _coordinator.ClearExpiredTimers();
+        }
+        catch (Exception ex)
+        {
+            AppDiagnosticLogService.LogError("Dashboard.ClearExpired", "Failed clearing expired limits", ex);
+        }
+    }
 }

@@ -63,6 +63,7 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     public ObservableCollection<string> AvailableApps { get; } = new();
     public ObservableCollection<ActiveLimitRowViewModel> ActiveLimits { get; } = new();
+    public ObservableCollection<ActiveLimitRowViewModel> ExpiredLimits { get; } = new();
     public ObservableCollection<AppGroupCardViewModel> ApplicationGroups { get; } = new();
     public ObservableCollection<DayToggleViewModel> ActiveWeekDays { get; } = new();
 
@@ -97,10 +98,14 @@ public sealed partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private string _secondsShortText = "SECONDS";
     [ObservableProperty] private string _setLimitButtonText = "Set limit";
     [ObservableProperty] private string _includePreviousUsageText = "Include previous usage";
+    [ObservableProperty] private string _includePreviousUsageTooltipText = "Checks how much time you've already spent in this app today and counts it toward the new timer right away, instead of starting from zero.";
     [ObservableProperty] private string _groupsHeadingText = "Application groups";
     [ObservableProperty] private string _newGroupButtonText = "+ New group";
     [ObservableProperty] private string _emptyGroupsText = "No application groups yet. Group apps together to track combined limits or schedule them as one.";
     [ObservableProperty] private string _activeLimitsHeadingText = "Active limits";
+    [ObservableProperty] private string _expiredLimitsHeadingText = "Expired limits";
+    [ObservableProperty] private string _expiredCountBadgeText = "0 expired";
+    [ObservableProperty] private string _clearExpiredButtonText = "Clear all";
     [ObservableProperty] private string _keywordHintText = "Edit limits, keyword rules & schedules from each row";
     [ObservableProperty] private string _emptyStateText = "No application limits set yet. Choose an application above and click 'Set limit' to start monitoring.";
     [ObservableProperty] private string _scheduleModeLabelText = "Active schedule";
@@ -114,6 +119,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     public ObservableCollection<string> ScheduleModeOptions { get; } = new();
 
     public bool HasNoActiveLimits => ActiveLimits.Count == 0;
+    public bool HasExpiredLimits => ExpiredLimits.Count > 0;
     public bool HasNoGroups => ApplicationGroups.Count == 0;
 
     public DashboardViewModel(
@@ -190,10 +196,13 @@ public sealed partial class DashboardViewModel : ObservableObject
         SecondsShortText = _localization.GetClean("dashboard_seconds_short", "SECONDS");
         SetLimitButtonText = _localization.GetClean("set_limit_button", "Set limit");
         IncludePreviousUsageText = _localization.GetClean("keep_usage_checkbox", "Include previous usage");
+        IncludePreviousUsageTooltipText = _localization.GetClean("tooltip_rule_include_previous", "Checks how much time you've already spent in this app today and counts it toward the new timer right away, instead of starting from zero.");
         GroupsHeadingText = _localization.GetClean("groups_heading", "Application groups");
         NewGroupButtonText = _localization.GetClean("groups_new_btn", "+ New group");
         EmptyGroupsText = _localization.GetClean("groups_empty_text", "No application groups yet. Group apps together to track combined limits or schedule them as one.");
         ActiveLimitsHeadingText = _localization.GetClean("active_limits_title", "Active limits");
+        ExpiredLimitsHeadingText = _localization.GetClean("dashboard_expired_limits_title", "Expired limits");
+        ClearExpiredButtonText = _localization.GetClean("dashboard_clear_expired_btn", "Clear all");
         KeywordHintText = _localization.GetClean("dashboard_hint_edit_rules", "Edit limits, keyword rules & schedules from each row");
         EmptyStateText = _localization.GetClean("empty_state_text", "No application limits set yet. Choose an application above and click 'Set limit' to start monitoring.");
         ScheduleModeLabelText = _localization.GetClean("dashboard_schedule_mode_label", "Active schedule");
@@ -413,16 +422,52 @@ public sealed partial class DashboardViewModel : ObservableObject
             : _localization.FormatClean("group_count_plural", "{count} groups", ("count", groupsOrdered.Count));
         OnPropertyChanged(nameof(HasNoGroups));
 
-        // Active Limit rows (update in-place when IDs & titles match to avoid ItemsRepeater churn every 1s)
+        // Active Limit rows vs Expired Limit rows (update in-place when IDs & titles match to avoid UI churn every 1s)
         var orderedTimers = snapshot.Timers
             .OrderBy(t => t.TargetType == TimerTargetType.Group ? 0 : 1)
             .ThenBy(t => RuleEngineService.GetTimerLabel(t, snapshot.Groups), StringComparer.OrdinalIgnoreCase)
             .ThenBy(t => t.ScheduleType)
             .ToList();
 
-        var resolvedMeta = orderedTimers.Select(timer =>
+        var activeTimers = new List<AppTimer>(orderedTimers.Count);
+        var expiredTimers = new List<AppTimer>();
+        foreach (var timer in orderedTimers)
         {
-            var resolvedTitle = RuleEngineService.GetTimerLabel(timer, snapshot.Groups);
+            if (_scheduleEvaluator.IsTimerExpired(timer, today))
+            {
+                expiredTimers.Add(timer);
+            }
+            else
+            {
+                activeTimers.Add(timer);
+            }
+        }
+
+        SyncTimerRows(ActiveLimits, activeTimers, snapshot.Groups, snapshot.UsageSeconds, snapshot.KeywordRules, snapshot.BackgroundEnabled, snapshot.BlockedIds);
+        SyncTimerRows(ExpiredLimits, expiredTimers, snapshot.Groups, snapshot.UsageSeconds, snapshot.KeywordRules, snapshot.BackgroundEnabled, snapshot.BlockedIds);
+
+        AppsCountBadgeText = activeTimers.Count == 1
+            ? _localization.FormatClean("dashboard_apps_count_singular", "{count} rule", ("count", activeTimers.Count))
+            : _localization.FormatClean("dashboard_apps_count_plural", "{count} rules", ("count", activeTimers.Count));
+        ExpiredCountBadgeText = expiredTimers.Count == 1
+            ? _localization.FormatClean("dashboard_expired_count_singular", "{count} expired", ("count", expiredTimers.Count))
+            : _localization.FormatClean("dashboard_expired_count_plural", "{count} expired", ("count", expiredTimers.Count));
+        OnPropertyChanged(nameof(HasNoActiveLimits));
+        OnPropertyChanged(nameof(HasExpiredLimits));
+    }
+
+    private void SyncTimerRows(
+        ObservableCollection<ActiveLimitRowViewModel> targetCollection,
+        IReadOnlyList<AppTimer> sourceTimers,
+        IReadOnlyDictionary<string, AppGroup> groups,
+        IReadOnlyDictionary<string, double> usageSeconds,
+        IReadOnlyDictionary<string, KeywordRuleConfig> keywordRules,
+        IReadOnlyDictionary<string, bool> backgroundEnabled,
+        HashSet<string> blockedIds)
+    {
+        var resolvedMeta = sourceTimers.Select(timer =>
+        {
+            var resolvedTitle = RuleEngineService.GetTimerLabel(timer, groups);
             var cleanName = resolvedTitle.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
                 ? resolvedTitle[..^4]
                 : resolvedTitle;
@@ -430,25 +475,25 @@ public sealed partial class DashboardViewModel : ObservableObject
             return (timer, cleanName, initial);
         }).ToList();
 
-        var canReuseLimitRows = ActiveLimits.Count == resolvedMeta.Count &&
+        var canReuse = targetCollection.Count == resolvedMeta.Count &&
             resolvedMeta.Select((m, idx) =>
             {
-                var existing = ActiveLimits[idx];
+                var existing = targetCollection[idx];
                 return string.Equals(existing.TimerId, m.timer.Id, StringComparison.Ordinal) &&
                        string.Equals(existing.CleanTitle, m.cleanName, StringComparison.Ordinal) &&
                        existing.IsGroupTarget == (m.timer.TargetType == TimerTargetType.Group);
             }).All(x => x);
 
-        if (!canReuseLimitRows)
+        if (!canReuse)
         {
-            ActiveLimits.Clear();
+            targetCollection.Clear();
         }
 
         for (var index = 0; index < resolvedMeta.Count; index++)
         {
             var (timer, cleanName, initial) = resolvedMeta[index];
-            var row = canReuseLimitRows
-                ? ActiveLimits[index]
+            var row = canReuse
+                ? targetCollection[index]
                 : new ActiveLimitRowViewModel
                 {
                     TimerId = timer.Id,
@@ -458,23 +503,18 @@ public sealed partial class DashboardViewModel : ObservableObject
                     IsGroupTarget = timer.TargetType == TimerTargetType.Group
                 };
 
-            snapshot.UsageSeconds.TryGetValue(timer.Id, out var usedSec);
-            snapshot.KeywordRules.TryGetValue(timer.Id, out var kwRule);
-            snapshot.BackgroundEnabled.TryGetValue(timer.Id, out var bgEnabled);
-            var isBlockedForToday = snapshot.BlockedIds.Contains(timer.Id);
+            usageSeconds.TryGetValue(timer.Id, out var usedSec);
+            keywordRules.TryGetValue(timer.Id, out var kwRule);
+            backgroundEnabled.TryGetValue(timer.Id, out var bgEnabled);
+            var isBlockedForToday = blockedIds.Contains(timer.Id);
 
-            UpdateRowState(row, timer, index, usedSec, isBlockedForToday, kwRule, bgEnabled, snapshot.Groups);
+            UpdateRowState(row, timer, index, usedSec, isBlockedForToday, kwRule, bgEnabled, groups);
 
-            if (!canReuseLimitRows)
+            if (!canReuse)
             {
-                ActiveLimits.Add(row);
+                targetCollection.Add(row);
             }
         }
-
-        AppsCountBadgeText = orderedTimers.Count == 1
-            ? _localization.FormatClean("dashboard_apps_count_singular", "{count} rule", ("count", orderedTimers.Count))
-            : _localization.FormatClean("dashboard_apps_count_plural", "{count} rules", ("count", orderedTimers.Count));
-        OnPropertyChanged(nameof(HasNoActiveLimits));
     }
 
     private void UpdateRowState(
