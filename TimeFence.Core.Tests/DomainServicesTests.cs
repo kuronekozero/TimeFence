@@ -994,4 +994,167 @@ public sealed class DomainServicesTests
         Assert.False(matcher.ShouldTrackTimer(musicOnlyKw, "Video - Microsoft Edge", "https://www.youtube.com/watch?v=1"));
         Assert.True(matcher.ShouldTrackTimer(musicOnlyKw, "Song - Microsoft Edge", "https://music.youtube.com/watch?v=1"));
     }
+
+    [Fact]
+    public void Schedule_RespectsGroupMemberKeywordRulesAndReverseMatching_WithoutBlockingUnrelatedSites()
+    {
+        var matcher = new KeywordMatcherService();
+        var evaluator = new ScheduleEvaluatorService();
+        var engine = new RuleEngineService(matcher, evaluator);
+
+        var grp = new AppGroup
+        {
+            Id = "grp-study",
+            Name = "Study Block",
+            AppNames = new List<string> { "msedge.exe", "Steam.exe" },
+            MemberKeywordRules = new Dictionary<string, KeywordRuleConfig>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["msedge.exe"] = new KeywordRuleConfig
+                {
+                    Enabled = true,
+                    ReverseMatching = false,
+                    CaseSensitive = false,
+                    BlockMode = KeywordBlockMode.FullApp,
+                    Keywords = new List<string> { "youtube" }
+                }
+            }
+        };
+
+        var sched = new ScheduleBlock
+        {
+            Id = "sched-study",
+            GroupIds = new List<string> { grp.Id },
+            Date = new DateOnly(2026, 11, 29),
+            StartTime = new TimeOnly(9, 0),
+            EndTime = new TimeOnly(12, 0),
+            RuleMode = ScheduleRuleMode.FullBlock
+        };
+
+        var state = new PersistedAppState
+        {
+            Groups = { [grp.Id] = grp },
+            Schedules = { sched }
+        };
+
+        var activeAt = new DateTime(2026, 11, 29, 10, 0, 0);
+
+        // Unrestricted Steam.exe is whole-blocked, but keyword-filtered msedge.exe is NOT unconditionally whole-blocked
+        var unconditionalBlocked = evaluator.GetAppsBlockedAt(state.Schedules, activeAt, state.Groups);
+        Assert.Contains("Steam.exe", unconditionalBlocked);
+        Assert.DoesNotContain("msedge.exe", unconditionalBlocked);
+
+        // Opening GitHub in msedge.exe is allowed; Steam.exe is blocked
+        var edgeGitHub = new ActiveWindowSnapshotLite("msedge.exe", 10, "GitHub - Microsoft Edge", 101, "https://github.com");
+        var steamWin = new ActiveWindowSnapshotLite("Steam.exe", 20, "Steam", 201);
+        var dGitHub = engine.EvaluateEnforcement(state, activeAt, new[] { edgeGitHub, steamWin }, new HashSet<string>());
+        Assert.DoesNotContain("msedge.exe", dGitHub.CloseWholeProcessApps);
+        Assert.False(dGitHub.CloseSpecificWindowsByApp.ContainsKey("msedge.exe"));
+        Assert.Contains("Steam.exe", dGitHub.CloseWholeProcessApps);
+
+        // Opening YouTube Music in msedge.exe triggers enforcement
+        var edgeYouTube = new ActiveWindowSnapshotLite("msedge.exe", 10, "YouTube Music - Microsoft Edge", 102, "https://music.youtube.com");
+        var dYouTube = engine.EvaluateEnforcement(state, activeAt, new[] { edgeYouTube }, new HashSet<string>());
+        Assert.Contains("msedge.exe", dYouTube.CloseWholeProcessApps);
+
+        // ReverseMatching = true + KeywordOnly: allow ONLY YouTube, close only non-matching GitHub window (101)
+        grp.MemberKeywordRules["msedge.exe"].ReverseMatching = true;
+        grp.MemberKeywordRules["msedge.exe"].BlockMode = KeywordBlockMode.KeywordOnly;
+        var dReverse = engine.EvaluateEnforcement(state, activeAt, new[] { edgeGitHub, edgeYouTube }, new HashSet<string>());
+        Assert.DoesNotContain("msedge.exe", dReverse.CloseWholeProcessApps);
+        Assert.True(dReverse.CloseSpecificWindowsByApp.TryGetValue("msedge.exe", out var reverseHwnds));
+        Assert.Contains((nint)101, reverseHwnds);
+        Assert.DoesNotContain((nint)102, reverseHwnds);
+    }
+
+    [Fact]
+    public void Schedule_DirectAppKeywordRules_WorkAcrossFullBlockTimeLimitRecurringAndBackup()
+    {
+        var matcher = new KeywordMatcherService();
+        var evaluator = new ScheduleEvaluatorService();
+        var engine = new RuleEngineService(matcher, evaluator);
+
+        var rules = new Dictionary<string, KeywordRuleConfig>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["msedge.exe"] = new KeywordRuleConfig
+            {
+                Enabled = true,
+                ReverseMatching = false,
+                CaseSensitive = false,
+                BlockMode = KeywordBlockMode.KeywordOnly,
+                Keywords = new List<string> { "youtube.com", "youtube" }
+            }
+        };
+
+        var recurring = evaluator.CreateRecurringBlocks(
+            new[] { "msedge.exe", "Discord.exe" },
+            new DateOnly(2026, 11, 29),
+            new TimeOnly(14, 0),
+            new TimeOnly(16, 0),
+            repeatEveryDay: true,
+            repeatDays: Array.Empty<DayOfWeek>(),
+            horizonWeeks: 1,
+            ruleMode: ScheduleRuleMode.FullBlock,
+            appKeywordRules: rules);
+
+        Assert.Equal(7, recurring.Count);
+        Assert.True(recurring[0].AppKeywordRules.ContainsKey("msedge.exe"));
+        Assert.False(recurring[0].AppKeywordRules.ContainsKey("Discord.exe"));
+
+        var state = new PersistedAppState
+        {
+            Schedules = { recurring[0] }
+        };
+
+        var activeAt = new DateTime(2026, 11, 29, 15, 0, 0);
+        var edgeGitHub = new ActiveWindowSnapshotLite("msedge.exe", 10, "GitHub - Microsoft Edge", 101, "https://github.com");
+        var edgeYouTube = new ActiveWindowSnapshotLite("msedge.exe", 10, "YouTube - Microsoft Edge", 102, "https://www.youtube.com");
+        var discordWin = new ActiveWindowSnapshotLite("Discord.exe", 30, "Discord", 301);
+
+        // FullBlock: unrestricted Discord.exe is whole-closed; msedge.exe only closes YouTube HWND 102
+        var dFull = engine.EvaluateEnforcement(state, activeAt, new[] { edgeGitHub, edgeYouTube, discordWin }, new HashSet<string>());
+        Assert.Contains("Discord.exe", dFull.CloseWholeProcessApps);
+        Assert.DoesNotContain("msedge.exe", dFull.CloseWholeProcessApps);
+        Assert.True(dFull.CloseSpecificWindowsByApp.TryGetValue("msedge.exe", out var blockedEdge));
+        Assert.Contains((nint)102, blockedEdge);
+        Assert.DoesNotContain((nint)101, blockedEdge);
+
+        // TimeLimit schedule respects KeywordOnly once ScheduleLimitUsage reaches TimeLimitSeconds
+        var timedSched = new ScheduleBlock
+        {
+            Id = "sched-timed",
+            AppNames = new List<string> { "msedge.exe" },
+            Date = new DateOnly(2026, 11, 29),
+            StartTime = new TimeOnly(16, 30),
+            EndTime = new TimeOnly(18, 0),
+            RuleMode = ScheduleRuleMode.TimeLimit,
+            TimeLimitSeconds = 60,
+            AppKeywordRules = ScheduleEvaluatorService.CloneRulesForApps(rules, new[] { "msedge.exe" })
+        };
+        state.Schedules.Add(timedSched);
+        var usageKey = ScheduleEvaluatorService.BuildScheduleUsageKey(timedSched.Id, "msedge.exe");
+        state.ScheduleLimitUsage[usageKey] = new TimerUsageState { TotalSeconds = 65 };
+
+        var dTimed = engine.EvaluateEnforcement(
+            state,
+            new DateTime(2026, 11, 29, 17, 0, 0),
+            new[] { edgeGitHub, edgeYouTube },
+            new HashSet<string>());
+        Assert.DoesNotContain("msedge.exe", dTimed.CloseWholeProcessApps);
+        Assert.True(dTimed.CloseSpecificWindowsByApp.TryGetValue("msedge.exe", out var timedHwnds));
+        Assert.Contains((nint)102, timedHwnds);
+        Assert.DoesNotContain((nint)101, timedHwnds);
+
+        // ConfigBackup v2 roundtrip & inspection counts AppKeywordRules cleanly
+        var backup = new ConfigBackupService();
+        var json = backup.ExportJson(new AppSettings(), state, BackupSelection.All);
+        Assert.True(backup.TryInspectJson(json, out var inspection, out var err));
+        Assert.Null(err);
+        Assert.NotNull(inspection);
+        Assert.True(inspection!.RulesCount >= 2);
+        var (_, restored) = backup.ApplyImport(new AppSettings(), new PersistedAppState(), inspection.Package, BackupSelection.All, BackupImportMode.Replace);
+        Assert.True(restored.Schedules[0].AppKeywordRules.TryGetValue("msedge.exe", out var restoredRule));
+        Assert.True(restoredRule!.Enabled);
+        Assert.Contains("youtube.com", restoredRule.Keywords);
+    }
 }
+

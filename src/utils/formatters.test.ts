@@ -907,4 +907,256 @@ describe('ruleEngine: groups, reverse mode, and selective v2 backup', async () =
     assert.equal(matchesKeywords(urlKw, 'Saved Tab', 'https://music.youtube.com/watch?v=1'), true);
     assert.equal(matchesKeywords(urlKw, 'Repo', 'https://github.com/user/repo'), false);
   });
+
+  it('enforces group-member and direct app keyword rules on FullBlock, TimeLimit, and Reverse schedules, and preserves them in backups', async () => {
+    const {
+      evaluateEnforcement,
+      resolveScheduleTargetRules,
+      doesScheduleFullBlockMatchProcess,
+      buildSelectiveBackupPackage,
+      inspectConfigBackupPackage,
+      applySelectiveBackupImport,
+    } = await import('./ruleEngine.ts');
+
+    const state = createFallbackInitialState();
+    state.timers = {};
+    state.groups = {
+      'grp-study': {
+        id: 'grp-study',
+        name: 'Study Group',
+        app_names: ['msedge.exe', 'Steam.exe'],
+        member_rules: {
+          'msedge.exe': {
+            enabled: true,
+            keywords: ['youtube'],
+            case_sensitive: false,
+            block_mode: 'full_app',
+            reverse_keywords: false,
+          },
+        },
+        color: '#2563EB',
+        created_at_utc: '2026-11-29T00:00:00.000Z',
+      },
+    };
+    state.schedules = [
+      {
+        id: 'sched-group',
+        app_names: [],
+        group_ids: ['grp-study'],
+        date: '2026-11-29',
+        start_time: '09:00',
+        end_time: '12:00',
+        is_recurring: false,
+        rule_mode: 'full_block',
+      },
+    ];
+
+    // 1. Group member keyword rule in FullBlock schedule allows unrelated websites while blocking Steam.exe
+    const evalGitHub = evaluateEnforcement({
+      runningProcesses: {
+        'msedge.exe': { app: 'msedge.exe', windowTitle: 'GitHub - Microsoft Edge', isForeground: true },
+        'Steam.exe': { app: 'Steam.exe', windowTitle: 'Steam', isForeground: false },
+      },
+      state,
+      nowDate: new Date('2026-11-29T10:00:00'),
+      todayIso: '2026-11-29',
+      currentTimeStr: '10:00',
+    });
+    assert.equal(evalGitHub.blockedApps.has('msedge.exe'), false);
+    assert.equal(evalGitHub.blockedApps.has('Steam.exe'), true);
+
+    // 2. Group member keyword rule triggers when matching keyword appears in msedge.exe
+    const evalYouTube = evaluateEnforcement({
+      runningProcesses: {
+        'msedge.exe': { app: 'msedge.exe', windowTitle: 'YouTube Music - Microsoft Edge', isForeground: true },
+      },
+      state,
+      nowDate: new Date('2026-11-29T10:00:00'),
+      todayIso: '2026-11-29',
+      currentTimeStr: '10:00',
+    });
+    assert.equal(evalYouTube.blockedApps.has('msedge.exe'), true);
+
+    // 3. ReverseMatching on member rule (allow only YouTube, block everything else in msedge.exe)
+    state.groups['grp-study'].member_rules!['msedge.exe'].reverse_keywords = true;
+    const evalRevYouTube = evaluateEnforcement({
+      runningProcesses: {
+        'msedge.exe': { app: 'msedge.exe', windowTitle: 'YouTube Music - Microsoft Edge', isForeground: true },
+      },
+      state,
+      nowDate: new Date('2026-11-29T10:00:00'),
+      todayIso: '2026-11-29',
+      currentTimeStr: '10:00',
+    });
+    assert.equal(evalRevYouTube.blockedApps.has('msedge.exe'), false);
+    const evalRevGitHub = evaluateEnforcement({
+      runningProcesses: {
+        'msedge.exe': { app: 'msedge.exe', windowTitle: 'GitHub - Microsoft Edge', isForeground: true },
+      },
+      state,
+      nowDate: new Date('2026-11-29T10:00:00'),
+      todayIso: '2026-11-29',
+      currentTimeStr: '10:00',
+    });
+    assert.equal(evalRevGitHub.blockedApps.has('msedge.exe'), true);
+
+    // 4. Direct schedule app_keyword_rules (with mixed unrestricted Discord.exe)
+    state.schedules = [
+      {
+        id: 'sched-direct',
+        app_names: ['msedge.exe', 'Discord.exe'],
+        group_ids: [],
+        app_keyword_rules: {
+          'msedge.exe': {
+            enabled: true,
+            keywords: ['youtube'],
+            case_sensitive: false,
+            block_mode: 'keyword_only',
+            reverse_keywords: false,
+          },
+        },
+        date: '2026-11-29',
+        start_time: '13:00',
+        end_time: '15:00',
+        is_recurring: false,
+        rule_mode: 'full_block',
+      },
+      {
+        id: 'sched-timed',
+        app_names: ['chrome.exe'],
+        app_keyword_rules: {
+          'chrome.exe': {
+            enabled: true,
+            keywords: ['reddit'],
+            case_sensitive: false,
+            block_mode: 'keyword_only',
+            reverse_keywords: false,
+          },
+        },
+        date: '2026-11-29',
+        start_time: '15:30',
+        end_time: '17:00',
+        is_recurring: false,
+        rule_mode: 'time_limit',
+        time_limit_seconds: 60,
+      },
+      {
+        id: 'sched-reverse',
+        app_names: ['msedge.exe'],
+        app_keyword_rules: {
+          'msedge.exe': {
+            enabled: true,
+            keywords: ['wikipedia'],
+            case_sensitive: false,
+            block_mode: 'keyword_only',
+            reverse_keywords: false,
+          },
+        },
+        date: '2026-11-29',
+        start_time: '18:00',
+        end_time: '20:00',
+        is_recurring: false,
+        reverse_mode: true,
+      },
+    ];
+    state.scheduleLimitUsage = {
+      'sched-timed:chrome.exe': { date: '2026-11-29', seconds_used: 65 },
+    };
+
+    const resolvedDirect = resolveScheduleTargetRules(state.schedules[0], state.groups);
+    assert.equal(resolvedDirect.length, 2);
+    assert.equal(
+      doesScheduleFullBlockMatchProcess(resolvedDirect[0].keywordRule, {
+        app: 'msedge.exe',
+        windowTitle: 'GitHub',
+        isForeground: true,
+      }),
+      false
+    );
+
+    const evalDirect = evaluateEnforcement({
+      runningProcesses: {
+        'msedge.exe': { app: 'msedge.exe', windowTitle: 'GitHub - Microsoft Edge', isForeground: true },
+        'Discord.exe': { app: 'Discord.exe', windowTitle: 'Discord', isForeground: false },
+      },
+      state,
+      nowDate: new Date('2026-11-29T14:00:00'),
+      todayIso: '2026-11-29',
+      currentTimeStr: '14:00',
+    });
+    assert.equal(evalDirect.blockedApps.has('msedge.exe'), false);
+    assert.equal(evalDirect.blockedApps.has('Discord.exe'), true);
+
+    // TimeLimit schedule with KeywordOnly blocks reddit tab once exceeded, leaves wikipedia open
+    const evalTimedSafe = evaluateEnforcement({
+      runningProcesses: {
+        'chrome.exe': { app: 'chrome.exe', windowTitle: 'Wikipedia - Google Chrome', isForeground: true },
+      },
+      state,
+      nowDate: new Date('2026-11-29T16:00:00'),
+      todayIso: '2026-11-29',
+      currentTimeStr: '16:00',
+    });
+    assert.equal(evalTimedSafe.blockedApps.has('chrome.exe'), false);
+    const evalTimedBlocked = evaluateEnforcement({
+      runningProcesses: {
+        'chrome.exe': { app: 'chrome.exe', windowTitle: 'reddit.com - Google Chrome', isForeground: true },
+      },
+      state,
+      nowDate: new Date('2026-11-29T16:00:00'),
+      todayIso: '2026-11-29',
+      currentTimeStr: '16:00',
+    });
+    assert.equal(evalTimedBlocked.blockedApps.has('chrome.exe'), true);
+
+    // Reverse schedule allows wikipedia on msedge.exe, blocks youtube on msedge.exe
+    const evalRevSchedAllow = evaluateEnforcement({
+      runningProcesses: {
+        'msedge.exe': { app: 'msedge.exe', windowTitle: 'Wikipedia - Microsoft Edge', isForeground: true },
+      },
+      state,
+      nowDate: new Date('2026-11-29T19:00:00'),
+      todayIso: '2026-11-29',
+      currentTimeStr: '19:00',
+    });
+    assert.equal(evalRevSchedAllow.blockedApps.has('msedge.exe'), false);
+    const evalRevSchedDeny = evaluateEnforcement({
+      runningProcesses: {
+        'msedge.exe': { app: 'msedge.exe', windowTitle: 'YouTube - Microsoft Edge', isForeground: true },
+      },
+      state,
+      nowDate: new Date('2026-11-29T19:00:00'),
+      todayIso: '2026-11-29',
+      currentTimeStr: '19:00',
+    });
+    assert.equal(evalRevSchedDeny.blockedApps.has('msedge.exe'), true);
+
+    // Backup export / inspect / import preserves schedule app_keyword_rules
+    const pkg = buildSelectiveBackupPackage(state, {
+      includeSettings: true,
+      includeTimers: true,
+      includeGroups: true,
+      includeRules: true,
+      includeSchedules: true,
+      includeHistory: true,
+    });
+    const inspection = inspectConfigBackupPackage(JSON.stringify(pkg));
+    assert.ok(inspection);
+    assert.ok(inspection.ruleCount >= 4);
+    const imported = applySelectiveBackupImport(
+      createFallbackInitialState(),
+      inspection.packageData,
+      {
+        includeSettings: false,
+        includeTimers: false,
+        includeGroups: true,
+        includeRules: true,
+        includeSchedules: true,
+        includeHistory: false,
+      },
+      'replace'
+    );
+    assert.deepEqual(imported.schedules[0].app_keyword_rules?.['msedge.exe']?.keywords, ['youtube']);
+  });
 });
+

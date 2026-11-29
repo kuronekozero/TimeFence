@@ -309,17 +309,76 @@ public sealed class RuleEngineService
         var closeWholeApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var closeSpecificWindows = new Dictionary<string, HashSet<nint>>(StringComparer.OrdinalIgnoreCase);
 
-        // 1. Scheduled full-block windows
-        var scheduledBlocked = _scheduleEvaluator.GetAppsBlockedAt(state.Schedules, localNow, state.Groups);
-        foreach (var app in scheduledBlocked)
+        // 1. Scheduled full-block windows (supporting both whole-app targets and per-app / group-member keyword rules)
+        foreach (var sched in _scheduleEvaluator.GetActiveBlocksAt(state.Schedules, localNow))
         {
-            if (!_keywordMatcher.IsProtectedSelfProgram(app))
+            if (sched.RuleMode != ScheduleRuleMode.FullBlock)
             {
-                closeWholeApps.Add(app);
+                continue;
+            }
+
+            foreach (var target in _scheduleEvaluator.ResolveScheduleTargetRules(sched, state.Groups))
+            {
+                if (_keywordMatcher.IsProtectedSelfProgram(target.AppName)) continue;
+
+                if (!ScheduleEvaluatorService.HasActiveKeywords(target.KeywordRule))
+                {
+                    closeWholeApps.Add(target.AppName);
+                    continue;
+                }
+
+                var kwRule = target.KeywordRule!;
+                foreach (var w in allWindows.Where(win => string.Equals(win.ProcessName, target.AppName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    // On an immediate FullBlock schedule window, keyword matching ALWAYS gates enforcement first
+                    // (both normal matching and ReverseMatching), then BlockMode determines whether a match closes the whole app or just that window.
+                    if (_keywordMatcher.ShouldTrackTimer(kwRule, w.WindowTitle, w.ActiveUrl, additionalTargets: null))
+                    {
+                        if (kwRule.BlockMode == KeywordBlockMode.KeywordOnly)
+                        {
+                            AddSpecificWindow(closeSpecificWindows, w.ProcessName, w.Hwnd);
+                        }
+                        else
+                        {
+                            closeWholeApps.Add(target.AppName);
+                        }
+                    }
+                }
             }
         }
 
-        // 2. Exceeded time-limit schedules
+        // 2. Exceeded time-limit schedules (keyword-aware from persisted ScheduleLimitUsage plus direct overrides)
+        foreach (var sched in _scheduleEvaluator.GetActiveTimeLimitBlocksAt(state.Schedules, localNow))
+        {
+            foreach (var target in _scheduleEvaluator.ResolveScheduleTargetRules(sched, state.Groups))
+            {
+                if (_keywordMatcher.IsProtectedSelfProgram(target.AppName)) continue;
+
+                var key = ScheduleEvaluatorService.BuildScheduleUsageKey(sched.Id, target.AppName);
+                if (!state.ScheduleLimitUsage.TryGetValue(key, out var schedUsage) ||
+                    schedUsage.TotalSeconds < sched.TimeLimitSeconds)
+                {
+                    continue;
+                }
+
+                if (!ScheduleEvaluatorService.HasActiveKeywords(target.KeywordRule) ||
+                    target.KeywordRule!.BlockMode != KeywordBlockMode.KeywordOnly)
+                {
+                    closeWholeApps.Add(target.AppName);
+                }
+                else
+                {
+                    foreach (var w in allWindows.Where(win => string.Equals(win.ProcessName, target.AppName, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        if (_keywordMatcher.ShouldBlockApplicationNow(target.KeywordRule, w.WindowTitle, w.ActiveUrl, additionalTargets: null))
+                        {
+                            AddSpecificWindow(closeSpecificWindows, w.ProcessName, w.Hwnd);
+                        }
+                    }
+                }
+            }
+        }
+
         foreach (var app in scheduledLimitExceededApps)
         {
             if (!_keywordMatcher.IsProtectedSelfProgram(app))
@@ -372,12 +431,7 @@ public sealed class RuleEngineService
 
                         if (shouldBlockWin)
                         {
-                            if (!closeSpecificWindows.TryGetValue(w.ProcessName, out var hwnds))
-                            {
-                                hwnds = new HashSet<nint>();
-                                closeSpecificWindows[w.ProcessName] = hwnds;
-                            }
-                            hwnds.Add(w.Hwnd);
+                            AddSpecificWindow(closeSpecificWindows, w.ProcessName, w.Hwnd);
                         }
                     }
                 }
@@ -385,6 +439,19 @@ public sealed class RuleEngineService
         }
 
         return new EnforcementDecision(closeWholeApps, closeSpecificWindows);
+    }
+
+    private static void AddSpecificWindow(
+        Dictionary<string, HashSet<nint>> map,
+        string processName,
+        nint hwnd)
+    {
+        if (!map.TryGetValue(processName, out var hwnds))
+        {
+            hwnds = new HashSet<nint>();
+            map[processName] = hwnds;
+        }
+        hwnds.Add(hwnd);
     }
 
     public static bool RemoveGroupCleanly(PersistedAppState state, string groupId)

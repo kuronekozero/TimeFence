@@ -7,6 +7,7 @@ import {
   getMondayOfWeek,
   pickScheduleColor,
 } from '../utils/formatters';
+import { hasActiveKeywordFilter } from '../utils/ruleEngine';
 
 interface SchedulerViewProps {
   schedules: ScheduleEvent[];
@@ -232,14 +233,26 @@ export const SchedulerView: React.FC<SchedulerViewProps> = ({
                         ),
                         ...sched.app_names.map((a) => getDisplayAppTitle(a)),
                       ];
+                      const hasKeywordRules =
+                        Object.values(sched.app_keyword_rules || {}).some((r) =>
+                          hasActiveKeywordFilter(r)
+                        ) ||
+                        (sched.group_ids || []).some((gid) =>
+                          Object.values(groups?.[gid]?.member_rules || {}).some((r) =>
+                            hasActiveKeywordFilter(r)
+                          )
+                        );
                       const firstLabel = labels[0] || 'App';
                       const rawTitle =
                         labels.length > 1
                           ? `${firstLabel} (+${labels.length - 1})`
                           : firstLabel;
-                      const appText = sched.reverse_mode
-                        ? `${tClean('reverse_badge')}: ${rawTitle}`
+                      const titledWithKw = hasKeywordRules
+                        ? `${rawTitle} · kw`
                         : rawTitle;
+                      const appText = sched.reverse_mode
+                        ? `${tClean('reverse_badge')}: ${titledWithKw}`
+                        : titledWithKw;
                       const palette = sched.reverse_mode
                         ? { bg: '#D97706', hoverBg: '#B45309' }
                         : pickScheduleColor(sched.app_names, sched.color);

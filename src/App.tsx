@@ -46,18 +46,22 @@ import {
   hashPasswordSha256,
   isProtectedSelfApp,
   isTimerActiveOnDate,
+  matchesKeywords,
   pickScheduleColor,
+  shouldTimerBlockAppNow,
 } from './utils/formatters';
 import {
   applySelectiveBackupImport,
   buildSelectiveBackupPackage,
   calculatePreviousUsageSeconds,
+  doesScheduleFullBlockMatchProcess,
   evaluateEnforcement,
   getTimerTargetLabel,
+  hasActiveKeywordFilter,
   inspectConfigBackupPackage,
   normalizeAppKey,
   removeGroupCleanly,
-  resolveScheduleTargetApps,
+  resolveScheduleTargetRules,
   shouldIncrementTimerOnTick,
 } from './utils/ruleEngine';
 
@@ -404,8 +408,23 @@ export default function App() {
           sched.start_time <= currentTimeStr &&
           currentTimeStr < sched.end_time
         ) {
-          for (const a of resolveScheduleTargetApps(sched, state.groups)) {
-            activeFullSchedSet.add(a);
+          for (const target of resolveScheduleTargetRules(sched, state.groups)) {
+            if (isProtectedSelfApp(target.appName)) continue;
+            const targetNorm = normalizeAppKey(target.appName);
+            const runningKey = runningApps.find(
+              (r) => normalizeAppKey(r) === targetNorm
+            );
+            if (!hasActiveKeywordFilter(target.keywordRule)) {
+              activeFullSchedSet.add(runningKey || target.appName);
+            } else if (
+              runningKey &&
+              doesScheduleFullBlockMatchProcess(
+                target.keywordRule,
+                simulatedProcesses[runningKey]
+              )
+            ) {
+              activeFullSchedSet.add(runningKey);
+            }
           }
         }
       }
@@ -478,8 +497,11 @@ export default function App() {
         }
         nextDailyHistory[todayIso] = nextSnap;
 
-        // Scheduled time-limit blocks (apps & groups; non-reverse only)
+        // Scheduled time-limit blocks (apps & groups; keyword-aware; non-reverse only)
         const explicitlyBlockedApps = new Set<string>(activeFullSchedSet);
+        const fullBlockedNorms = new Set(
+          Array.from(activeFullSchedSet).map(normalizeAppKey)
+        );
         for (const sched of prev.schedules) {
           if (
             !sched.reverse_mode &&
@@ -489,28 +511,70 @@ export default function App() {
             sched.start_time <= currentTimeStr &&
             currentTimeStr < sched.end_time
           ) {
-            for (const appName of resolveScheduleTargetApps(sched, prev.groups)) {
-              if (!simulatedProcesses[appName]) continue;
-              const usageKey = `${sched.id}:${normalizeAppKey(appName)}`;
+            const groupedTargets = new Map<
+              string,
+              { appName: string; rules: (KeywordConfig | undefined)[] }
+            >();
+            for (const target of resolveScheduleTargetRules(sched, prev.groups)) {
+              const norm = normalizeAppKey(target.appName);
+              const existingGroup = groupedTargets.get(norm);
+              if (existingGroup) {
+                existingGroup.rules.push(target.keywordRule);
+              } else {
+                groupedTargets.set(norm, {
+                  appName: target.appName,
+                  rules: [target.keywordRule],
+                });
+              }
+            }
+
+            for (const [normApp, entry] of groupedTargets.entries()) {
+              const runningEntry = Object.entries(simulatedProcesses).find(
+                ([procKey]) => normalizeAppKey(procKey) === normApp
+              );
+              if (!runningEntry) continue;
+              const [runningAppKey, proc] = runningEntry;
+
+              const usageKey = `${sched.id}:${normApp}`;
               const cur =
                 nextSchedLimitUsage[usageKey]?.date === todayIso
                   ? nextSchedLimitUsage[usageKey].seconds_used
                   : 0;
-              const updated = activeFullSchedSet.has(appName) ? cur : cur + 1;
+              const matchesAnyRule = entry.rules.some(
+                (r) =>
+                  !hasActiveKeywordFilter(r) ||
+                  matchesKeywords(r, proc.windowTitle)
+              );
+              const limitSec = sched.time_limit_seconds || 0;
+              const updated =
+                !fullBlockedNorms.has(normApp) &&
+                matchesAnyRule &&
+                cur < limitSec
+                  ? cur + 1
+                  : cur;
+
               nextSchedLimitUsage[usageKey] = {
                 date: todayIso,
                 seconds_used: updated,
               };
-              if (updated >= (sched.time_limit_seconds || 0)) {
-                explicitlyBlockedApps.add(appName);
-                toCloseApps.add(appName);
-                pendingScheduledBlocks.push(appName);
-                newlyBlocked.push({
-                  timerId: usageKey,
-                  app: appName,
-                  limit: sched.time_limit_seconds || 0,
-                  reverse: false,
-                });
+
+              if (
+                updated >= limitSec &&
+                entry.rules.some((r) =>
+                  shouldTimerBlockAppNow(r, proc.windowTitle)
+                )
+              ) {
+                explicitlyBlockedApps.add(runningAppKey);
+                toCloseApps.add(runningAppKey);
+                pendingScheduledBlocks.push(runningAppKey);
+                if (cur < limitSec) {
+                  newlyBlocked.push({
+                    timerId: usageKey,
+                    app: runningAppKey,
+                    limit: limitSec,
+                    reverse: false,
+                  });
+                }
               }
             }
           }
@@ -1193,6 +1257,7 @@ export default function App() {
   const handleSaveSchedule = (payload: {
     appNames: string[];
     groupIds: string[];
+    appKeywordRules?: Record<string, KeywordConfig>;
     reverseMode: boolean;
     date: string;
     startTime: string;
@@ -1215,6 +1280,29 @@ export default function App() {
             : [firstGroupName || 'group']
         ).bg;
 
+    const cleanKeywordRulesForApps = (): Record<string, KeywordConfig> | undefined => {
+      if (!payload.appKeywordRules) return undefined;
+      const result: Record<string, KeywordConfig> = {};
+      for (const appName of payload.appNames) {
+        const norm = normalizeAppKey(appName);
+        const match = Object.entries(payload.appKeywordRules).find(
+          ([k]) => normalizeAppKey(k) === norm
+        )?.[1];
+        if (match && (match.enabled || (match.keywords && match.keywords.length > 0))) {
+          result[appName] = {
+            enabled: Boolean(match.enabled),
+            keywords: Array.from(
+              new Set((match.keywords || []).map((k) => k.trim()).filter(Boolean))
+            ),
+            case_sensitive: Boolean(match.case_sensitive),
+            block_mode: match.block_mode || 'full_app',
+            reverse_keywords: Boolean(match.reverse_keywords),
+          };
+        }
+      }
+      return Object.keys(result).length > 0 ? result : undefined;
+    };
+
     const labelSummary = [
       ...payload.groupIds.map((gid) => state.groups?.[gid]?.name || gid),
       ...payload.appNames,
@@ -1225,6 +1313,7 @@ export default function App() {
         ...payload.existingSchedule,
         app_names: payload.appNames,
         group_ids: payload.groupIds,
+        app_keyword_rules: cleanKeywordRulesForApps(),
         reverse_mode: payload.reverseMode,
         date: payload.date,
         start_time: payload.startTime,
@@ -1261,8 +1350,9 @@ export default function App() {
         if (targetDays.includes(pyWeekday)) {
           generated.push({
             id: `${groupId}-${offset}`,
-            app_names: payload.appNames,
-            group_ids: payload.groupIds,
+            app_names: [...payload.appNames],
+            group_ids: [...payload.groupIds],
+            app_keyword_rules: cleanKeywordRulesForApps(),
             reverse_mode: payload.reverseMode,
             date: formatIsoDate(d),
             start_time: payload.startTime,
@@ -1287,8 +1377,9 @@ export default function App() {
     } else {
       const newEvent: ScheduleEvent = {
         id: crypto.randomUUID ? crypto.randomUUID() : `sched-${Date.now()}`,
-        app_names: payload.appNames,
-        group_ids: payload.groupIds,
+        app_names: [...payload.appNames],
+        group_ids: [...payload.groupIds],
+        app_keyword_rules: cleanKeywordRulesForApps(),
         reverse_mode: payload.reverseMode,
         date: payload.date,
         start_time: payload.startTime,

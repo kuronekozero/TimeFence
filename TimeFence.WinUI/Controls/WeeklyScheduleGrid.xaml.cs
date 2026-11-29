@@ -90,9 +90,9 @@ public sealed partial class WeeklyScheduleGrid : UserControl
         var today = DateOnly.FromDateTime(DateTime.Now);
         var groupNames = groups is null
             ? string.Empty
-            : string.Join(";", groups.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => $"{k.Key}={k.Value.Name}"));
+            : string.Join(";", groups.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => $"{k.Key}={k.Value.Name}:{k.Value.MemberKeywordRules.Count(r => ScheduleEvaluatorService.HasActiveKeywords(r.Value))}"));
         var blockSig = string.Join(";", blocks.Select(b =>
-            $"{b.Id}|{b.Date:yyyy-MM-dd}|{b.StartTime:HH:mm}|{b.EndTime:HH:mm}|{b.ColorHex}|{(int)b.RuleMode}|{b.TimeLimitSeconds}|{string.Join(",", b.GroupIds)}|{string.Join(",", b.AppNames)}"));
+            $"{b.Id}|{b.Date:yyyy-MM-dd}|{b.StartTime:HH:mm}|{b.EndTime:HH:mm}|{b.ColorHex}|{(int)b.RuleMode}|{b.TimeLimitSeconds}|{string.Join(",", b.GroupIds)}|{string.Join(",", b.AppNames)}|{string.Join(",", (b.AppKeywordRules ?? new()).OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase).Select(kv => $"{kv.Key}:{kv.Value.Enabled}:{kv.Value.ReverseMatching}:{kv.Value.Keywords.Count}"))}"));
         return $"{weekStartMonday:yyyy-MM-dd}|{today:yyyy-MM-dd}|{isDarkMode}|{limitBadgeLabel}|{string.Join(",", dayCodes)}|{groupNames}|{blockSig}";
     }
 
@@ -237,12 +237,19 @@ public sealed partial class WeeklyScheduleGrid : UserControl
                         labelParts.Add(TrimExe(app));
                     }
 
+                    var hasKeywordRules = (block.AppKeywordRules?.Values.Any(ScheduleEvaluatorService.HasActiveKeywords) ?? false) ||
+                        (block.GroupIds.Any(gid => _groups is not null && _groups.TryGetValue(gid, out var grp) && grp.MemberKeywordRules.Values.Any(ScheduleEvaluatorService.HasActiveKeywords)));
+
                     var appSummary = labelParts.Count switch
                     {
                         0 => "Blocked",
                         1 => labelParts[0],
                         _ => $"{labelParts[0]} +{labelParts.Count - 1}"
                     };
+                    if (hasKeywordRules)
+                    {
+                        appSummary = $"{appSummary} · kw";
+                    }
 
                     var blockBtn = new Button
                     {

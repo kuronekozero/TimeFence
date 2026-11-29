@@ -1,10 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { AppGroup, ScheduleEvent, ScheduleRuleMode } from '../types';
+import type {
+  AppGroup,
+  KeywordConfig,
+  ScheduleEvent,
+  ScheduleRuleMode,
+} from '../types';
 import {
   getDisplayAppTitle,
   isProtectedSelfApp,
   normalizeTimeInput,
 } from '../utils/formatters';
+import { normalizeAppKey } from '../utils/ruleEngine';
 
 interface ScheduleEventModalProps {
   isOpen: boolean;
@@ -18,6 +24,7 @@ interface ScheduleEventModalProps {
   onSave: (payload: {
     appNames: string[];
     groupIds: string[];
+    appKeywordRules?: Record<string, KeywordConfig>;
     reverseMode: boolean;
     date: string;
     startTime: string;
@@ -48,6 +55,33 @@ const DAY_KEYS = [
   'day_sun',
 ];
 
+const DEFAULT_APP_RULE: KeywordConfig = {
+  enabled: false,
+  keywords: [],
+  case_sensitive: false,
+  block_mode: 'full_app',
+  reverse_keywords: false,
+};
+
+function findAppRule(
+  rules: Record<string, KeywordConfig>,
+  appName: string
+): KeywordConfig {
+  const targetNorm = normalizeAppKey(appName);
+  for (const [key, rule] of Object.entries(rules)) {
+    if (normalizeAppKey(key) === targetNorm && rule) {
+      return {
+        enabled: Boolean(rule.enabled),
+        keywords: [...(rule.keywords || [])],
+        case_sensitive: Boolean(rule.case_sensitive),
+        block_mode: rule.block_mode || 'full_app',
+        reverse_keywords: Boolean(rule.reverse_keywords),
+      };
+    }
+  }
+  return { ...DEFAULT_APP_RULE, keywords: [] };
+}
+
 export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
   isOpen,
   trackedApps,
@@ -63,6 +97,16 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
   tClean,
 }) => {
   const [selectedApps, setSelectedApps] = useState<string[]>([]);
+  const [appKeywordRules, setAppKeywordRules] = useState<
+    Record<string, KeywordConfig>
+  >({});
+  const [expandedApp, setExpandedApp] = useState<string | null>(null);
+  const [keywordInputs, setKeywordInputs] = useState<Record<string, string>>({});
+  const [duplicateNotices, setDuplicateNotices] = useState<Record<string, string>>(
+    {}
+  );
+  const [appToAdd, setAppToAdd] = useState<string>('');
+  const [customExe, setCustomExe] = useState<string>('');
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [groupToAdd, setGroupToAdd] = useState<string>('');
   const [reverseMode, setReverseMode] = useState(false);
@@ -86,20 +130,35 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
   ]);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const groupList = Object.values(groups).sort((a, b) => a.name.localeCompare(b.name));
+  const groupList = Object.values(groups).sort((a, b) =>
+    a.name.localeCompare(b.name)
+  );
 
   useEffect(() => {
     if (!isOpen) return;
     setShowDeleteConfirm(false);
     setGroupToAdd(groupList[0]?.id || '');
+    setAppToAdd(trackedApps[0] || '');
+    setCustomExe('');
+    setExpandedApp(null);
+    setKeywordInputs({});
+    setDuplicateNotices({});
+
     if (existingSchedule) {
-      setSelectedApps(
-        existingSchedule.app_names.length > 0
-          ? [...existingSchedule.app_names]
-          : (existingSchedule.group_ids?.length || 0) > 0
-            ? []
-            : [trackedApps[0] || '']
+      const initialApps = Array.from(
+        new Set(existingSchedule.app_names.map((a) => a.trim()).filter(Boolean))
       );
+      setSelectedApps(initialApps);
+
+      const initialRules: Record<string, KeywordConfig> = {};
+      for (const app of initialApps) {
+        const rule = findAppRule(existingSchedule.app_keyword_rules || {}, app);
+        if (rule.enabled || rule.keywords.length > 0) {
+          initialRules[app] = rule;
+        }
+      }
+      setAppKeywordRules(initialRules);
+
       setSelectedGroupIds([...(existingSchedule.group_ids || [])]);
       setReverseMode(Boolean(existingSchedule.reverse_mode));
       setDate(existingSchedule.date);
@@ -118,7 +177,8 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
       setRepeatEveryday(false);
       setRepeatDays([true, true, true, true, true, false, false]);
     } else {
-      setSelectedApps([trackedApps[0] || '']);
+      setSelectedApps(trackedApps[0] ? [trackedApps[0]] : []);
+      setAppKeywordRules({});
       setSelectedGroupIds([]);
       setReverseMode(false);
       setDate(prefilledDate || new Date().toISOString().slice(0, 10));
@@ -143,30 +203,94 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
 
   if (!isOpen) return null;
 
-  const allDropdownApps = Array.from(
-    new Set([...trackedApps, ...selectedApps.filter(Boolean)])
+  const candidateApps = Array.from(
+    new Set([...trackedApps, ...selectedApps].filter(Boolean))
   );
+
+  const updateAppRule = (
+    appName: string,
+    updater: (prev: KeywordConfig) => KeywordConfig
+  ) => {
+    setAppKeywordRules((prev) => {
+      const current = findAppRule(prev, appName);
+      const nextMap: Record<string, KeywordConfig> = {};
+      const targetNorm = normalizeAppKey(appName);
+      for (const [k, v] of Object.entries(prev)) {
+        if (normalizeAppKey(k) !== targetNorm) nextMap[k] = v;
+      }
+      nextMap[appName] = updater(current);
+      return nextMap;
+    });
+  };
+
+  const addAppTarget = (rawApp: string) => {
+    const cleaned = rawApp.trim();
+    if (!cleaned) return;
+    if (isProtectedSelfApp(cleaned)) {
+      onShowAlert(
+        tClean('error_title'),
+        tClean('error_cannot_block_self', { app_name: cleaned }),
+        'error'
+      );
+      return;
+    }
+    if (!selectedApps.some((a) => normalizeAppKey(a) === normalizeAppKey(cleaned))) {
+      setSelectedApps((prev) => [...prev, cleaned]);
+    }
+  };
+
+  const removeAppTarget = (appName: string) => {
+    const targetNorm = normalizeAppKey(appName);
+    setSelectedApps((prev) =>
+      prev.filter((a) => normalizeAppKey(a) !== targetNorm)
+    );
+    setAppKeywordRules((prev) => {
+      const next: Record<string, KeywordConfig> = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (normalizeAppKey(k) !== targetNorm) next[k] = v;
+      }
+      return next;
+    });
+    if (expandedApp && normalizeAppKey(expandedApp) === targetNorm) {
+      setExpandedApp(null);
+    }
+  };
+
+  const handleAddAppKeyword = (appName: string) => {
+    const raw = (keywordInputs[appName] || '').trim();
+    setDuplicateNotices((prev) => {
+      const next = { ...prev };
+      delete next[appName];
+      return next;
+    });
+    if (!raw) return;
+
+    const rule = findAppRule(appKeywordRules, appName);
+    const duplicate = rule.keywords.some((k) =>
+      rule.case_sensitive ? k === raw : k.toLowerCase() === raw.toLowerCase()
+    );
+    if (duplicate) {
+      setDuplicateNotices((prev) => ({
+        ...prev,
+        [appName]: tClean('keyword_dialog_duplicate_keyword_message', {
+          keyword: raw,
+        }),
+      }));
+      return;
+    }
+
+    updateAppRule(appName, (cur) => ({
+      ...cur,
+      enabled: true,
+      keywords: [...cur.keywords, raw],
+    }));
+    setKeywordInputs((prev) => ({ ...prev, [appName]: '' }));
+  };
 
   const handleBrowseFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (isProtectedSelfApp(file.name)) {
-        onShowAlert(
-          tClean('error_title'),
-          tClean('error_cannot_block_self', { app_name: file.name }),
-          'error'
-        );
-      } else {
-        setSelectedApps((prev) => {
-          const emptyIdx = prev.findIndex((a) => !a);
-          if (emptyIdx >= 0) {
-            const next = [...prev];
-            next[emptyIdx] = file.name;
-            return next;
-          }
-          return [...prev, file.name];
-        });
-      }
+      addAppTarget(file.name);
     }
     e.target.value = '';
   };
@@ -218,7 +342,9 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
       return;
     }
 
-    const effectiveRuleMode: ScheduleRuleMode = reverseMode ? 'full_block' : ruleMode;
+    const effectiveRuleMode: ScheduleRuleMode = reverseMode
+      ? 'full_block'
+      : ruleMode;
     let limitTotalSeconds = 0;
     if (effectiveRuleMode === 'time_limit') {
       if (
@@ -265,9 +391,19 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
       return;
     }
 
+    const cleanedRules: Record<string, KeywordConfig> = {};
+    for (const app of validApps) {
+      const rule = findAppRule(appKeywordRules, app);
+      if (rule.enabled || rule.keywords.length > 0) {
+        cleanedRules[app] = rule;
+      }
+    }
+
     onSave({
       appNames: validApps,
       groupIds: validGroupIds,
+      appKeywordRules:
+        Object.keys(cleanedRules).length > 0 ? cleanedRules : undefined,
       reverseMode,
       date,
       startTime: normStart,
@@ -283,7 +419,7 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#172033]/50 backdrop-blur-[2px] p-4">
-      <div className="w-full max-w-[820px] max-h-[90vh] bg-white dark:bg-[#1E293B] border border-[#D0D5DD] dark:border-[#334155] rounded-[12px] shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-[900px] max-h-[90vh] bg-white dark:bg-[#1E293B] border border-[#D0D5DD] dark:border-[#334155] rounded-[12px] shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 border-b border-[#E4E7EC] dark:border-[#334155] flex items-center justify-between shrink-0">
           <h2 className="text-[19px] font-bold text-[#182230] dark:text-[#F1F5F9]">
@@ -307,410 +443,648 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
           className="flex flex-col flex-1 min-h-0"
         >
           <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Left Box: APPLICATIONS & GROUPS */}
-            <div className="bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] p-4 space-y-2.5">
-              <div className="text-[11px] font-bold uppercase tracking-[0.6px] text-[#667085] dark:text-[#94A3B8]">
-                {tClean('scheduler_apps_and_groups')}
-              </div>
-
-              <div className="space-y-2 max-h-[110px] overflow-y-auto">
-                {selectedApps.map((appVal, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
-                    <select
-                      aria-label={`Scheduled application ${idx + 1}`}
-                      value={appVal}
-                      onChange={(e) => {
-                        const next = [...selectedApps];
-                        next[idx] = e.target.value;
-                        setSelectedApps(next);
-                      }}
-                      className="flex-1 h-9 px-3 rounded-[6px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[13px] font-medium text-[#344054] dark:text-[#F1F5F9] focus:outline-none focus:border-[#2563EB]"
-                    >
-                      <option value="">{tClean('dropdown_placeholder')}</option>
-                      {allDropdownApps.map((a) => (
-                        <option key={a} value={a}>
-                          {getDisplayAppTitle(a)} ({a})
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelectedApps((prev) =>
-                          prev.filter((_, i) => i !== idx)
-                        )
-                      }
-                      className="w-8 h-9 rounded-[6px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[#667085] dark:text-[#94A3B8] hover:text-[#D92D20] text-[13px] cursor-pointer"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              {selectedGroupIds.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {selectedGroupIds.map((gid) => {
-                    const grp = groups[gid];
-                    if (!grp) return null;
-                    return (
-                      <span
-                        key={gid}
-                        className="inline-flex items-center gap-1.5 px-2.5 h-6 rounded-full bg-[#F3E8FF] dark:bg-[#4C1D95]/60 text-[#7C3AED] dark:text-[#DDD6FE] text-[11px] font-semibold"
-                      >
-                        <span>
-                          [{tClean('group_badge')}] {grp.name}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSelectedGroupIds((prev) =>
-                              prev.filter((id) => id !== gid)
-                            )
-                          }
-                          className="hover:text-[#D92D20] cursor-pointer"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    );
-                  })}
+            <div className="grid grid-cols-1 md:grid-cols-[1.2fr_1fr] gap-4 items-start">
+              {/* Left Box: APPLICATIONS & GROUPS */}
+              <div className="bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] p-4 space-y-2.5">
+                <div className="text-[11px] font-bold uppercase tracking-[0.6px] text-[#667085] dark:text-[#94A3B8]">
+                  {tClean('scheduler_apps_and_groups')}
                 </div>
-              )}
 
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".exe,.app,.bin,.sh"
-                className="hidden"
-                onChange={handleBrowseFile}
-              />
-
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedApps((prev) => [...prev, trackedApps[0] || ''])
-                  }
-                  className="px-3 h-8 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#BFD3FF] dark:border-[#3B82F6]/50 hover:bg-[#EFF6FF] dark:hover:bg-[#1E3A8A]/40 text-[#2563EB] dark:text-[#60A5FA] font-semibold text-[12px] cursor-pointer"
-                >
-                  {tClean('scheduler_add_app')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="px-3 h-8 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] hover:bg-[#EEF2F6] dark:hover:bg-[#334155] text-[#667085] dark:text-[#CBD5E1] font-semibold text-[12px] cursor-pointer"
-                >
-                  {tClean('scheduler_browse_exe')}
-                </button>
-              </div>
-
-              {groupList.length > 0 && (
-                <div className="flex items-center gap-2 pt-1">
+                {/* App selector & Browse */}
+                <div className="flex flex-wrap items-center gap-2">
                   <select
-                    aria-label={tClean('group_label')}
-                    value={groupToAdd}
-                    onChange={(e) => setGroupToAdd(e.target.value)}
-                    className="flex-1 h-8 px-2.5 rounded-[7px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[12px] text-[#344054] dark:text-[#F1F5F9]"
+                    aria-label="Select application to add"
+                    value={appToAdd}
+                    onChange={(e) => setAppToAdd(e.target.value)}
+                    className="flex-1 min-w-[160px] h-9 px-3 rounded-[7px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[13px] font-medium text-[#344054] dark:text-[#F1F5F9] focus:outline-none focus:border-[#2563EB]"
                   >
-                    {groupList.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name} ({g.app_names.length})
+                    <option value="">{tClean('dropdown_placeholder')}</option>
+                    {candidateApps.map((a) => (
+                      <option key={a} value={a}>
+                        {getDisplayAppTitle(a)} ({a})
                       </option>
                     ))}
                   </select>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (groupToAdd && !selectedGroupIds.includes(groupToAdd)) {
-                        setSelectedGroupIds((prev) => [...prev, groupToAdd]);
-                      }
-                    }}
-                    className="px-3 h-8 rounded-[7px] bg-[#F3E8FF] dark:bg-[#4C1D95]/60 text-[#7C3AED] dark:text-[#DDD6FE] font-semibold text-[12px] cursor-pointer"
+                    onClick={() => addAppTarget(appToAdd)}
+                    className="px-3 h-9 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#BFD3FF] dark:border-[#3B82F6]/50 hover:bg-[#EFF6FF] dark:hover:bg-[#1E3A8A]/40 text-[#2563EB] dark:text-[#60A5FA] font-semibold text-[12px] cursor-pointer"
                   >
-                    {tClean('scheduler_add_group')}
+                    {tClean('scheduler_add_app')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="px-3 h-9 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] hover:bg-[#EEF2F6] dark:hover:bg-[#334155] text-[#667085] dark:text-[#CBD5E1] font-semibold text-[12px] cursor-pointer"
+                  >
+                    {tClean('scheduler_browse_exe')}
                   </button>
                 </div>
-              )}
-            </div>
 
-            {/* Right Box: DATE & TIME */}
-            <div className="bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="text-[11px] font-bold uppercase tracking-[0.6px] text-[#667085] dark:text-[#94A3B8]">
-                  {tClean('scheduler_date_time')}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStartTime('00:00');
-                    setEndTime('23:59');
-                  }}
-                  className="px-2.5 h-6 rounded-full bg-[#EFF6FF] dark:bg-[#1E3A8A]/60 text-[#2563EB] dark:text-[#93C5FD] text-[11px] font-semibold cursor-pointer"
-                >
-                  {tClean('scheduler_all_day_btn')}
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-[1.65fr_0.7fr_0.7fr] gap-2.5">
-                <div>
-                  <label className="block text-[12px] font-semibold text-[#667085] dark:text-[#94A3B8] mb-1">
-                    {tClean('scheduler_date_label')}
-                  </label>
+                {/* Custom executable input */}
+                <div className="flex gap-2">
                   <input
-                    aria-label={tClean('scheduler_date_label')}
-                    type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    required
-                    className="w-full h-9 px-2.5 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[13px] font-medium text-[#344054] dark:text-[#F1F5F9] focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[12px] font-semibold text-[#667085] dark:text-[#94A3B8] mb-1">
-                    {tClean('scheduler_start_label')}
-                  </label>
-                  <input
-                    aria-label={tClean('scheduler_start_label')}
                     type="text"
-                    value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
-                    placeholder="18:00"
-                    className="w-full h-9 px-2.5 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[13px] font-medium text-[#344054] dark:text-[#F1F5F9] focus:outline-none focus:border-[#2563EB]"
+                    aria-label="Custom executable name"
+                    value={customExe}
+                    onChange={(e) => setCustomExe(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addAppTarget(customExe);
+                        setCustomExe('');
+                      }
+                    }}
+                    placeholder="e.g. msedge.exe"
+                    className="flex-1 h-8 px-3 rounded-[7px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[12px] text-[#182230] dark:text-[#F1F5F9] focus:outline-none focus:border-[#2563EB]"
                   />
-                </div>
-                <div>
-                  <label className="block text-[12px] font-semibold text-[#667085] dark:text-[#94A3B8] mb-1">
-                    {tClean('scheduler_end_label')}
-                  </label>
-                  <input
-                    aria-label={tClean('scheduler_end_label')}
-                    type="text"
-                    value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
-                    placeholder="20:00"
-                    className="w-full h-9 px-2.5 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[13px] font-medium text-[#344054] dark:text-[#F1F5F9] focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Rule Type: Full block vs Time limit */}
-          <div className="bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] p-4 space-y-3">
-            {!reverseMode && (
-              <>
-                <div className="text-[11px] font-bold uppercase tracking-[0.6px] text-[#667085] dark:text-[#94A3B8]">
-                  {tClean('scheduler_rule_mode_label')}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      addAppTarget(customExe);
+                      setCustomExe('');
+                    }}
+                    className="px-3 h-8 rounded-[7px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] hover:bg-[#EEF2F6] dark:hover:bg-[#334155] text-[#344054] dark:text-[#E2E8F0] font-semibold text-[12px] cursor-pointer"
+                  >
+                    + .exe
+                  </button>
                 </div>
 
-                <div className="flex flex-wrap gap-3">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="scheduleRuleMode"
-                      checked={ruleMode === 'full_block'}
-                      onChange={() => setRuleMode('full_block')}
-                      className="w-4 h-4 accent-[#2563EB] cursor-pointer"
-                    />
-                    <span className="text-[13px] font-medium text-[#344054] dark:text-[#E2E8F0]">
-                      {tClean('scheduler_mode_full_block')}
-                    </span>
-                  </label>
-
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="scheduleRuleMode"
-                      checked={ruleMode === 'time_limit'}
-                      onChange={() => setRuleMode('time_limit')}
-                      className="w-4 h-4 accent-[#2563EB] cursor-pointer"
-                    />
-                    <span className="text-[13px] font-medium text-[#344054] dark:text-[#E2E8F0]">
-                      {tClean('scheduler_mode_time_limit')}
-                    </span>
-                  </label>
-                </div>
-
-                {ruleMode === 'time_limit' && (
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <span className="text-[12px] font-semibold text-[#667085] dark:text-[#94A3B8]">
-                      {tClean('scheduler_time_limit_label')}:
-                    </span>
-                    <div className="flex items-center gap-1.5 bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[8px] px-3 h-9">
-                      <input
-                        aria-label="Scheduled limit hours"
-                        type="text"
-                        inputMode="numeric"
-                        value={limitHours}
-                        onChange={(e) => setLimitHours(e.target.value)}
-                        className="w-8 bg-transparent text-center text-[14px] font-bold text-[#182230] dark:text-[#F1F5F9] focus:outline-none"
-                      />
-                      <span className="text-[#98A2B3]">:</span>
-                      <input
-                        aria-label="Scheduled limit minutes"
-                        type="text"
-                        inputMode="numeric"
-                        value={limitMinutes}
-                        onChange={(e) => setLimitMinutes(e.target.value)}
-                        className="w-8 bg-transparent text-center text-[14px] font-bold text-[#182230] dark:text-[#F1F5F9] focus:outline-none"
-                      />
-                      <span className="text-[#98A2B3]">:</span>
-                      <input
-                        aria-label="Scheduled limit seconds"
-                        type="text"
-                        inputMode="numeric"
-                        value={limitSeconds}
-                        onChange={(e) => setLimitSeconds(e.target.value)}
-                        className="w-8 bg-transparent text-center text-[14px] font-bold text-[#182230] dark:text-[#F1F5F9] focus:outline-none"
-                      />
-                    </div>
+                {/* Group selector */}
+                {groupList.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label={tClean('group_label')}
+                      value={groupToAdd}
+                      onChange={(e) => setGroupToAdd(e.target.value)}
+                      className="flex-1 h-8 px-2.5 rounded-[7px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[12px] text-[#344054] dark:text-[#F1F5F9]"
+                    >
+                      {groupList.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name} ({g.app_names.length})
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (groupToAdd && !selectedGroupIds.includes(groupToAdd)) {
+                          setSelectedGroupIds((prev) => [...prev, groupToAdd]);
+                        }
+                      }}
+                      className="px-3 h-8 rounded-[7px] bg-[#F3E8FF] dark:bg-[#4C1D95]/60 text-[#7C3AED] dark:text-[#DDD6FE] font-semibold text-[12px] cursor-pointer"
+                    >
+                      {tClean('scheduler_add_group')}
+                    </button>
                   </div>
                 )}
-              </>
-            )}
 
-            <div
-              className={`${!reverseMode ? 'pt-2.5 mt-2 border-t border-[#E4E7EC] dark:border-[#334155]' : ''} ${
-                reverseMode ? 'bg-[#FFFBEB] dark:bg-[#451A03]/45 p-2.5 rounded-[7px]' : ''
-              }`}
-            >
-              <label className="flex items-start gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={reverseMode}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setReverseMode(checked);
-                    if (checked) {
-                      setRuleMode('full_block');
-                    }
-                  }}
-                  className="w-4 h-4 mt-0.5 rounded accent-[#D97706] cursor-pointer"
-                />
-                <div>
-                  <div className="text-[12.5px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
-                    {tClean('scheduler_reverse_check')}
-                  </div>
-                  <div className="text-[11px] text-[#667085] dark:text-[#94A3B8]">
-                    {tClean('scheduler_reverse_hint')}
-                  </div>
-                </div>
-              </label>
-            </div>
-          </div>
+                {/* Selected Apps with Expandable Keyword Filtering */}
+                {selectedApps.length > 0 && (
+                  <div className="space-y-2 max-h-[260px] overflow-y-auto pr-0.5 pt-0.5">
+                    {selectedApps.map((appName) => {
+                      const rule = findAppRule(appKeywordRules, appName);
+                      const isExpanded =
+                        expandedApp !== null &&
+                        normalizeAppKey(expandedApp) === normalizeAppKey(appName);
+                      const activeKwCount =
+                        rule.enabled && rule.keywords.length > 0
+                          ? rule.keywords.length
+                          : 0;
+                      const dupNotice = duplicateNotices[appName];
 
-          {/* Repeat Controls */}
-          {!existingSchedule && (
-            <div className="space-y-3 pt-1">
-              <div className="flex flex-wrap items-center gap-6">
-                <label className="flex items-center gap-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={isRecurring}
-                    onChange={(e) => setIsRecurring(e.target.checked)}
-                    className="w-[18px] h-[18px] rounded accent-[#2563EB] cursor-pointer"
-                  />
-                  <span className="text-[13px] text-[#344054] dark:text-[#E2E8F0]">
-                    {tClean('scheduler_repeat_block')}
-                  </span>
-                </label>
-
-                {isRecurring && (
-                  <label className="flex items-center gap-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={repeatEveryday}
-                      onChange={(e) => setRepeatEveryday(e.target.checked)}
-                      className="w-[18px] h-[18px] rounded accent-[#2563EB] cursor-pointer"
-                    />
-                    <span className="text-[12px] text-[#344054] dark:text-[#CBD5E1]">
-                      {tClean('scheduler_every_day')}
-                    </span>
-                  </label>
-                )}
-              </div>
-
-              {isRecurring && !repeatEveryday && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="text-[12px] font-semibold text-[#667085] dark:text-[#94A3B8]">
-                    {tClean('scheduler_repeat_on')}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    {DAY_KEYS.map((key, idx) => {
-                      const active = repeatDays[idx];
                       return (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => {
-                            const next = [...repeatDays];
-                            next[idx] = !next[idx];
-                            setRepeatDays(next);
-                          }}
-                          className={`px-2.5 h-[30px] rounded-[7px] text-[12px] font-semibold border transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-[#2563EB] border-[#2563EB] text-white'
-                              : 'bg-white dark:bg-[#0F172A] border-[#E4E7EC] dark:border-[#334155] text-[#667085] dark:text-[#94A3B8] hover:bg-[#F8FAFC] dark:hover:bg-[#334155]'
-                          }`}
+                        <div
+                          key={appName}
+                          className="rounded-[9px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] px-3 py-2.5"
                         >
-                          {tClean(key)}
-                        </button>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-[13px] font-semibold text-[#182230] dark:text-[#F1F5F9] truncate">
+                                {appName}
+                              </span>
+                              {activeKwCount > 0 && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#ECFDF3] dark:bg-[#064E3B] text-[#16865C] dark:text-[#34D399] text-[11px] font-semibold shrink-0">
+                                  {tClean('group_member_rule_summary', {
+                                    count: activeKwCount,
+                                  })}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                aria-expanded={isExpanded}
+                                aria-label={`${tClean('group_member_keywords_btn')} ${appName}`}
+                                onClick={() =>
+                                  setExpandedApp(isExpanded ? null : appName)
+                                }
+                                className={`px-2.5 h-7 rounded-[6px] text-[11px] font-semibold border cursor-pointer transition-colors ${
+                                  isExpanded || rule.enabled
+                                    ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/50 border-[#BFD3FF] dark:border-[#3B82F6]/50 text-[#2563EB] dark:text-[#93C5FD]'
+                                    : 'bg-[#F8FAFC] dark:bg-[#0F172A] border-[#E4E7EC] dark:border-[#334155] text-[#344054] dark:text-[#CBD5E1]'
+                                }`}
+                              >
+                                {tClean('group_member_keywords_btn')}
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Remove ${appName} from schedule`}
+                                onClick={() => removeAppTarget(appName)}
+                                className="w-7 h-7 rounded-[6px] text-[#667085] hover:text-[#D92D20] hover:bg-[#FEF3F2] dark:hover:bg-[#450A0A] text-[15px] font-bold cursor-pointer"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          </div>
+
+                          {isExpanded && (
+                            <div className="mt-2.5 pt-2.5 border-t border-[#E4E7EC] dark:border-[#334155] space-y-2.5">
+                              <label className="inline-flex items-center gap-2 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={rule.enabled}
+                                  onChange={(e) =>
+                                    updateAppRule(appName, (cur) => ({
+                                      ...cur,
+                                      enabled: e.target.checked,
+                                    }))
+                                  }
+                                  className="w-4 h-4 rounded accent-[#2563EB] cursor-pointer"
+                                />
+                                <span className="text-[12px] font-medium text-[#344054] dark:text-[#E2E8F0]">
+                                  {tClean('keyword_modal_enable')}
+                                </span>
+                              </label>
+
+                              <div className="flex gap-2">
+                                <input
+                                  type="text"
+                                  aria-label={`${appName} keyword input`}
+                                  value={keywordInputs[appName] || ''}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setKeywordInputs((prev) => ({
+                                      ...prev,
+                                      [appName]: val,
+                                    }));
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      handleAddAppKeyword(appName);
+                                    }
+                                  }}
+                                  placeholder={tClean('keyword_modal_placeholder')}
+                                  className="flex-1 h-8 px-2.5 rounded-[7px] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] text-[12px] text-[#182230] dark:text-[#F1F5F9] focus:outline-none focus:border-[#2563EB]"
+                                />
+                                <button
+                                  type="button"
+                                  aria-label={`Add keyword for ${appName}`}
+                                  onClick={() => handleAddAppKeyword(appName)}
+                                  className="px-3 h-8 rounded-[7px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[12px] font-semibold shrink-0 cursor-pointer"
+                                >
+                                  {tClean('keyword_modal_add')}
+                                </button>
+                              </div>
+
+                              {dupNotice && (
+                                <div className="text-[11px] font-medium text-[#D92D20]">
+                                  {dupNotice}
+                                </div>
+                              )}
+
+                              {rule.keywords.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {rule.keywords.map((kw, idx) => (
+                                    <span
+                                      key={`${kw}-${idx}`}
+                                      className="inline-flex items-center gap-1.5 px-2.5 h-6 rounded-full bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] text-[11px] font-medium text-[#344054] dark:text-[#E2E8F0]"
+                                    >
+                                      <span>{kw}</span>
+                                      <button
+                                        type="button"
+                                        aria-label={`Remove ${kw} from ${appName}`}
+                                        onClick={() =>
+                                          updateAppRule(appName, (cur) => ({
+                                            ...cur,
+                                            keywords: cur.keywords.filter(
+                                              (_, i) => i !== idx
+                                            ),
+                                          }))
+                                        }
+                                        className="text-[#667085] hover:text-[#D92D20] cursor-pointer"
+                                      >
+                                        ×
+                                      </button>
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+
+                              <div className="flex flex-wrap items-center gap-4 text-[11px]">
+                                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(rule.reverse_keywords)}
+                                    onChange={(e) =>
+                                      updateAppRule(appName, (cur) => ({
+                                        ...cur,
+                                        reverse_keywords: e.target.checked,
+                                      }))
+                                    }
+                                    className="w-3.5 h-3.5 rounded accent-[#2563EB]"
+                                  />
+                                  <span className="text-[#344054] dark:text-[#CBD5E1]">
+                                    {tClean('keyword_modal_reverse')}
+                                  </span>
+                                </label>
+                                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={rule.case_sensitive}
+                                    onChange={(e) =>
+                                      updateAppRule(appName, (cur) => ({
+                                        ...cur,
+                                        case_sensitive: e.target.checked,
+                                      }))
+                                    }
+                                    className="w-3.5 h-3.5 rounded accent-[#2563EB]"
+                                  />
+                                  <span className="text-[#344054] dark:text-[#CBD5E1]">
+                                    {tClean('keyword_modal_case_sensitive')}
+                                  </span>
+                                </label>
+                              </div>
+
+                              <div className="flex flex-wrap gap-4 text-[11px]">
+                                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                                  <input
+                                    type="radio"
+                                    name={`schedAppBlockMode-${normalizeAppKey(appName)}`}
+                                    checked={rule.block_mode === 'full_app'}
+                                    onChange={() =>
+                                      updateAppRule(appName, (cur) => ({
+                                        ...cur,
+                                        block_mode: 'full_app',
+                                      }))
+                                    }
+                                    className="w-3.5 h-3.5 accent-[#2563EB]"
+                                  />
+                                  <span className="text-[#344054] dark:text-[#CBD5E1]">
+                                    {tClean('keyword_modal_block_all')}
+                                  </span>
+                                </label>
+                                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                                  <input
+                                    type="radio"
+                                    name={`schedAppBlockMode-${normalizeAppKey(appName)}`}
+                                    checked={rule.block_mode === 'keyword_only'}
+                                    onChange={() =>
+                                      updateAppRule(appName, (cur) => ({
+                                        ...cur,
+                                        block_mode: 'keyword_only',
+                                      }))
+                                    }
+                                    className="w-3.5 h-3.5 accent-[#2563EB]"
+                                  />
+                                  <span className="text-[#344054] dark:text-[#CBD5E1]">
+                                    {tClean('keyword_modal_block_kw')}
+                                  </span>
+                                </label>
+                              </div>
+                            </div>
+                          )}
+                        </div>
                       );
                     })}
                   </div>
-                </div>
-              )}
-            </div>
-          )}
+                )}
 
-          {/* Delete Confirmation Banner */}
-          {existingSchedule && showDeleteConfirm && (
-            <div className="bg-[#FEF3F2] dark:bg-[#450A0A] border border-[#FECACA] dark:border-[#7F1D1D] rounded-[9px] p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="text-[13px] font-medium text-[#182230] dark:text-[#FECACA]">
-                {existingSchedule.is_recurring
-                  ? tClean('delete_recurring_prompt')
-                  : tClean('confirm_delete_prompt')}
+                {selectedGroupIds.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {selectedGroupIds.map((gid) => {
+                      const grp = groups[gid];
+                      if (!grp) return null;
+                      return (
+                        <span
+                          key={gid}
+                          className="inline-flex items-center gap-1.5 px-2.5 h-6 rounded-full bg-[#F3E8FF] dark:bg-[#4C1D95]/60 text-[#7C3AED] dark:text-[#DDD6FE] text-[11px] font-semibold"
+                        >
+                          <span>
+                            [{tClean('group_badge')}] {grp.name}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedGroupIds((prev) =>
+                                prev.filter((id) => id !== gid)
+                              )
+                            }
+                            className="hover:text-[#D92D20] cursor-pointer"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {selectedApps.length === 0 && selectedGroupIds.length === 0 && (
+                  <div className="py-3 px-3 rounded-[8px] bg-white dark:bg-[#1E293B] border border-dashed border-[#D0D5DD] dark:border-[#334155] text-center text-[12px] text-[#667085] dark:text-[#94A3B8]">
+                    {tClean('select_one_app_error')}
+                  </div>
+                )}
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".exe,.app,.bin,.sh"
+                  className="hidden"
+                  onChange={handleBrowseFile}
+                />
               </div>
-              <div className="flex items-center gap-2">
-                {existingSchedule.is_recurring ? (
-                  <>
+
+              {/* Right Column: DATE & TIME + RULE TYPE */}
+              <div className="space-y-4">
+              {/* DATE & TIME */}
+              <div className="bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.6px] text-[#667085] dark:text-[#94A3B8]">
+                    {tClean('scheduler_date_time')}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStartTime('00:00');
+                      setEndTime('23:59');
+                    }}
+                    className="px-2.5 h-6 rounded-full bg-[#EFF6FF] dark:bg-[#1E3A8A]/60 text-[#2563EB] dark:text-[#93C5FD] text-[11px] font-semibold cursor-pointer"
+                  >
+                    {tClean('scheduler_all_day_btn')}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-[1.65fr_0.7fr_0.7fr] gap-2.5">
+                  <div>
+                    <label className="block text-[12px] font-semibold text-[#667085] dark:text-[#94A3B8] mb-1">
+                      {tClean('scheduler_date_label')}
+                    </label>
+                    <input
+                      aria-label={tClean('scheduler_date_label')}
+                      type="date"
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      required
+                      className="w-full h-9 px-2.5 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[13px] font-medium text-[#344054] dark:text-[#F1F5F9] focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[12px] font-semibold text-[#667085] dark:text-[#94A3B8] mb-1">
+                      {tClean('scheduler_start_label')}
+                    </label>
+                    <input
+                      aria-label={tClean('scheduler_start_label')}
+                      type="text"
+                      value={startTime}
+                      onChange={(e) => setStartTime(e.target.value)}
+                      placeholder="18:00"
+                      className="w-full h-9 px-2.5 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[13px] font-medium text-[#344054] dark:text-[#F1F5F9] focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[12px] font-semibold text-[#667085] dark:text-[#94A3B8] mb-1">
+                      {tClean('scheduler_end_label')}
+                    </label>
+                    <input
+                      aria-label={tClean('scheduler_end_label')}
+                      type="text"
+                      value={endTime}
+                      onChange={(e) => setEndTime(e.target.value)}
+                      placeholder="20:00"
+                      className="w-full h-9 px-2.5 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[13px] font-medium text-[#344054] dark:text-[#F1F5F9] focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+            {/* Rule Type: Full block vs Time limit */}
+            <div className="bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] rounded-[9px] p-4 space-y-3">
+              {!reverseMode && (
+                <>
+                  <div className="text-[11px] font-bold uppercase tracking-[0.6px] text-[#667085] dark:text-[#94A3B8]">
+                    {tClean('scheduler_rule_mode_label')}
+                  </div>
+
+                  <div className="flex flex-wrap gap-3">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="scheduleRuleMode"
+                        checked={ruleMode === 'full_block'}
+                        onChange={() => setRuleMode('full_block')}
+                        className="w-4 h-4 accent-[#2563EB] cursor-pointer"
+                      />
+                      <span className="text-[13px] font-medium text-[#344054] dark:text-[#E2E8F0]">
+                        {tClean('scheduler_mode_full_block')}
+                      </span>
+                    </label>
+
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="scheduleRuleMode"
+                        checked={ruleMode === 'time_limit'}
+                        onChange={() => setRuleMode('time_limit')}
+                        className="w-4 h-4 accent-[#2563EB] cursor-pointer"
+                      />
+                      <span className="text-[13px] font-medium text-[#344054] dark:text-[#E2E8F0]">
+                        {tClean('scheduler_mode_time_limit')}
+                      </span>
+                    </label>
+                  </div>
+
+                  {ruleMode === 'time_limit' && (
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <span className="text-[12px] font-semibold text-[#667085] dark:text-[#94A3B8]">
+                        {tClean('scheduler_time_limit_label')}:
+                      </span>
+                      <div className="flex items-center gap-1.5 bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] rounded-[8px] px-3 h-9">
+                        <input
+                          aria-label="Scheduled limit hours"
+                          type="text"
+                          inputMode="numeric"
+                          value={limitHours}
+                          onChange={(e) => setLimitHours(e.target.value)}
+                          className="w-8 bg-transparent text-center text-[14px] font-bold text-[#182230] dark:text-[#F1F5F9] focus:outline-none"
+                        />
+                        <span className="text-[#98A2B3]">:</span>
+                        <input
+                          aria-label="Scheduled limit minutes"
+                          type="text"
+                          inputMode="numeric"
+                          value={limitMinutes}
+                          onChange={(e) => setLimitMinutes(e.target.value)}
+                          className="w-8 bg-transparent text-center text-[14px] font-bold text-[#182230] dark:text-[#F1F5F9] focus:outline-none"
+                        />
+                        <span className="text-[#98A2B3]">:</span>
+                        <input
+                          aria-label="Scheduled limit seconds"
+                          type="text"
+                          inputMode="numeric"
+                          value={limitSeconds}
+                          onChange={(e) => setLimitSeconds(e.target.value)}
+                          className="w-8 bg-transparent text-center text-[14px] font-bold text-[#182230] dark:text-[#F1F5F9] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+
+              <div
+                className={`${!reverseMode ? 'pt-2.5 mt-2 border-t border-[#E4E7EC] dark:border-[#334155]' : ''} ${
+                  reverseMode ? 'bg-[#FFFBEB] dark:bg-[#451A03]/45 p-2.5 rounded-[7px]' : ''
+                }`}
+              >
+                <label className="flex items-start gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={reverseMode}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setReverseMode(checked);
+                      if (checked) {
+                        setRuleMode('full_block');
+                      }
+                    }}
+                    className="w-4 h-4 mt-0.5 rounded accent-[#D97706] cursor-pointer"
+                  />
+                  <div>
+                    <div className="text-[12.5px] font-semibold text-[#182230] dark:text-[#F1F5F9]">
+                      {tClean('scheduler_reverse_check')}
+                    </div>
+                    <div className="text-[11px] text-[#667085] dark:text-[#94A3B8]">
+                      {tClean('scheduler_reverse_hint')}
+                    </div>
+                  </div>
+                </label>
+              </div>
+            </div>
+              </div>
+            </div>
+
+            {/* Repeat Controls */}
+            {!existingSchedule && (
+              <div className="space-y-3 pt-1">
+                <div className="flex flex-wrap items-center gap-6">
+                  <label className="flex items-center gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isRecurring}
+                      onChange={(e) => setIsRecurring(e.target.checked)}
+                      className="w-[18px] h-[18px] rounded accent-[#2563EB] cursor-pointer"
+                    />
+                    <span className="text-[13px] text-[#344054] dark:text-[#E2E8F0]">
+                      {tClean('scheduler_repeat_block')}
+                    </span>
+                  </label>
+
+                  {isRecurring && (
+                    <label className="flex items-center gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={repeatEveryday}
+                        onChange={(e) => setRepeatEveryday(e.target.checked)}
+                        className="w-[18px] h-[18px] rounded accent-[#2563EB] cursor-pointer"
+                      />
+                      <span className="text-[12px] text-[#344054] dark:text-[#CBD5E1]">
+                        {tClean('scheduler_every_day')}
+                      </span>
+                    </label>
+                  )}
+                </div>
+
+                {isRecurring && !repeatEveryday && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-[12px] font-semibold text-[#667085] dark:text-[#94A3B8]">
+                      {tClean('scheduler_repeat_on')}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {DAY_KEYS.map((key, idx) => {
+                        const active = repeatDays[idx];
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => {
+                              const next = [...repeatDays];
+                              next[idx] = !next[idx];
+                              setRepeatDays(next);
+                            }}
+                            className={`px-2.5 h-[30px] rounded-[7px] text-[12px] font-semibold border transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-[#2563EB] border-[#2563EB] text-white'
+                                : 'bg-white dark:bg-[#0F172A] border-[#E4E7EC] dark:border-[#334155] text-[#667085] dark:text-[#94A3B8] hover:bg-[#F8FAFC] dark:hover:bg-[#334155]'
+                            }`}
+                          >
+                            {tClean(key)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Delete Confirmation Banner */}
+            {existingSchedule && showDeleteConfirm && (
+              <div className="bg-[#FEF3F2] dark:bg-[#450A0A] border border-[#FECACA] dark:border-[#7F1D1D] rounded-[9px] p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-[13px] font-medium text-[#182230] dark:text-[#FECACA]">
+                  {existingSchedule.is_recurring
+                    ? tClean('delete_recurring_prompt')
+                    : tClean('confirm_delete_prompt')}
+                </div>
+                <div className="flex items-center gap-2">
+                  {existingSchedule.is_recurring ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onDelete(existingSchedule, 'single')}
+                        className="px-3.5 h-8 rounded-[8px] bg-[#D92D20] hover:bg-[#B91C1C] text-white font-semibold text-[12px] cursor-pointer"
+                      >
+                        {tClean('delete_this_only_button')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDelete(existingSchedule, 'all')}
+                        className="px-3.5 h-8 rounded-[8px] bg-[#B91C1C] hover:bg-[#991B1B] text-white font-semibold text-[12px] cursor-pointer"
+                      >
+                        {tClean('scheduler_delete_series')}
+                      </button>
+                    </>
+                  ) : (
                     <button
                       type="button"
                       onClick={() => onDelete(existingSchedule, 'single')}
                       className="px-3.5 h-8 rounded-[8px] bg-[#D92D20] hover:bg-[#B91C1C] text-white font-semibold text-[12px] cursor-pointer"
                     >
-                      {tClean('delete_this_only_button')}
+                      {tClean('scheduler_delete_block')}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onDelete(existingSchedule, 'all')}
-                      className="px-3.5 h-8 rounded-[8px] bg-[#B91C1C] hover:bg-[#991B1B] text-white font-semibold text-[12px] cursor-pointer"
-                    >
-                      {tClean('scheduler_delete_series')}
-                    </button>
-                  </>
-                ) : (
+                  )}
                   <button
                     type="button"
-                    onClick={() => onDelete(existingSchedule, 'single')}
-                    className="px-3.5 h-8 rounded-[8px] bg-[#D92D20] hover:bg-[#B91C1C] text-white font-semibold text-[12px] cursor-pointer"
+                    onClick={() => setShowDeleteConfirm(false)}
+                    className="px-3 h-8 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[#344054] dark:text-[#E2E8F0] font-semibold text-[12px] cursor-pointer"
                   >
-                    {tClean('scheduler_delete_block')}
+                    {tClean('scheduler_cancel')}
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteConfirm(false)}
-                  className="px-3 h-8 rounded-[8px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[#344054] dark:text-[#E2E8F0] font-semibold text-[12px] cursor-pointer"
-                >
-                  {tClean('scheduler_cancel')}
-                </button>
+                </div>
               </div>
-            </div>
-          )}
-
+            )}
           </div>
 
           {/* Footer Buttons */}

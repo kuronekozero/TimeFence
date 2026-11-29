@@ -929,6 +929,18 @@ public sealed class MonitoringCoordinatorService : IDisposable
                     }
                 }
             }
+
+            foreach (var sched in _scheduleEvaluator.GetActiveBlocksAt(State.Schedules, now))
+            {
+                foreach (var target in _scheduleEvaluator.ResolveScheduleTargetRules(sched, State.Groups))
+                {
+                    if (ScheduleEvaluatorService.HasActiveKeywords(target.KeywordRule) &&
+                        UsageStatisticsService.IsBrowserProcess(target.AppName))
+                    {
+                        browsersNeedingNonForegroundUrl.Add(target.AppName);
+                    }
+                }
+            }
         }
 
         var browserInspections = new Dictionary<nint, BrowserInspectionResult>();
@@ -1012,14 +1024,39 @@ public sealed class MonitoringCoordinatorService : IDisposable
             }
 
             var scheduledFullBlockedApps = _scheduleEvaluator.GetAppsBlockedAt(State.Schedules, now, State.Groups);
+            var triggeredScheduleWholeBlockedApps = new HashSet<string>(scheduledFullBlockedApps, StringComparer.OrdinalIgnoreCase);
+            foreach (var sched in _scheduleEvaluator.GetActiveBlocksAt(State.Schedules, now))
+            {
+                if (sched.RuleMode != ScheduleRuleMode.FullBlock) continue;
+                foreach (var target in _scheduleEvaluator.ResolveScheduleTargetRules(sched, State.Groups))
+                {
+                    if (_keywordMatcher.IsProtectedSelfProgram(target.AppName) ||
+                        !ScheduleEvaluatorService.HasActiveKeywords(target.KeywordRule) ||
+                        target.KeywordRule!.BlockMode == KeywordBlockMode.KeywordOnly)
+                    {
+                        continue;
+                    }
+
+                    if (allWindowsLite.Any(w =>
+                            string.Equals(w.ProcessName, target.AppName, StringComparison.OrdinalIgnoreCase) &&
+                            _keywordMatcher.ShouldTrackTimer(target.KeywordRule, w.WindowTitle, w.ActiveUrl, additionalTargets: null)))
+                    {
+                        triggeredScheduleWholeBlockedApps.Add(target.AppName);
+                    }
+                }
+            }
+
             var activeTimeLimitBlocks = _scheduleEvaluator.GetActiveTimeLimitBlocksAt(State.Schedules, now);
             var scheduledLimitExceededApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var sched in activeTimeLimitBlocks)
             {
-                var schedTargets = _scheduleEvaluator.ResolveScheduleTargets(sched, State.Groups);
-                foreach (var appName in schedTargets)
+                var targetsByApp = _scheduleEvaluator.ResolveScheduleTargetRules(sched, State.Groups)
+                    .GroupBy(t => t.AppName, StringComparer.OrdinalIgnoreCase);
+
+                foreach (var appGroup in targetsByApp)
                 {
+                    var appName = appGroup.Key;
                     if (_keywordMatcher.IsProtectedSelfProgram(appName)) continue;
 
                     var running = allWindows
@@ -1027,6 +1064,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
                         .ToList();
                     if (running.Count == 0) continue;
 
+                    var rulesForApp = appGroup.Select(t => t.KeywordRule).ToList();
                     var key = BuildScheduleUsageKey(sched.Id, appName);
                     if (!State.ScheduleLimitUsage.TryGetValue(key, out var schedUsage))
                     {
@@ -1034,10 +1072,13 @@ public sealed class MonitoringCoordinatorService : IDisposable
                         State.ScheduleLimitUsage[key] = schedUsage;
                     }
 
-                    var isForegroundTarget = !isAfk && foreground is not null &&
-                        string.Equals(foreground.ProcessName, appName, StringComparison.OrdinalIgnoreCase);
+                    var isForegroundTarget = !isAfk && fgLite is not null &&
+                        string.Equals(fgLite.ProcessName, appName, StringComparison.OrdinalIgnoreCase) &&
+                        rulesForApp.Any(rule =>
+                            !ScheduleEvaluatorService.HasActiveKeywords(rule) ||
+                            _keywordMatcher.ShouldTrackTimer(rule, fgLite.WindowTitle, fgLite.ActiveUrl, additionalTargets: null));
 
-                    if (isForegroundTarget && !scheduledFullBlockedApps.Contains(appName) && schedUsage.TotalSeconds < sched.TimeLimitSeconds)
+                    if (isForegroundTarget && !triggeredScheduleWholeBlockedApps.Contains(appName) && schedUsage.TotalSeconds < sched.TimeLimitSeconds)
                     {
                         schedUsage.TotalSeconds += 1;
                         schedUsage.LastUpdate = DateTimeOffset.UtcNow;
@@ -1064,14 +1105,17 @@ public sealed class MonitoringCoordinatorService : IDisposable
                         }
                     }
 
-                    if (schedUsage.TotalSeconds >= sched.TimeLimitSeconds)
+                    if (schedUsage.TotalSeconds >= sched.TimeLimitSeconds &&
+                        rulesForApp.Any(rule =>
+                            !ScheduleEvaluatorService.HasActiveKeywords(rule) ||
+                            rule!.BlockMode != KeywordBlockMode.KeywordOnly))
                     {
                         scheduledLimitExceededApps.Add(appName);
                     }
                 }
             }
 
-            var explicitlyBlockedApps = new HashSet<string>(scheduledFullBlockedApps, StringComparer.OrdinalIgnoreCase);
+            var explicitlyBlockedApps = new HashSet<string>(triggeredScheduleWholeBlockedApps, StringComparer.OrdinalIgnoreCase);
             foreach (var a in scheduledLimitExceededApps) explicitlyBlockedApps.Add(a);
 
             // Advance each active dashboard limit (single app or combined group) at most once per tick

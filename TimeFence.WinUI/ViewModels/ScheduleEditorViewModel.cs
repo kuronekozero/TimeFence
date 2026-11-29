@@ -17,6 +17,160 @@ public sealed partial class DayToggleViewModel : ObservableObject
     private bool _isSelected;
 }
 
+public sealed class ScheduleKeywordChipViewModel
+{
+    public string Keyword { get; }
+    public ScheduleAppItemViewModel Owner { get; }
+
+    public ScheduleKeywordChipViewModel(string keyword, ScheduleAppItemViewModel owner)
+    {
+        Keyword = keyword;
+        Owner = owner;
+    }
+}
+
+public sealed partial class ScheduleAppItemViewModel : ObservableObject
+{
+    private readonly LocalizationService _localization;
+
+    public string AppName { get; }
+    public string BlockModeGroupName { get; }
+    public ObservableCollection<ScheduleKeywordChipViewModel> Keywords { get; } = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActiveKeywordRule))]
+    [NotifyPropertyChangedFor(nameof(SummaryCountText))]
+    private bool _enableKeywordFiltering;
+
+    [ObservableProperty] private bool _reverseMatching;
+    [ObservableProperty] private bool _caseSensitive;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BlockKeywordsOnly))]
+    private bool _blockEntireApp = true;
+
+    [ObservableProperty] private bool _isExpanded;
+    [ObservableProperty] private string _keywordInput = string.Empty;
+    [ObservableProperty] private string? _duplicateNotice;
+
+    public string KeywordsButtonText { get; }
+    public string EnableFilteringText { get; }
+    public string KeywordPlaceholderText { get; }
+    public string AddKeywordButtonText { get; }
+    public string ReverseMatchingText { get; }
+    public string CaseSensitiveText { get; }
+    public string BlockEntireAppText { get; }
+    public string BlockKeywordsOnlyText { get; }
+    public string EnableFilteringTooltipText { get; }
+    public string ReverseMatchingTooltipText { get; }
+    public string BlockEntireAppTooltipText { get; }
+    public string BlockKeywordsOnlyTooltipText { get; }
+
+    public bool BlockKeywordsOnly
+    {
+        get => !BlockEntireApp;
+        set
+        {
+            if (BlockEntireApp == value)
+            {
+                BlockEntireApp = !value;
+            }
+        }
+    }
+
+    public bool HasActiveKeywordRule => EnableKeywordFiltering && Keywords.Count > 0;
+
+    public string SummaryCountText => _localization.FormatClean(
+        "group_member_rule_summary",
+        "{count} kw",
+        ("count", Keywords.Count));
+
+    public ScheduleAppItemViewModel(
+        string appName,
+        KeywordRuleConfig? initialRule,
+        LocalizationService localization)
+    {
+        AppName = appName;
+        BlockModeGroupName = $"SchedAppMode_{Guid.NewGuid():N}";
+        _localization = localization;
+
+        KeywordsButtonText = localization.GetClean("group_member_keywords_btn", "Keywords");
+        EnableFilteringText = localization.GetClean("keyword_modal_enable", "Enable keyword filtering");
+        KeywordPlaceholderText = localization.GetClean("keyword_modal_placeholder", "Add keyword or website...");
+        AddKeywordButtonText = localization.GetClean("keyword_modal_add", "Add");
+        ReverseMatchingText = localization.GetClean("keyword_modal_reverse", "Reverse matching (allow only listed keywords)");
+        CaseSensitiveText = localization.GetClean("keyword_modal_case_sensitive", "Case-sensitive matching");
+        BlockEntireAppText = localization.GetClean("keyword_modal_block_all", "Block the entire application");
+        BlockKeywordsOnlyText = localization.GetClean("keyword_modal_block_kw", "Block only when a keyword matches");
+        EnableFilteringTooltipText = localization.GetClean("tooltip_rule_keyword_filtering", "Only triggers this rule when a window or browser tab title contains one of your keywords—great for blocking a specific website or Discord channel without limiting the whole app.");
+        ReverseMatchingTooltipText = localization.GetClean("tooltip_rule_reverse_matching", "Flips the rule around: allows listed keywords and blocks everything else inside this application.");
+        BlockEntireAppTooltipText = localization.GetClean("tooltip_rule_block_entire_app", "When a matching keyword triggers during the schedule, the entire application will be closed.");
+        BlockKeywordsOnlyTooltipText = localization.GetClean("tooltip_rule_block_keywords_only", "Closes only the window or tab matching your keywords, letting you keep using other windows of the app.");
+
+        if (initialRule is not null)
+        {
+            _enableKeywordFiltering = initialRule.Enabled;
+            _reverseMatching = initialRule.ReverseMatching;
+            _caseSensitive = initialRule.CaseSensitive;
+            _blockEntireApp = initialRule.BlockMode == KeywordBlockMode.FullApp;
+            if (initialRule.Keywords is not null)
+            {
+                foreach (var kw in initialRule.Keywords)
+                {
+                    if (!string.IsNullOrWhiteSpace(kw))
+                    {
+                        Keywords.Add(new ScheduleKeywordChipViewModel(kw.Trim(), this));
+                    }
+                }
+            }
+        }
+    }
+
+    public void AddKeyword(string raw)
+    {
+        DuplicateNotice = null;
+        var trimmed = raw.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return;
+
+        var comparison = CaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        if (Keywords.Any(k => string.Equals(k.Keyword, trimmed, comparison)))
+        {
+            DuplicateNotice = _localization.FormatClean(
+                "keyword_dialog_duplicate_keyword_message",
+                "The keyword '{keyword}' is already in the list.",
+                ("keyword", trimmed));
+            return;
+        }
+
+        Keywords.Add(new ScheduleKeywordChipViewModel(trimmed, this));
+        KeywordInput = string.Empty;
+        EnableKeywordFiltering = true;
+        RefreshSummary();
+    }
+
+    public void RemoveKeyword(ScheduleKeywordChipViewModel chip)
+    {
+        Keywords.Remove(chip);
+        DuplicateNotice = null;
+        RefreshSummary();
+    }
+
+    public void RefreshSummary()
+    {
+        OnPropertyChanged(nameof(HasActiveKeywordRule));
+        OnPropertyChanged(nameof(SummaryCountText));
+    }
+
+    public KeywordRuleConfig ToKeywordRuleConfig() => new()
+    {
+        Enabled = EnableKeywordFiltering,
+        ReverseMatching = ReverseMatching,
+        CaseSensitive = CaseSensitive,
+        BlockMode = BlockEntireApp ? KeywordBlockMode.FullApp : KeywordBlockMode.KeywordOnly,
+        Keywords = Keywords.Select(k => k.Keyword).ToList()
+    };
+}
+
 public sealed partial class ScheduleEditorViewModel : ObservableObject
 {
     private readonly ScheduleEvaluatorService _evaluator;
@@ -33,6 +187,7 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
     [ObservableProperty] private bool _isRecurring;
     [ObservableProperty] private bool _repeatEveryDay;
     [ObservableProperty] private string? _selectedCandidateApp;
+    [ObservableProperty] private string _customExeInput = string.Empty;
     [ObservableProperty] private GroupChoiceItem? _selectedCandidateGroup;
     [ObservableProperty] private string? _validationError;
 
@@ -73,7 +228,7 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
     [ObservableProperty] private string _cancelButtonText = "Cancel";
     [ObservableProperty] private string _saveChangesButtonText = "Save changes";
 
-    public ObservableCollection<string> SelectedApps { get; } = new();
+    public ObservableCollection<ScheduleAppItemViewModel> SelectedApps { get; } = new();
     public ObservableCollection<string> CandidateApps { get; } = new();
     public ObservableCollection<GroupChoiceItem> CandidateGroups { get; } = new();
     public ObservableCollection<GroupChoiceItem> SelectedGroups { get; } = new();
@@ -164,6 +319,7 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         LimitHours = 1;
         LimitMinutes = 0;
         LimitSeconds = 0;
+        CustomExeInput = string.Empty;
         ValidationError = null;
 
         SelectedApps.Clear();
@@ -196,6 +352,7 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         IsRecurring = block.IsRecurring;
         RepeatEveryDay = false;
         IsFullBlockMode = block.RuleMode != ScheduleRuleMode.TimeLimit;
+        CustomExeInput = string.Empty;
 
         var totalLimit = block.TimeLimitSeconds > 0 ? block.TimeLimitSeconds : 3600;
         LimitHours = totalLimit / 3600;
@@ -204,10 +361,35 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         ValidationError = null;
 
         SelectedApps.Clear();
-        foreach (var app in block.AppNames) SelectedApps.Add(app);
+        foreach (var app in block.AppNames)
+        {
+            KeywordRuleConfig? appRule = null;
+            if (block.AppKeywordRules is not null)
+            {
+                if (!block.AppKeywordRules.TryGetValue(app, out appRule))
+                {
+                    foreach (var (key, rule) in block.AppKeywordRules)
+                    {
+                        if (string.Equals(key.Trim(), app.Trim(), StringComparison.OrdinalIgnoreCase))
+                        {
+                            appRule = rule;
+                            break;
+                        }
+                    }
+                }
+            }
+            SelectedApps.Add(new ScheduleAppItemViewModel(app, appRule, _localization));
+        }
 
         CandidateApps.Clear();
         foreach (var app in knownApps) CandidateApps.Add(app);
+        foreach (var app in block.AppNames)
+        {
+            if (!CandidateApps.Contains(app, StringComparer.OrdinalIgnoreCase))
+            {
+                CandidateApps.Add(app);
+            }
+        }
         SelectedCandidateApp = CandidateApps.FirstOrDefault();
 
         PopulateGroups(knownGroups, block.GroupIds);
@@ -261,10 +443,40 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
     public void AddSelectedApp()
     {
         if (string.IsNullOrWhiteSpace(SelectedCandidateApp)) return;
-        if (!SelectedApps.Contains(SelectedCandidateApp, StringComparer.OrdinalIgnoreCase))
+        AddAppInternal(SelectedCandidateApp);
+    }
+
+    [RelayCommand]
+    public void AddCustomExe()
+    {
+        if (string.IsNullOrWhiteSpace(CustomExeInput)) return;
+        AddAppInternal(CustomExeInput);
+        CustomExeInput = string.Empty;
+    }
+
+    private void AddAppInternal(string rawAppName)
+    {
+        var clean = rawAppName.Trim();
+        if (string.IsNullOrEmpty(clean)) return;
+
+        if (KeywordMatcherService.ProtectedSelfProgramNames.Contains(Path.GetFileName(clean)))
         {
-            SelectedApps.Add(SelectedCandidateApp);
+            ValidationError = _localization.FormatClean(
+                "error_cannot_block_self",
+                "Cannot include TimeFence itself ({app_name}).",
+                ("app_name", clean));
+            return;
         }
+
+        if (!CandidateApps.Contains(clean, StringComparer.OrdinalIgnoreCase))
+        {
+            CandidateApps.Add(clean);
+        }
+        if (!SelectedApps.Any(a => string.Equals(a.AppName, clean, StringComparison.OrdinalIgnoreCase)))
+        {
+            SelectedApps.Add(new ScheduleAppItemViewModel(clean, null, _localization));
+        }
+        SelectedCandidateApp = clean;
         ValidationError = null;
     }
 
@@ -282,23 +494,13 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
     public void AddBrowsedExecutable(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath)) return;
-        var exeName = Path.GetFileName(filePath);
-        if (!CandidateApps.Contains(exeName, StringComparer.OrdinalIgnoreCase))
-        {
-            CandidateApps.Add(exeName);
-        }
-        if (!SelectedApps.Contains(exeName, StringComparer.OrdinalIgnoreCase))
-        {
-            SelectedApps.Add(exeName);
-        }
-        SelectedCandidateApp = exeName;
-        ValidationError = null;
+        AddAppInternal(Path.GetFileName(filePath));
     }
 
     [RelayCommand]
-    public void RemoveApp(string appName)
+    public void RemoveApp(ScheduleAppItemViewModel item)
     {
-        SelectedApps.Remove(appName);
+        SelectedApps.Remove(item);
     }
 
     [RelayCommand]
@@ -361,7 +563,15 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
             }
         }
 
-        var apps = SelectedApps.ToList();
+        var apps = SelectedApps.Select(a => a.AppName).ToList();
+        var appKeywordRules = new Dictionary<string, KeywordRuleConfig>(StringComparer.OrdinalIgnoreCase);
+        foreach (var appItem in SelectedApps)
+        {
+            if (appItem.EnableKeywordFiltering || appItem.Keywords.Count > 0)
+            {
+                appKeywordRules[appItem.AppName] = appItem.ToKeywordRuleConfig();
+            }
+        }
         var groupIds = SelectedGroups.Select(g => g.Id).ToList();
         var colorTargets = apps.Count > 0 ? apps : SelectedGroups.Select(g => g.Name).ToList();
 
@@ -379,7 +589,8 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
                 RecurringGroupId = RecurringGroupId,
                 ColorHex = ScheduleEvaluatorService.PickColorForApps(colorTargets),
                 RuleMode = ruleMode,
-                TimeLimitSeconds = limitSec
+                TimeLimitSeconds = limitSec,
+                AppKeywordRules = ScheduleEvaluatorService.CloneRulesForApps(appKeywordRules, apps)
             };
             return true;
         }
@@ -403,7 +614,8 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
                 horizonWeeks: 8,
                 ruleMode: ruleMode,
                 timeLimitSeconds: limitSec,
-                groupIds: groupIds);
+                groupIds: groupIds,
+                appKeywordRules: appKeywordRules);
             return true;
         }
 
@@ -420,7 +632,8 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
                 IsRecurring = false,
                 ColorHex = ScheduleEvaluatorService.PickColorForApps(colorTargets),
                 RuleMode = ruleMode,
-                TimeLimitSeconds = limitSec
+                TimeLimitSeconds = limitSec,
+                AppKeywordRules = ScheduleEvaluatorService.CloneRulesForApps(appKeywordRules, apps)
             }
         };
         return true;

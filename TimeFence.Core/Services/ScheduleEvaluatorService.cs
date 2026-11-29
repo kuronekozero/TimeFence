@@ -60,6 +60,16 @@ public sealed partial class ScheduleEvaluatorService
         timer.SpecificDate.HasValue &&
         timer.SpecificDate.Value < date;
 
+    public sealed record ResolvedScheduleTarget(string AppName, KeywordRuleConfig? KeywordRule);
+
+    public static string BuildScheduleUsageKey(string scheduleId, string appName) =>
+        $"{scheduleId}:{appName.Trim().ToLowerInvariant()}";
+
+    public static bool HasActiveKeywords(KeywordRuleConfig? rule) =>
+        rule is { Enabled: true } &&
+        rule.Keywords is not null &&
+        rule.Keywords.Any(k => !string.IsNullOrWhiteSpace(k));
+
     public IReadOnlyList<ScheduleBlock> CreateRecurringBlocks(
         IEnumerable<string> appNames,
         DateOnly startDate,
@@ -70,7 +80,8 @@ public sealed partial class ScheduleEvaluatorService
         int horizonWeeks = 8,
         ScheduleRuleMode ruleMode = ScheduleRuleMode.FullBlock,
         int timeLimitSeconds = 0,
-        IEnumerable<string>? groupIds = null)
+        IEnumerable<string>? groupIds = null,
+        IReadOnlyDictionary<string, KeywordRuleConfig>? appKeywordRules = null)
     {
         var apps = appNames.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var groups = (groupIds ?? Array.Empty<string>()).Where(g => !string.IsNullOrWhiteSpace(g)).Select(g => g.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -96,12 +107,47 @@ public sealed partial class ScheduleEvaluatorService
                     RecurringGroupId = recGroupId,
                     ColorHex = color,
                     RuleMode = ruleMode,
-                    TimeLimitSeconds = ruleMode == ScheduleRuleMode.TimeLimit ? Math.Max(1, timeLimitSeconds) : 0
+                    TimeLimitSeconds = ruleMode == ScheduleRuleMode.TimeLimit ? Math.Max(1, timeLimitSeconds) : 0,
+                    AppKeywordRules = CloneRulesForApps(appKeywordRules, apps)
                 });
             }
         }
 
         return result;
+    }
+
+    public static Dictionary<string, KeywordRuleConfig> CloneRulesForApps(
+        IReadOnlyDictionary<string, KeywordRuleConfig>? source,
+        IEnumerable<string> validApps)
+    {
+        var cloned = new Dictionary<string, KeywordRuleConfig>(StringComparer.OrdinalIgnoreCase);
+        if (source is null) return cloned;
+
+        var validSet = validApps
+            .Where(a => !string.IsNullOrWhiteSpace(a))
+            .Select(a => a.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (appKey, rule) in source)
+        {
+            if (string.IsNullOrWhiteSpace(appKey) || rule is null) continue;
+            var trimmedApp = appKey.Trim();
+            if (!validSet.Contains(trimmedApp)) continue;
+            cloned[trimmedApp] = new KeywordRuleConfig
+            {
+                Enabled = rule.Enabled,
+                ReverseMatching = rule.ReverseMatching,
+                CaseSensitive = rule.CaseSensitive,
+                BlockMode = rule.BlockMode,
+                Keywords = (rule.Keywords ?? new List<string>())
+                    .Where(k => !string.IsNullOrWhiteSpace(k))
+                    .Select(k => k.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList()
+            };
+        }
+
+        return cloned;
     }
 
     public IReadOnlyList<ScheduleBlock> GetActiveBlocksAt(IEnumerable<ScheduleBlock> schedules, DateTime localNow)
@@ -149,6 +195,63 @@ public sealed partial class ScheduleEvaluatorService
         return targets;
     }
 
+    public IReadOnlyList<ResolvedScheduleTarget> ResolveScheduleTargetRules(
+        ScheduleBlock block,
+        IReadOnlyDictionary<string, AppGroup>? groups = null)
+    {
+        var results = new List<ResolvedScheduleTarget>();
+
+        if (block.AppNames is not null)
+        {
+            foreach (var app in block.AppNames
+                         .Where(a => !string.IsNullOrWhiteSpace(a))
+                         .Select(a => a.Trim())
+                         .Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var rule = LookupActiveRule(block.AppKeywordRules, app);
+                results.Add(new ResolvedScheduleTarget(app, rule));
+            }
+        }
+
+        if (groups is not null && block.GroupIds is not null)
+        {
+            foreach (var gid in block.GroupIds
+                         .Where(g => !string.IsNullOrWhiteSpace(g))
+                         .Select(g => g.Trim())
+                         .Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (!groups.TryGetValue(gid, out var group)) continue;
+                foreach (var member in group.AppNames
+                             .Where(a => !string.IsNullOrWhiteSpace(a))
+                             .Select(a => a.Trim())
+                             .Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    var memberRule = LookupActiveRule(group.MemberKeywordRules, member);
+                    results.Add(new ResolvedScheduleTarget(member, memberRule));
+                }
+            }
+        }
+
+        return results;
+    }
+
+    private static KeywordRuleConfig? LookupActiveRule(
+        IReadOnlyDictionary<string, KeywordRuleConfig>? rules,
+        string appName)
+    {
+        if (rules is null || rules.Count == 0) return null;
+        var trimmed = appName.Trim();
+        foreach (var (key, rule) in rules)
+        {
+            if (string.Equals(key.Trim(), trimmed, StringComparison.OrdinalIgnoreCase) &&
+                HasActiveKeywords(rule))
+            {
+                return rule;
+            }
+        }
+        return null;
+    }
+
     public HashSet<string> GetAppsBlockedAt(
         IEnumerable<ScheduleBlock> schedules,
         DateTime localNow,
@@ -163,9 +266,12 @@ public sealed partial class ScheduleEvaluatorService
                 continue;
             }
 
-            foreach (var app in ResolveScheduleTargets(sched, groups))
+            foreach (var target in ResolveScheduleTargetRules(sched, groups))
             {
-                blocked.Add(app);
+                if (!HasActiveKeywords(target.KeywordRule))
+                {
+                    blocked.Add(target.AppName);
+                }
             }
         }
 

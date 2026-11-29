@@ -3,7 +3,9 @@ using TimeFence.WinUI.Controls;
 using TimeFence.WinUI.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Windows.Storage.Pickers;
+using Windows.System;
 using WinRT.Interop;
 
 namespace TimeFence.WinUI.Dialogs;
@@ -68,11 +70,53 @@ public sealed partial class ScheduleEditorDialog : ContentDialog
         }
     }
 
-    private void RemoveAppChip_Click(object sender, RoutedEventArgs e)
+    private void CustomExeBox_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (sender is Button btn && btn.Tag is string app)
+        if (e.Key == VirtualKey.Enter)
         {
-            ViewModel.RemoveApp(app);
+            ViewModel.AddCustomExe();
+            e.Handled = true;
+        }
+    }
+
+    private void ToggleAppKeywords_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: ScheduleAppItemViewModel item })
+        {
+            item.IsExpanded = !item.IsExpanded;
+        }
+    }
+
+    private void RemoveAppCard_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: ScheduleAppItemViewModel item })
+        {
+            ViewModel.RemoveApp(item);
+        }
+    }
+
+    private void AppKeywordBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter && sender is TextBox { Tag: ScheduleAppItemViewModel item })
+        {
+            item.AddKeyword(item.KeywordInput);
+            e.Handled = true;
+        }
+    }
+
+    private void AddAppKeywordButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: ScheduleAppItemViewModel item })
+        {
+            item.AddKeyword(item.KeywordInput);
+        }
+    }
+
+    private void RemoveAppKeywordChip_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: ScheduleKeywordChipViewModel chip })
+        {
+            chip.Owner.RemoveKeyword(chip);
         }
     }
 

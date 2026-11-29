@@ -230,6 +230,43 @@ export function resolveTimerTargetApps(
   return timer.app ? [timer.app] : [];
 }
 
+export interface ResolvedScheduleTargetRule {
+  appName: string;
+  keywordRule?: KeywordConfig;
+}
+
+export function hasActiveKeywordFilter(rule?: KeywordConfig): boolean {
+  return Boolean(
+    rule?.enabled && rule.keywords?.some((k) => k.trim().length > 0)
+  );
+}
+
+function cloneKeywordConfig(rule: KeywordConfig): KeywordConfig {
+  return {
+    enabled: Boolean(rule.enabled),
+    keywords: Array.from(
+      new Set((rule.keywords || []).map((k) => k.trim()).filter(Boolean))
+    ),
+    case_sensitive: Boolean(rule.case_sensitive),
+    block_mode: rule.block_mode || 'full_app',
+    reverse_keywords: Boolean(rule.reverse_keywords),
+  };
+}
+
+function findKeywordRuleIgnoreCase(
+  rules: Record<string, KeywordConfig> | undefined,
+  appName: string
+): KeywordConfig | undefined {
+  if (!rules) return undefined;
+  const targetNorm = normalizeAppKey(appName);
+  for (const [key, rule] of Object.entries(rules)) {
+    if (normalizeAppKey(key) === targetNorm && hasActiveKeywordFilter(rule)) {
+      return rule;
+    }
+  }
+  return undefined;
+}
+
 export function resolveScheduleTargetApps(
   schedule: ScheduleEvent,
   groups: Record<string, AppGroup> | undefined
@@ -242,6 +279,62 @@ export function resolveScheduleTargetApps(
     }
   }
   return Array.from(new Set(list.map((a) => a.trim()).filter(Boolean)));
+}
+
+export function resolveScheduleTargetRules(
+  schedule: ScheduleEvent,
+  groups: Record<string, AppGroup> | undefined
+): ResolvedScheduleTargetRule[] {
+  const results: ResolvedScheduleTargetRule[] = [];
+
+  const seenDirect = new Set<string>();
+  for (const rawApp of schedule.app_names || []) {
+    const appName = rawApp.trim();
+    const norm = normalizeAppKey(appName);
+    if (!appName || seenDirect.has(norm)) continue;
+    seenDirect.add(norm);
+    results.push({
+      appName,
+      keywordRule: findKeywordRuleIgnoreCase(schedule.app_keyword_rules, appName),
+    });
+  }
+
+  const seenGroups = new Set<string>();
+  for (const rawGid of schedule.group_ids || []) {
+    const gid = rawGid.trim();
+    const gidNorm = gid.toLowerCase();
+    if (!gid || seenGroups.has(gidNorm)) continue;
+    seenGroups.add(gidNorm);
+    const grp = groups?.[gid];
+    if (!grp) continue;
+
+    const seenMembers = new Set<string>();
+    for (const rawMember of grp.app_names || []) {
+      const member = rawMember.trim();
+      const memberNorm = normalizeAppKey(member);
+      if (!member || seenMembers.has(memberNorm)) continue;
+      seenMembers.add(memberNorm);
+      results.push({
+        appName: member,
+        keywordRule: findKeywordRuleIgnoreCase(grp.member_rules, member),
+      });
+    }
+  }
+
+  return results;
+}
+
+export function doesScheduleFullBlockMatchProcess(
+  keywordRule: KeywordConfig | undefined,
+  proc: SimulatedProcess,
+  activeUrl?: string | null
+): boolean {
+  if (!hasActiveKeywordFilter(keywordRule)) {
+    return true;
+  }
+  // Check keyword matching (including reverse_keywords) before enforcing
+  // even when block_mode is 'full_app' (matching C# RuleEngineService).
+  return matchesKeywords(keywordRule, proc.windowTitle, activeUrl);
 }
 
 export function getTimerTargetLabel(
@@ -490,7 +583,8 @@ export function evaluateEnforcement(params: {
     return { blockedApps, reverseEnforcedApps, isReverseActivelyEnforcing, reasonsByApp };
   }
 
-  const activeFullBlockSchedApps = new Set<string>();
+  const activeFullBlockSchedules: ScheduleEvent[] = [];
+  const activeTimeLimitSchedules: ScheduleEvent[] = [];
   const activeReverseSchedules: ScheduleEvent[] = [];
 
   for (const sched of state.schedules) {
@@ -502,10 +596,10 @@ export function evaluateEnforcement(params: {
 
     if (sched.reverse_mode) {
       activeReverseSchedules.push(sched);
-    } else if ((sched.rule_mode || 'full_block') === 'full_block') {
-      for (const appName of resolveScheduleTargetApps(sched, groups)) {
-        activeFullBlockSchedApps.add(normalizeAppKey(appName));
-      }
+    } else if (sched.rule_mode === 'time_limit' && (sched.time_limit_seconds ?? 0) > 0) {
+      activeTimeLimitSchedules.push(sched);
+    } else {
+      activeFullBlockSchedules.push(sched);
     }
   }
 
@@ -513,9 +607,40 @@ export function evaluateEnforcement(params: {
     if (isProtectedSelfApp(appName)) continue;
     const norm = normalizeAppKey(appName);
 
-    if (activeFullBlockSchedApps.has(norm)) {
+    let blockedByFullSched = false;
+    for (const sched of activeFullBlockSchedules) {
+      const targets = resolveScheduleTargetRules(sched, groups).filter(
+        (t) => normalizeAppKey(t.appName) === norm
+      );
+      if (targets.some((t) => doesScheduleFullBlockMatchProcess(t.keywordRule, proc))) {
+        blockedByFullSched = true;
+        break;
+      }
+    }
+    if (blockedByFullSched) {
       blockedApps.add(appName);
       reasonsByApp[appName] = `Blocked by active schedule`;
+      continue;
+    }
+
+    let blockedBySchedLimit = false;
+    for (const sched of activeTimeLimitSchedules) {
+      const usageKey = `${sched.id}:${norm}`;
+      const schedUsage = state.scheduleLimitUsage?.[usageKey];
+      if (!schedUsage || schedUsage.date !== todayIso) continue;
+      if (schedUsage.seconds_used < (sched.time_limit_seconds || 0)) continue;
+
+      const targets = resolveScheduleTargetRules(sched, groups).filter(
+        (t) => normalizeAppKey(t.appName) === norm
+      );
+      if (targets.some((t) => shouldTimerBlockAppNow(t.keywordRule, proc.windowTitle))) {
+        blockedBySchedLimit = true;
+        break;
+      }
+    }
+    if (blockedBySchedLimit) {
+      blockedApps.add(appName);
+      reasonsByApp[appName] = `Blocked after reaching scheduled time limit`;
       continue;
     }
 
@@ -561,10 +686,15 @@ export function evaluateEnforcement(params: {
         let allowed = true;
 
         for (const revSched of activeReverseSchedules) {
-          const allowedSet = new Set(
-            resolveScheduleTargetApps(revSched, groups).map(normalizeAppKey)
+          const targets = resolveScheduleTargetRules(revSched, groups).filter(
+            (t) => normalizeAppKey(t.appName) === norm
           );
-          if (!allowedSet.has(norm)) {
+          const inAllowSet = targets.some(
+            (t) =>
+              !hasActiveKeywordFilter(t.keywordRule) ||
+              matchesKeywords(t.keywordRule, proc.windowTitle)
+          );
+          if (!inAllowSet) {
             allowed = false;
             reasonsByApp[appName] = `Blocked by reverse schedule (${revSched.start_time}-${revSched.end_time})`;
             break;
@@ -703,7 +833,19 @@ export function buildSelectiveBackupPackage(
     };
   }
   if (selection.includeSchedules) {
-    pkg.schedules = [...state.schedules];
+    pkg.schedules = state.schedules.map((s) => ({
+      ...s,
+      app_names: [...(s.app_names || [])],
+      group_ids: s.group_ids ? [...s.group_ids] : undefined,
+      app_keyword_rules: s.app_keyword_rules
+        ? Object.fromEntries(
+            Object.entries(s.app_keyword_rules).map(([appKey, rule]) => [
+              appKey,
+              cloneKeywordConfig(rule),
+            ])
+          )
+        : undefined,
+    }));
   }
   if (selection.includeHistory) {
     pkg.dailyHistory = { ...(state.dailyHistory || {}) };
@@ -747,12 +889,19 @@ export function inspectConfigBackupPackage(
         Object.values(grp?.member_rules || {}).filter((r) => Boolean(r?.enabled)).length,
       0
     );
+    const scheduleRuleCount = (schedules || []).reduce(
+      (sum, sched) =>
+        sum +
+        Object.values(sched?.app_keyword_rules || {}).filter((r) => Boolean(r?.enabled)).length,
+      0
+    );
     const ruleCount =
       Object.keys(kwTimers).length +
       Object.keys(kwApps).length +
       Object.keys(bgTimers).length +
       Object.keys(bgApps).length +
-      groupRuleCount;
+      groupRuleCount +
+      scheduleRuleCount;
 
     const timersOrSchedulesReferenceGroups = Boolean(
       groupCount > 0 &&
@@ -924,12 +1073,25 @@ export function applySelectiveBackupImport(
   }
 
   if (selection.includeSchedules && pkg.schedules) {
+    const cloneSchedule = (sched: ScheduleEvent): ScheduleEvent => ({
+      ...sched,
+      app_names: [...(sched.app_names || [])],
+      group_ids: sched.group_ids ? [...sched.group_ids] : undefined,
+      app_keyword_rules: sched.app_keyword_rules
+        ? Object.fromEntries(
+            Object.entries(sched.app_keyword_rules)
+              .filter(([k, r]) => Boolean(k.trim()) && Boolean(r))
+              .map(([k, r]) => [k.trim(), cloneKeywordConfig(r)])
+          )
+        : undefined,
+    });
+
     if (mode === 'replace') {
-      next.schedules = [...pkg.schedules];
+      next.schedules = pkg.schedules.map(cloneSchedule);
     } else {
       const byId = new Map(next.schedules.map((s) => [s.id, s]));
       for (const s of pkg.schedules) {
-        byId.set(s.id, s);
+        byId.set(s.id, cloneSchedule(s));
       }
       next.schedules = Array.from(byId.values());
     }

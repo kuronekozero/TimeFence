@@ -43,6 +43,13 @@ public sealed class StateRepositoryService
                     foreach (var g in loaded.Groups.Values)
                     {
                         g.AppNames ??= new();
+                        g.MemberKeywordRules = new Dictionary<string, KeywordRuleConfig>(
+                            g.MemberKeywordRules ?? new Dictionary<string, KeywordRuleConfig>(),
+                            StringComparer.OrdinalIgnoreCase);
+                        foreach (var kw in g.MemberKeywordRules.Values)
+                        {
+                            kw.Keywords ??= new();
+                        }
                     }
                     loaded.TimerUsage ??= new();
                     loaded.ScheduleLimitUsage ??= new();
@@ -77,6 +84,13 @@ public sealed class StateRepositoryService
                     {
                         s.AppNames ??= new();
                         s.GroupIds ??= new();
+                        s.AppKeywordRules = new Dictionary<string, KeywordRuleConfig>(
+                            s.AppKeywordRules ?? new Dictionary<string, KeywordRuleConfig>(),
+                            StringComparer.OrdinalIgnoreCase);
+                        foreach (var kw in s.AppKeywordRules.Values)
+                        {
+                            kw.Keywords ??= new();
+                        }
                     }
                     return loaded;
                 }

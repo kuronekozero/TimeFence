@@ -99,6 +99,7 @@ export interface ScheduleEvent {
   id: string;
   app_names: string[];
   group_ids?: string[];
+  app_keyword_rules?: Record<string, KeywordConfig>;
   date: string; // YYYY-MM-DD
   start_time: string; // HH:MM
   end_time: string; // HH:MM

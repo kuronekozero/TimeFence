@@ -128,7 +128,8 @@ public sealed class ConfigBackupService
             GroupsCount = package.Groups.Count,
             RulesCount = package.KeywordRulesByTimer.Count(k => k.Value.Enabled) +
                          package.BackgroundConfigsByTimer.Count(b => b.Value.Enabled) +
-                         package.Groups.Values.Sum(g => g.MemberKeywordRules.Count(kv => kv.Value.Enabled)),
+                         package.Groups.Values.Sum(g => g.MemberKeywordRules.Count(kv => kv.Value.Enabled)) +
+                         package.Schedules.Sum(s => s.AppKeywordRules?.Count(kv => kv.Value.Enabled) ?? 0),
             SchedulesCount = package.Schedules.Count,
             HistoryDaysCount = package.DailyHistory.Count,
             HistoryDateRange = range,
@@ -275,6 +276,29 @@ public sealed class ConfigBackupService
                     .ToList();
                 if (apps.Count == 0 && groupIds.Count == 0) continue;
 
+                var cleanScheduleRules = new Dictionary<string, KeywordRuleConfig>(StringComparer.OrdinalIgnoreCase);
+                if (sched.AppKeywordRules is not null)
+                {
+                    foreach (var (appKey, rule) in sched.AppKeywordRules)
+                    {
+                        if (string.IsNullOrWhiteSpace(appKey) || rule is null) continue;
+                        var normApp = appKey.Trim();
+                        if (!apps.Contains(normApp, StringComparer.OrdinalIgnoreCase)) continue;
+                        cleanScheduleRules[normApp] = new KeywordRuleConfig
+                        {
+                            Enabled = rule.Enabled,
+                            ReverseMatching = rule.ReverseMatching,
+                            CaseSensitive = rule.CaseSensitive,
+                            BlockMode = rule.BlockMode,
+                            Keywords = (rule.Keywords ?? new List<string>())
+                                .Where(k => !string.IsNullOrWhiteSpace(k))
+                                .Select(k => k.Trim())
+                                .Distinct(StringComparer.OrdinalIgnoreCase)
+                                .ToList()
+                        };
+                    }
+                }
+
                 validSchedules.Add(new ScheduleBlock
                 {
                     Id = string.IsNullOrWhiteSpace(sched.Id) ? Guid.NewGuid().ToString() : sched.Id,
@@ -291,7 +315,8 @@ public sealed class ConfigBackupService
                     RuleMode = sched.RuleMode,
                     TimeLimitSeconds = sched.RuleMode == ScheduleRuleMode.TimeLimit
                         ? Math.Max(1, sched.TimeLimitSeconds)
-                        : 0
+                        : 0,
+                    AppKeywordRules = cleanScheduleRules
                 });
             }
             parsed.Schedules = validSchedules;
@@ -601,7 +626,9 @@ public sealed class ConfigBackupService
         RecurringGroupId = s.RecurringGroupId,
         ColorHex = s.ColorHex,
         RuleMode = s.RuleMode,
-        TimeLimitSeconds = s.TimeLimitSeconds
+        TimeLimitSeconds = s.TimeLimitSeconds,
+        AppKeywordRules = (s.AppKeywordRules ?? new Dictionary<string, KeywordRuleConfig>(StringComparer.OrdinalIgnoreCase))
+            .ToDictionary(k => k.Key, k => CloneKeywordRule(k.Value), StringComparer.OrdinalIgnoreCase)
     };
 
     private static DailyUsageSnapshot CloneSnapshot(DailyUsageSnapshot s, string? overrideDate = null)

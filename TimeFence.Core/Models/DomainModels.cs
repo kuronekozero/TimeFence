@@ -88,6 +88,7 @@ public sealed class ScheduleBlock
     public string ColorHex { get; set; } = "#356FE3";
     public ScheduleRuleMode RuleMode { get; set; } = ScheduleRuleMode.FullBlock;
     public int TimeLimitSeconds { get; set; }
+    public Dictionary<string, KeywordRuleConfig> AppKeywordRules { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 public sealed class AppSettings
