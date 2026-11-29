@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import type { KeywordConfig } from '../types.ts';
 import { createFallbackInitialState } from '../data/initialState.ts';
 import {
   aggregateUsageStatistics,
@@ -1158,5 +1159,50 @@ describe('ruleEngine: groups, reverse mode, and selective v2 backup', async () =
     );
     assert.deepEqual(imported.schedules[0].app_keyword_rules?.['msedge.exe']?.keywords, ['youtube']);
   });
+
+  it('matches URL/domain keywords against open tab titles and URL-less browser titles while keeping subdomain filters specific', () => {
+    const ytUrlKw: KeywordConfig = {
+      enabled: true,
+      keywords: ['https://www.youtube.com/'],
+      case_sensitive: false,
+      block_mode: 'keyword_only',
+      reverse_keywords: false,
+    };
+
+    // Foreground tab is GitHub, background tab title is "YouTube Music"
+    assert.equal(
+      matchesKeywords(
+        ytUrlKw,
+        'github.com/user/repo - Personal - Microsoft Edge',
+        'https://github.com/user/repo',
+        ['YouTube Music', 'Telegram Web', 'GitHub']
+      ),
+      true
+    );
+
+    // URL-less window title containing known website
+    assert.equal(
+      matchesKeywords(ytUrlKw, 'YouTube Music - Microsoft Edge', null),
+      true
+    );
+
+    // Subdomain specificity stays intact when activeUrl is known
+    const musicOnlyKw: KeywordConfig = {
+      enabled: true,
+      keywords: ['https://music.youtube.com/'],
+      case_sensitive: false,
+      block_mode: 'keyword_only',
+      reverse_keywords: false,
+    };
+    assert.equal(
+      matchesKeywords(musicOnlyKw, 'Video - Microsoft Edge', 'https://www.youtube.com/watch?v=1'),
+      false
+    );
+    assert.equal(
+      matchesKeywords(musicOnlyKw, 'Song - Microsoft Edge', 'https://music.youtube.com/watch?v=1'),
+      true
+    );
+  });
 });
+
 

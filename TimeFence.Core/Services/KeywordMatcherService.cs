@@ -33,6 +33,28 @@ public sealed class KeywordMatcherService
             : StringComparison.OrdinalIgnoreCase;
 
         var normalizedDomain = UsageStatisticsService.NormalizeDomainFromUrl(activeUrl);
+        var fallbackWindowSite = string.IsNullOrWhiteSpace(activeUrl) && !string.IsNullOrWhiteSpace(windowTitle)
+            ? UsageStatisticsService.ExtractWebsiteFromTitle("msedge.exe", windowTitle)
+            : null;
+
+        List<string>? additionalList = null;
+        List<string>? additionalSites = null;
+        if (additionalTargets is not null)
+        {
+            foreach (var target in additionalTargets)
+            {
+                if (string.IsNullOrEmpty(target)) continue;
+                additionalList ??= new List<string>();
+                additionalList.Add(target);
+
+                var site = UsageStatisticsService.ExtractWebsiteFromTitle("msedge.exe", target);
+                if (!string.IsNullOrEmpty(site))
+                {
+                    additionalSites ??= new List<string>();
+                    additionalSites.Add(site);
+                }
+            }
+        }
 
         var hasMatch = config.Keywords.Any(rawKw =>
         {
@@ -55,11 +77,27 @@ public sealed class KeywordMatcherService
                     return true;
                 }
 
-                if (additionalTargets is not null)
+                if (!string.IsNullOrEmpty(fallbackWindowSite) && fallbackWindowSite.Contains(kw, comparison))
                 {
-                    foreach (var target in additionalTargets)
+                    return true;
+                }
+
+                if (additionalList is not null)
+                {
+                    foreach (var target in additionalList)
                     {
-                        if (!string.IsNullOrEmpty(target) && target.Contains(kw, comparison))
+                        if (target.Contains(kw, comparison))
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                if (additionalSites is not null)
+                {
+                    foreach (var site in additionalSites)
+                    {
+                        if (site.Contains(kw, comparison))
                         {
                             return true;
                         }

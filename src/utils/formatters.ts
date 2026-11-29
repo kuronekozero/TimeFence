@@ -193,12 +193,22 @@ export function matchesKeywords(
 
   const normalizedDomain = normalizeDomainFromUrl(activeUrl);
   const candidates: string[] = [];
-  if (windowTitle) candidates.push(windowTitle);
+  if (windowTitle) {
+    candidates.push(windowTitle);
+    if (!activeUrl || !activeUrl.trim()) {
+      const inferredWindowSite = extractWebsiteFromTitle('msedge.exe', windowTitle);
+      if (inferredWindowSite) candidates.push(inferredWindowSite);
+    }
+  }
   if (activeUrl) candidates.push(activeUrl);
   if (normalizedDomain) candidates.push(normalizedDomain);
   if (additionalTargets) {
     for (const target of additionalTargets) {
-      if (target) candidates.push(target);
+      if (target) {
+        candidates.push(target);
+        const inferredTargetSite = extractWebsiteFromTitle('msedge.exe', target);
+        if (inferredTargetSite) candidates.push(inferredTargetSite);
+      }
     }
   }
 
