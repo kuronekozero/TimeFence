@@ -172,6 +172,7 @@ public partial class App : Application
         services.AddSingleton<StateRepositoryService>();
         services.AddSingleton<ConfigBackupService>();
         services.AddSingleton<UsageStatisticsService>();
+        services.AddSingleton<BugReportService>();
 
         // Windows Native & Background Services
         services.AddSingleton<ThemeService>();
@@ -207,6 +208,7 @@ public partial class App : Application
         services.AddTransient<ActiveLimitEditorDialog>();
         services.AddTransient<GroupEditorDialog>();
         services.AddTransient<BackupTransferDialog>();
+        services.AddTransient<BugReportDialog>();
 
         return services.BuildServiceProvider();
     }

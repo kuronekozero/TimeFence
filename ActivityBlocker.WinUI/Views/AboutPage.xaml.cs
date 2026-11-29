@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using ActivityBlocker.Core.Services;
+using ActivityBlocker.WinUI.Dialogs;
+using ActivityBlocker.WinUI.Services;
 using ActivityBlocker.WinUI.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel.DataTransfer;
@@ -9,12 +12,45 @@ namespace ActivityBlocker.WinUI.Views;
 
 public sealed partial class AboutPage : Page
 {
+    private readonly IServiceProvider _services;
+    private readonly ThemeService _themeService;
+
     public AboutViewModel ViewModel { get; }
 
-    public AboutPage(AboutViewModel viewModel)
+    public AboutPage(
+        AboutViewModel viewModel,
+        IServiceProvider services,
+        ThemeService themeService)
     {
         ViewModel = viewModel;
+        _services = services;
+        _themeService = themeService;
         InitializeComponent();
+    }
+
+    private async void ReportBugButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (XamlRoot is null || !App.TryEnterDialog()) return;
+
+            try
+            {
+                var dialog = _services.GetRequiredService<BugReportDialog>();
+                dialog.XamlRoot = XamlRoot;
+                dialog.RequestedTheme = _themeService.CurrentTheme;
+                dialog.Prepare();
+                await dialog.ShowAsync();
+            }
+            finally
+            {
+                App.ExitDialog();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppDiagnosticLogService.LogError("About.ReportBug", "Failed opening bug report dialog", ex);
+        }
     }
 
     private async void CopyEmailButton_Click(object sender, RoutedEventArgs e)

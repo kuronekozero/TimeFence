@@ -177,20 +177,29 @@
                         <TextBlock Text="{x:Bind ViewModel.ContactLabelText, Mode=OneWay}" FontSize="12" FontWeight="Medium" Foreground="{ThemeResource TextMutedBrush}" />
                         <TextBlock Text="{x:Bind ViewModel.ContactEmail}" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource BrandPrimaryBrush}" IsTextSelectionEnabled="True" />
 
-                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
+                        <StackPanel Spacing="8" Margin="0,2,0,0">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button
+                                    x:Name="CopyEmailButton"
+                                    Content="{x:Bind ViewModel.CopyEmailButtonText, Mode=OneWay}"
+                                    Style="{StaticResource OutlineBlueButtonStyle}"
+                                    Padding="12,5"
+                                    FontSize="12"
+                                    Click="CopyEmailButton_Click" />
+                                <Button
+                                    Content="{x:Bind ViewModel.OpenLogsButtonText, Mode=OneWay}"
+                                    Style="{StaticResource SubtleNeutralButtonStyle}"
+                                    Padding="12,5"
+                                    FontSize="12"
+                                    Click="OpenLogsFolderButton_Click" />
+                            </StackPanel>
                             <Button
-                                x:Name="CopyEmailButton"
-                                Content="{x:Bind ViewModel.CopyEmailButtonText, Mode=OneWay}"
-                                Style="{StaticResource OutlineBlueButtonStyle}"
-                                Padding="12,5"
+                                Content="{x:Bind ViewModel.ReportBugButtonText, Mode=OneWay}"
+                                Style="{StaticResource PrimaryBlueButtonStyle}"
+                                Padding="14,6"
                                 FontSize="12"
-                                Click="CopyEmailButton_Click" />
-                            <Button
-                                Content="{x:Bind ViewModel.OpenLogsButtonText, Mode=OneWay}"
-                                Style="{StaticResource SubtleNeutralButtonStyle}"
-                                Padding="12,5"
-                                FontSize="12"
-                                Click="OpenLogsFolderButton_Click" />
+                                HorizontalAlignment="Left"
+                                Click="ReportBugButton_Click" />
                         </StackPanel>
 
                         <TextBlock Text="{x:Bind ViewModel.FooterNoteText, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource TextCaptionBrush}" TextWrapping="Wrap" />
@@ -210,7 +219,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Card 6: COPYRIGHT & OPEN-SOURCE NOTICES -->
+                <!-- Card 6: LICENSE & COPYRIGHT -->
                 <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" Padding="22,18">
                     <StackPanel Spacing="10">
                         <TextBlock Text="{x:Bind ViewModel.LegalEyebrowText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" />

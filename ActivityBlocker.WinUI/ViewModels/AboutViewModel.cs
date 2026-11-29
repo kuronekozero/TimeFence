@@ -37,12 +37,13 @@ public sealed partial class AboutViewModel : ObservableObject
     [ObservableProperty] private string _copyEmailButtonText = "Copy email";
     [ObservableProperty] private string _copiedEmailButtonText = "Copied!";
     [ObservableProperty] private string _openLogsButtonText = "Open logs folder";
+    [ObservableProperty] private string _reportBugButtonText = "Report a bug";
     [ObservableProperty] private string _footerNoteText = "All monitoring data stays locally on your device.";
     [ObservableProperty] private string _privacyEyebrowText = "PRIVACY & LOCAL DATA";
     [ObservableProperty] private string _privacyBodyText = "TimeFence runs 100% locally on your PC. Zero telemetry, zero analytics tracking, and no cloud uploads—your limits, schedules, and history stay in your local AppData folder and survive app updates.";
-    [ObservableProperty] private string _legalEyebrowText = "COPYRIGHT & OPEN-SOURCE NOTICES";
-    [ObservableProperty] private string _copyrightNoticeText = "© 2026 TimeFence · Created by kuronekozero. Original software and assets belong to the author.";
-    [ObservableProperty] private string _openSourceNoticesText = "Built with open-source components: .NET 8, Windows App SDK / WinUI 3, CommunityToolkit.Mvvm, CommunityToolkit.WinUI, Microsoft.Extensions.DependencyInjection, H.NotifyIcon.WinUI, and System.Drawing.Common (MIT License). Steamworks integration activates only when launched via Steam.";
+    [ObservableProperty] private string _legalEyebrowText = "LICENSE & COPYRIGHT";
+    [ObservableProperty] private string _copyrightNoticeText = "© 2026 Timofei Popov. All rights reserved. TimeFence is proprietary commercial software (not open source).";
+    [ObservableProperty] private string _openSourceNoticesText = "Built on Windows (.NET 8 & WinUI 3) using third-party runtime components provided under their respective authors' terms. Steamworks integration activates only when launched via Steam.";
 
     public string VersionText { get; }
     public string ContactEmail => "prometheus.tim123@gmail.com";
@@ -99,12 +100,13 @@ public sealed partial class AboutViewModel : ObservableObject
         CopyEmailButtonText = _localization.GetClean("about_copy_email_btn", "Copy email");
         CopiedEmailButtonText = _localization.GetClean("about_copied_email_btn", "Copied!");
         OpenLogsButtonText = _localization.GetClean("about_open_logs_btn", "Open logs folder");
+        ReportBugButtonText = _localization.GetClean("about_report_bug_btn", "Report a bug");
         FooterNoteText = _localization.GetClean("about_footer_note", "All monitoring data stays locally on your device.");
         PrivacyEyebrowText = _localization.GetClean("about_privacy_title", "PRIVACY & LOCAL DATA");
         PrivacyBodyText = _localization.GetClean("about_privacy_body", "TimeFence runs 100% locally on your PC. Zero telemetry, zero analytics tracking, and no cloud uploads—your limits, schedules, and history stay in your local AppData folder and survive app updates.");
-        LegalEyebrowText = _localization.GetClean("about_legal_heading", "COPYRIGHT & OPEN-SOURCE NOTICES");
-        CopyrightNoticeText = _localization.GetClean("about_copyright_notice", "© 2026 TimeFence · Created by kuronekozero. Original software and assets belong to the author.");
-        OpenSourceNoticesText = _localization.GetClean("about_oss_notices", "Built with open-source components: .NET 8, Windows App SDK / WinUI 3, CommunityToolkit.Mvvm, CommunityToolkit.WinUI, Microsoft.Extensions.DependencyInjection, H.NotifyIcon.WinUI, and System.Drawing.Common (MIT License). Steamworks integration activates only when launched via Steam.");
+        LegalEyebrowText = _localization.GetClean("about_legal_heading", "LICENSE & COPYRIGHT");
+        CopyrightNoticeText = _localization.GetClean("about_copyright_notice", "© 2026 Timofei Popov. All rights reserved. TimeFence is proprietary commercial software (not open source).");
+        OpenSourceNoticesText = _localization.GetClean("about_oss_notices", "Built on Windows (.NET 8 & WinUI 3) using third-party runtime components provided under their respective authors' terms. Steamworks integration activates only when launched via Steam.");
 
         Features.Clear();
         Features.Add(_localization.GetClean("about_feature_item_1", "Flexible daily, weekday, or single-date app limits"));

@@ -88,6 +88,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _logsTitleText = "Diagnostics & logs";
     [ObservableProperty] private string _logsDescText = "Open the folder containing daily diagnostic logs and crash reports";
     [ObservableProperty] private string _openLogsButtonText = "Open logs folder";
+    [ObservableProperty] private string _reportBugButtonText = "Report a bug";
     [ObservableProperty] private string _saveButtonText = "Save settings";
 
     [ObservableProperty] private string _passwordTooltipText = "Handy if you're setting TimeFence up for someone else, or if you want an extra lock so you can't turn off timers or protection on impulse.";
@@ -251,6 +252,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         LogsTitleText = _localization.GetClean("settings_logs_title", "Diagnostics & logs");
         LogsDescText = _localization.GetClean("settings_logs_desc", "Open the folder containing daily diagnostic logs and crash reports");
         OpenLogsButtonText = _localization.GetClean("settings_open_logs_folder", "Open logs folder");
+        ReportBugButtonText = _localization.GetClean("settings_report_bug_btn", "Report a bug");
         SaveButtonText = _localization.GetClean("save_settings_button", "Save settings");
         PasswordTooltipText = _localization.GetClean("tooltip_settings_password", "Handy if you're setting TimeFence up for someone else, or if you want an extra lock so you can't turn off timers or protection on impulse.");
         LanguageTooltipText = _localization.GetClean("tooltip_settings_language", "Switch the app language. Apologies in advance—several translations were done with AI, so a few phrases might sound a bit awkward here and there!");

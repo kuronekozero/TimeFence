@@ -2,6 +2,7 @@
     x:Class="ActivityBlocker.WinUI.Views.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:ActivityBlocker.WinUI.Controls"
     xmlns:converters="using:ActivityBlocker.WinUI.Converters"
     Background="Transparent">
 
@@ -168,7 +169,7 @@
                     Style="{StaticResource SurfaceCardStyle}"
                     CornerRadius="9"
                     Padding="16,14"
-                    ToolTipService.ToolTip="{x:Bind ViewModel.PasswordTooltipText, Mode=OneWay}">
+                    controls:QuickHoverTip.Text="{x:Bind ViewModel.PasswordTooltipText, Mode=OneWay}">
                     <StackPanel Spacing="10">
                         <Grid>
                             <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,100,0">
@@ -222,7 +223,7 @@
                     Style="{StaticResource SurfaceCardStyle}"
                     CornerRadius="9"
                     Padding="16,14"
-                    ToolTipService.ToolTip="{x:Bind ViewModel.LanguageTooltipText, Mode=OneWay}">
+                    controls:QuickHoverTip.Text="{x:Bind ViewModel.LanguageTooltipText, Mode=OneWay}">
                     <Grid>
                         <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,170,0">
                             <TextBlock Text="{x:Bind ViewModel.LanguageTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
@@ -281,7 +282,7 @@
                     Style="{StaticResource SurfaceCardStyle}"
                     CornerRadius="9"
                     Padding="16,14"
-                    ToolTipService.ToolTip="{x:Bind ViewModel.WatchdogTooltipText, Mode=OneWay}">
+                    controls:QuickHoverTip.Text="{x:Bind ViewModel.WatchdogTooltipText, Mode=OneWay}">
                     <Grid ColumnSpacing="14">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -323,7 +324,7 @@
                     Style="{StaticResource SurfaceCardStyle}"
                     CornerRadius="9"
                     Padding="16,14"
-                    ToolTipService.ToolTip="{x:Bind ViewModel.BlockingDelayTooltipText, Mode=OneWay}">
+                    controls:QuickHoverTip.Text="{x:Bind ViewModel.BlockingDelayTooltipText, Mode=OneWay}">
                     <Grid ColumnSpacing="14">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -468,12 +469,16 @@
                         <TextBlock Text="{x:Bind ViewModel.LogsTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
                         <TextBlock Text="{x:Bind ViewModel.LogsDescText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
                     </StackPanel>
-                    <Button
-                        Grid.Column="1"
-                        Content="{x:Bind ViewModel.OpenLogsButtonText, Mode=OneWay}"
-                        Style="{StaticResource SubtleNeutralButtonStyle}"
-                        VerticalAlignment="Center"
-                        Click="OpenLogsFolderButton_Click" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Button
+                            Content="{x:Bind ViewModel.ReportBugButtonText, Mode=OneWay}"
+                            Style="{StaticResource OutlineBlueButtonStyle}"
+                            Click="ReportBugButton_Click" />
+                        <Button
+                            Content="{x:Bind ViewModel.OpenLogsButtonText, Mode=OneWay}"
+                            Style="{StaticResource SubtleNeutralButtonStyle}"
+                            Click="OpenLogsFolderButton_Click" />
+                    </StackPanel>
                 </Grid>
             </Border>
 

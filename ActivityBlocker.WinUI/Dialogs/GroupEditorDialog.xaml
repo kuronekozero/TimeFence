@@ -2,6 +2,7 @@
     x:Class="ActivityBlocker.WinUI.Dialogs.GroupEditorDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:ActivityBlocker.WinUI.Controls"
     xmlns:converters="using:ActivityBlocker.WinUI.Converters"
     xmlns:dialogs="using:ActivityBlocker.WinUI.Dialogs"
     Background="{ThemeResource SurfaceWhiteBrush}"
@@ -176,7 +177,7 @@
                                                     <CheckBox
                                                         IsChecked="{x:Bind EnableKeywordFiltering, Mode=TwoWay}"
                                                         Content="{x:Bind EnableFilteringText}"
-                                                        ToolTipService.ToolTip="{x:Bind EnableFilteringTooltipText}"
+                                                        controls:QuickHoverTip.Text="{x:Bind EnableFilteringTooltipText}"
                                                         FontSize="12"
                                                         Foreground="{ThemeResource TextSecondaryBrush}" />
 
@@ -249,7 +250,7 @@
                                                         <CheckBox
                                                             IsChecked="{x:Bind ReverseMatching, Mode=TwoWay}"
                                                             Content="{x:Bind ReverseMatchingText}"
-                                                            ToolTipService.ToolTip="{x:Bind ReverseMatchingTooltipText}"
+                                                            controls:QuickHoverTip.Text="{x:Bind ReverseMatchingTooltipText}"
                                                             FontSize="11"
                                                             Foreground="{ThemeResource TextSecondaryBrush}" />
                                                         <CheckBox
@@ -263,14 +264,14 @@
                                                         <RadioButton
                                                             GroupName="{x:Bind BlockModeGroupName}"
                                                             Content="{x:Bind BlockEntireAppText}"
-                                                            ToolTipService.ToolTip="{x:Bind BlockEntireAppTooltipText}"
+                                                            controls:QuickHoverTip.Text="{x:Bind BlockEntireAppTooltipText}"
                                                             IsChecked="{x:Bind BlockEntireApp, Mode=TwoWay}"
                                                             FontSize="11"
                                                             Foreground="{ThemeResource TextSecondaryBrush}" />
                                                         <RadioButton
                                                             GroupName="{x:Bind BlockModeGroupName}"
                                                             Content="{x:Bind BlockKeywordsOnlyText}"
-                                                            ToolTipService.ToolTip="{x:Bind BlockKeywordsOnlyTooltipText}"
+                                                            controls:QuickHoverTip.Text="{x:Bind BlockKeywordsOnlyTooltipText}"
                                                             IsChecked="{x:Bind BlockKeywordsOnly, Mode=TwoWay}"
                                                             FontSize="11"
                                                             Foreground="{ThemeResource TextSecondaryBrush}" />

@@ -77,7 +77,7 @@
                             <CheckBox
                                 IsChecked="{x:Bind ViewModel.IncludePreviousUsage, Mode=TwoWay}"
                                 Content="{x:Bind ViewModel.IncludePreviousUsageText, Mode=OneWay}"
-                                ToolTipService.ToolTip="{x:Bind ViewModel.IncludePreviousUsageTooltipText, Mode=OneWay}"
+                                controls:QuickHoverTip.Text="{x:Bind ViewModel.IncludePreviousUsageTooltipText, Mode=OneWay}"
                                 FontSize="13"
                                 Foreground="{ThemeResource TextSecondaryBrush}" />
                         </StackPanel>

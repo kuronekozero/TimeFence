@@ -774,4 +774,77 @@ public sealed class DomainServicesTests
             }
         }
     }
+
+    [Fact]
+    public void BugReportService_PackagesLogsEvenWhenSharedLockedAndBuildsEmailUris()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"timefence-bugreport-test-{Guid.NewGuid():N}");
+        var logsDir = Path.Combine(tempRoot, "logs");
+        var outDir = Path.Combine(tempRoot, "reports");
+        try
+        {
+            Directory.CreateDirectory(logsDir);
+            var dailyLog = Path.Combine(logsDir, "timefence-2026-11-29.log");
+            var crashLog = Path.Combine(logsDir, "crash-latest.log");
+            File.WriteAllText(crashLog, "CRASH DETAILS: NullReferenceException at TestFrame");
+
+            var svc = new BugReportService();
+
+            // Hold dailyLog open for writing with FileShare.ReadWrite just like live app logging
+            using (var writerLock = new FileStream(dailyLog, FileMode.Create, FileAccess.Write, FileShare.ReadWrite))
+            using (var sw = new StreamWriter(writerLock))
+            {
+                sw.WriteLine("[INFO] Active session line");
+                sw.Flush();
+
+                var inventory = svc.InspectLogs(logsDir);
+                Assert.Equal(2, inventory.FileCount);
+                Assert.True(inventory.HasCrashReport);
+                Assert.True(inventory.TotalBytes > 0);
+
+                var withLogs = svc.CreateBugReportBundle(
+                    new BugReportRequest(
+                        "Clicked statistics tab and saw an issue.",
+                        IncludeLogs: true,
+                        AppVersion: "1.0.0",
+                        Edition: "Steam Software",
+                        LanguageCode: "en"),
+                    customLogDirectory: logsDir,
+                    customOutputDirectory: outDir);
+
+                Assert.True(File.Exists(withLogs.ZipFilePath));
+                Assert.Equal(2, withLogs.IncludedLogFiles);
+                Assert.StartsWith("mailto:prometheus.tim123@gmail.com?", withLogs.MailtoUri, StringComparison.Ordinal);
+                Assert.Contains("https://mail.google.com/mail/?view=cm", withLogs.GmailComposeUri, StringComparison.Ordinal);
+                Assert.Contains("Clicked statistics tab", withLogs.EmailBody, StringComparison.Ordinal);
+
+                using var archive = System.IO.Compression.ZipFile.OpenRead(withLogs.ZipFilePath);
+                var entryNames = archive.Entries.Select(e => e.FullName).ToList();
+                Assert.Contains("report_summary.txt", entryNames);
+                Assert.Contains("logs/crash-latest.log", entryNames);
+                Assert.Contains("logs/timefence-2026-11-29.log", entryNames);
+
+                using var summaryReader = new StreamReader(archive.GetEntry("report_summary.txt")!.Open());
+                var summaryText = summaryReader.ReadToEnd();
+                Assert.Contains("Clicked statistics tab and saw an issue.", summaryText);
+                Assert.Contains("Steam Software", summaryText);
+            }
+
+            // When IncludeLogs is false, no log entries should be packed
+            var noLogs = svc.CreateBugReportBundle(
+                new BugReportRequest("UI typo report", IncludeLogs: false, "1.0.0", "Windows Standalone", "en"),
+                customLogDirectory: logsDir,
+                customOutputDirectory: outDir);
+            Assert.Equal(0, noLogs.IncludedLogFiles);
+            using var archiveNoLogs = System.IO.Compression.ZipFile.OpenRead(noLogs.ZipFilePath);
+            Assert.DoesNotContain(archiveNoLogs.Entries, e => e.FullName.StartsWith("logs/", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
 }

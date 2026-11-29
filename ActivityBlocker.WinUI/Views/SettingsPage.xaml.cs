@@ -190,6 +190,31 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private async void ReportBugButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (XamlRoot is null || !App.TryEnterDialog()) return;
+
+            try
+            {
+                var dialog = _services.GetRequiredService<BugReportDialog>();
+                dialog.XamlRoot = XamlRoot;
+                dialog.RequestedTheme = _themeService.CurrentTheme;
+                dialog.Prepare();
+                await dialog.ShowAsync();
+            }
+            finally
+            {
+                App.ExitDialog();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppDiagnosticLogService.LogError("Settings.ReportBug", "Failed opening bug report dialog", ex);
+        }
+    }
+
     private void OpenLogsFolderButton_Click(object sender, RoutedEventArgs e)
     {
         try
