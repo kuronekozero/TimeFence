@@ -246,8 +246,7 @@ public sealed class ConfigBackupService
                     DisplayName = string.IsNullOrWhiteSpace(timer.DisplayName) ? timer.AppName.Trim() : timer.DisplayName,
                     ScheduleType = timer.ScheduleType,
                     ActiveDays = (timer.ActiveDays ?? new List<DayOfWeek>()).Distinct().ToList(),
-                    SpecificDate = timer.SpecificDate,
-                    ReverseMode = timer.ReverseMode
+                    SpecificDate = timer.SpecificDate
                 };
             }
             parsed.Timers = validTimers;
@@ -288,13 +287,12 @@ public sealed class ConfigBackupService
                     IsRecurring = sched.IsRecurring,
                     RecurringGroupId = sched.RecurringGroupId,
                     ColorHex = string.IsNullOrWhiteSpace(sched.ColorHex)
-                        ? ScheduleEvaluatorService.PickColorForApps(apps.Count > 0 ? apps : groupIds, sched.ReverseMode)
+                        ? ScheduleEvaluatorService.PickColorForApps(apps.Count > 0 ? apps : groupIds)
                         : sched.ColorHex,
-                    RuleMode = sched.ReverseMode ? ScheduleRuleMode.FullBlock : sched.RuleMode,
-                    TimeLimitSeconds = (!sched.ReverseMode && sched.RuleMode == ScheduleRuleMode.TimeLimit)
+                    RuleMode = sched.RuleMode,
+                    TimeLimitSeconds = sched.RuleMode == ScheduleRuleMode.TimeLimit
                         ? Math.Max(1, sched.TimeLimitSeconds)
-                        : 0,
-                    ReverseMode = sched.ReverseMode
+                        : 0
                 });
             }
             parsed.Schedules = validSchedules;
@@ -340,8 +338,7 @@ public sealed class ConfigBackupService
             BackgroundConfigsByTimer = currentState.BackgroundConfigsByTimer.ToDictionary(k => k.Key, k => new BackgroundDetectionConfig { Enabled = k.Value.Enabled }),
             Schedules = currentState.Schedules.Select(CloneSchedule).ToList(),
             DailyHistory = currentState.DailyHistory.ToDictionary(k => k.Key, k => CloneSnapshot(k.Value), StringComparer.Ordinal),
-            LastDailyResetDate = currentState.LastDailyResetDate ?? DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd"),
-            ReverseBlockingPaused = currentState.ReverseBlockingPaused
+            LastDailyResetDate = currentState.LastDailyResetDate ?? DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd")
         };
 
         // Ensure referenced groups exist if user selects timers or schedules that rely on groups present in the backup
@@ -581,8 +578,7 @@ public sealed class ConfigBackupService
         DisplayName = t.DisplayName,
         ScheduleType = t.ScheduleType,
         ActiveDays = new List<DayOfWeek>(t.ActiveDays ?? new List<DayOfWeek>()),
-        SpecificDate = t.SpecificDate,
-        ReverseMode = t.ReverseMode
+        SpecificDate = t.SpecificDate
     };
 
     private static KeywordRuleConfig CloneKeywordRule(KeywordRuleConfig k) => new()
@@ -606,8 +602,7 @@ public sealed class ConfigBackupService
         RecurringGroupId = s.RecurringGroupId,
         ColorHex = s.ColorHex,
         RuleMode = s.RuleMode,
-        TimeLimitSeconds = s.TimeLimitSeconds,
-        ReverseMode = s.ReverseMode
+        TimeLimitSeconds = s.TimeLimitSeconds
     };
 
     private static DailyUsageSnapshot CloneSnapshot(DailyUsageSnapshot s, string? overrideDate = null)

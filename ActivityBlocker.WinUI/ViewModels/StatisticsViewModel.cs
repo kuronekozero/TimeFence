@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text.RegularExpressions;
 using ActivityBlocker.Core.Models;
 using ActivityBlocker.Core.Services;
 using ActivityBlocker.WinUI.Services;
@@ -9,8 +10,7 @@ namespace ActivityBlocker.WinUI.ViewModels;
 
 public sealed partial class TimelineBarItemViewModel : ObservableObject
 {
-    public string DateKey { get; init; } = string.Empty;
-
+    [ObservableProperty] private string _dateKey = string.Empty;
     [ObservableProperty] private string _axisLabel = string.Empty;
     [ObservableProperty] private string _tooltipText = string.Empty;
     [ObservableProperty] private bool _isClickable;
@@ -89,7 +89,7 @@ public sealed partial class StatWebsiteItemViewModel : ObservableObject
 public sealed partial class StatisticsViewModel : ObservableObject
 {
     private const double ChartPlotHeight = 172.0;
-    private const int InitialRowLimit = 25;
+    private const int InitialRowLimit = 12;
 
     private readonly MonitoringCoordinatorService _coordinator;
     private readonly UsageStatisticsService _statsService;
@@ -97,7 +97,16 @@ public sealed partial class StatisticsViewModel : ObservableObject
     private readonly ThemeService _themeService;
     private bool _syncingDate;
     private bool _isViewActive;
+    private long _lastRenderedStateVersion = -1;
+    private DateOnly _lastRenderedDate = DateOnly.MinValue;
     private DateTimeOffset _lastLiveRefreshUtc = DateTimeOffset.MinValue;
+    private bool _lastIsViewingLiveToday;
+    private bool _lastHasTimelineData;
+    private bool _lastHasApps;
+    private bool _lastHasWebsites;
+
+    [GeneratedRegex(@"\.[a-z.]+$")]
+    private static partial Regex SiteTldRegex();
 
     public ObservableCollection<TimelineBarItemViewModel> TimelineBars { get; } = new();
     public ObservableCollection<CategoryShareItemViewModel> CategoryRows { get; } = new();
@@ -152,8 +161,13 @@ public sealed partial class StatisticsViewModel : ObservableObject
 
     public bool IsViewActive => _isViewActive;
 
-    public bool IsViewingLiveToday => AnchorDate == DateOnly.FromDateTime(DateTime.Now) ||
-                                      (RangeMode != StatsRangeMode.Day && AnchorDate >= DateOnly.FromDateTime(DateTime.Now).AddDays(-6));
+    public bool IsViewingLiveToday => IsTodayInViewedPeriod(DateOnly.FromDateTime(DateTime.Now));
+
+    private bool IsTodayInViewedPeriod(DateOnly today)
+    {
+        var (start, end, _) = UsageStatisticsService.GetPeriodDateBounds(RangeMode, AnchorDate);
+        return today >= start && today <= end;
+    }
 
     public bool IsDayRange => RangeMode == StatsRangeMode.Day;
     public bool IsWeekRange => RangeMode == StatsRangeMode.Week;
@@ -206,7 +220,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
         {
             if (!_isViewActive) return;
             var today = DateOnly.FromDateTime(DateTime.Now);
-            if (AnchorDate > today) return;
+            if (!IsTodayInViewedPeriod(today)) return;
             if ((DateTimeOffset.UtcNow - _lastLiveRefreshUtc).TotalSeconds >= 2.0)
             {
                 _lastLiveRefreshUtc = DateTimeOffset.UtcNow;
@@ -215,14 +229,18 @@ public sealed partial class StatisticsViewModel : ObservableObject
         };
         _localization.LanguageChanged += (_, _) =>
         {
+            _lastRenderedStateVersion = -1;
             RefreshLocalizedLabels();
             if (_isViewActive) Refresh();
         };
         _themeService.ThemeChanged += (_, _) =>
         {
+            _lastRenderedStateVersion = -1;
+            NotifySegmentStylingProperties();
             if (_isViewActive) Refresh();
         };
 
+        _lastIsViewingLiveToday = IsViewingLiveToday;
         RefreshLocalizedLabels();
     }
 
@@ -232,7 +250,11 @@ public sealed partial class StatisticsViewModel : ObservableObject
         if (isActive)
         {
             _lastLiveRefreshUtc = DateTimeOffset.UtcNow;
-            Refresh();
+            var today = DateOnly.FromDateTime(DateTime.Now);
+            if (_lastRenderedStateVersion != _coordinator.StateVersion || _lastRenderedDate != today)
+            {
+                Refresh();
+            }
         }
         else
         {
@@ -244,7 +266,11 @@ public sealed partial class StatisticsViewModel : ObservableObject
     {
         _isViewActive = true;
         _lastLiveRefreshUtc = DateTimeOffset.UtcNow;
-        Refresh();
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        if (_lastRenderedStateVersion != _coordinator.StateVersion || _lastRenderedDate != today)
+        {
+            Refresh();
+        }
     }
 
     partial void OnSelectedDateOffsetChanged(DateTimeOffset? value)
@@ -311,11 +337,23 @@ public sealed partial class StatisticsViewModel : ObservableObject
     public void InspectDayBucket(string dateKey)
     {
         if (!DateOnly.TryParse(dateKey, out var parsed)) return;
-        SetAnchorDate(parsed);
-        if (RangeMode != StatsRangeMode.Day)
+        var rangeChanged = RangeMode != StatsRangeMode.Day;
+        var dateChanged = AnchorDate != parsed;
+        if (!rangeChanged && !dateChanged) return;
+
+        _syncingDate = true;
+        AnchorDate = parsed;
+        SelectedDateOffset = new DateTimeOffset(parsed.ToDateTime(TimeOnly.MinValue));
+        _syncingDate = false;
+
+        if (rangeChanged)
         {
-            SetRange(StatsRangeMode.Day);
+            RangeMode = StatsRangeMode.Day;
+            NotifySegmentStylingProperties();
+            RefreshLocalizedLabels();
         }
+
+        Refresh();
     }
 
     public void NotifyLimitSaved(string targetLabel, string? site = null)
@@ -431,6 +469,9 @@ public sealed partial class StatisticsViewModel : ObservableObject
 
     private void RefreshCore()
     {
+        var stateVersion = _coordinator.StateVersion;
+        var renderedDate = DateOnly.FromDateTime(DateTime.Now);
+
         var dayNames = new[]
         {
             _localization.GetClean("day_mon", "Mon"),
@@ -442,8 +483,44 @@ public sealed partial class StatisticsViewModel : ObservableObject
             _localization.GetClean("day_sun", "Sun")
         };
 
-        var history = _coordinator.GetDailyHistorySnapshot();
-        var agg = _statsService.Aggregate(history, RangeMode, AnchorDate, dayNames);
+        var stateSnapshot = _coordinator.ReadState(state =>
+        {
+            var history = new Dictionary<string, DailyUsageSnapshot>(state.DailyHistory, StringComparer.Ordinal);
+
+            var limited = state.Timers.Values
+                .SelectMany(t => RuleEngineService.ResolveTimerTargetApps(t, state.Groups))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var scheduled = state.Schedules
+                .SelectMany(s =>
+                {
+                    var set = new List<string>(s.AppNames);
+                    foreach (var gid in s.GroupIds)
+                    {
+                        if (state.Groups.TryGetValue(gid, out var g))
+                        {
+                            set.AddRange(g.AppNames);
+                        }
+                    }
+                    return set;
+                })
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var kwSet = state.KeywordRulesByTimer.Values
+                .Where(k => k.Enabled)
+                .SelectMany(k => k.Keywords)
+                .Concat(state.Groups.Values
+                    .SelectMany(g => g.MemberKeywordRules.Values)
+                    .Where(k => k.Enabled)
+                    .SelectMany(k => k.Keywords))
+                .Select(w => w.Trim().ToLowerInvariant())
+                .Where(w => !string.IsNullOrEmpty(w))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            return (history, limited, scheduled, kwSet);
+        });
+
+        var agg = _statsService.Aggregate(stateSnapshot.history, RangeMode, AnchorDate, dayNames);
         var isDark = _themeService.IsDarkMode;
 
         PeriodRangeLabel = RangeMode switch
@@ -479,63 +556,25 @@ public sealed partial class StatisticsViewModel : ObservableObject
             ? $"{KeywordMatcherService.FormatBudgetDuration(topSite.Seconds)} · {_localization.FormatClean("stats_via_browser", "via {browser}", ("browser", CleanAppTitle(topSite.Browser)))}"
             : _localization.GetClean("stats_kpi_no_data", "No activity yet");
 
-        var ruleSnap = _coordinator.ReadState(state =>
+        var limitedApps = stateSnapshot.limited;
+        var scheduledApps = stateSnapshot.scheduled;
+        var isLiveToday = IsViewingLiveToday;
+        if (isLiveToday != _lastIsViewingLiveToday)
         {
-            var limited = state.Timers.Values
-                .SelectMany(t => RuleEngineService.ResolveTimerTargetApps(t, state.Groups))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _lastIsViewingLiveToday = isLiveToday;
+            OnPropertyChanged(nameof(IsViewingLiveToday));
+        }
 
-            var scheduled = state.Schedules
-                .SelectMany(s =>
-                {
-                    var set = new List<string>(s.AppNames);
-                    foreach (var gid in s.GroupIds)
-                    {
-                        if (state.Groups.TryGetValue(gid, out var g))
-                        {
-                            set.AddRange(g.AppNames);
-                        }
-                    }
-                    return set;
-                })
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            var kwSet = state.KeywordRulesByTimer.Values
-                .Where(k => k.Enabled)
-                .SelectMany(k => k.Keywords)
-                .Concat(state.Groups.Values
-                    .SelectMany(g => g.MemberKeywordRules.Values)
-                    .Where(k => k.Enabled)
-                    .SelectMany(k => k.Keywords))
-                .Select(w => w.Trim().ToLowerInvariant())
-                .Where(w => !string.IsNullOrEmpty(w))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            return (limited, scheduled, kwSet);
-        });
-        var limitedApps = ruleSnap.limited;
-        var scheduledApps = ruleSnap.scheduled;
-        OnPropertyChanged(nameof(IsViewingLiveToday));
-
-        // Timeline bars (in-place sync to avoid UI tree churn every 2 seconds)
+        // Timeline bars (reuse slot objects by index so switching Day/Week/Month never rebuilds containers)
         var maxSec = agg.Timeline.Count > 0 ? agg.Timeline.Max(b => b.TotalSeconds) : 0;
         if (maxSec <= 0) maxSec = 3600;
         var barWidth = RangeMode == StatsRangeMode.Week ? 44.0 : RangeMode == StatsRangeMode.Day ? 18.0 : 15.0;
 
-        var timelineSource = agg.Timeline
-            .Select((bucket, index) => (Bucket: bucket, Index: index))
-            .ToList();
-
-        SyncCollectionByKey(
+        SyncTimelineSlots(
             TimelineBars,
-            timelineSource,
-            item => item.DateKey,
-            src => src.Bucket.Key,
-            src => new TimelineBarItemViewModel { DateKey = src.Bucket.Key },
-            (vm, src) =>
+            agg.Timeline,
+            (vm, b, i) =>
             {
-                var b = src.Bucket;
-                var i = src.Index;
                 var showAxis = RangeMode == StatsRangeMode.Week ||
                                (RangeMode == StatsRangeMode.Day && i % 3 == 0) ||
                                (RangeMode == StatsRangeMode.Month && (i % 5 == 0 || i == agg.Timeline.Count - 1));
@@ -555,6 +594,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
                 var mediaH = Scale(AppCategory.Media);
                 var otherH = Math.Max(0, totalBarHeight - (workH + browserH + gamesH + socialH + mediaH));
 
+                vm.DateKey = b.Key;
                 vm.AxisLabel = showAxis ? b.Label : string.Empty;
                 vm.TooltipText = $"{b.SubLabel}: {KeywordMatcherService.FormatBudgetDuration(b.TotalSeconds)}";
                 vm.IsClickable = RangeMode != StatsRangeMode.Day && b.TotalSeconds > 0;
@@ -600,7 +640,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
         HasMoreApps = allFilteredApps.Count > InitialRowLimit;
         AppsToggleButtonText = HasMoreApps
             ? (ShowAllApps
-                ? _localization.GetClean("stats_show_top_apps", "Show top 25")
+                ? _localization.GetClean("stats_show_top_apps", "Show top 12")
                 : _localization.FormatClean("stats_show_all_apps", "Show all ({count})", ("count", allFilteredApps.Count)))
             : string.Empty;
 
@@ -638,7 +678,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
             });
 
         // Website rows (capped initially, updated in place so "+ Limit site" hover never sticks)
-        var limitedKeywords = ruleSnap.kwSet;
+        var limitedKeywords = stateSnapshot.kwSet;
         var limitSiteBtnText = _localization.GetClean("stats_action_limit_site", "+ Limit site");
         var allWebsites = FilterModeIndex == 1
             ? new List<AggregatedWebsiteResult>()
@@ -647,7 +687,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
         HasMoreWebsites = allWebsites.Count > InitialRowLimit;
         WebsitesToggleButtonText = HasMoreWebsites
             ? (ShowAllWebsites
-                ? _localization.GetClean("stats_show_top_sites", "Show top 25")
+                ? _localization.GetClean("stats_show_top_sites", "Show top 12")
                 : _localization.FormatClean("stats_show_all_sites", "Show all ({count})", ("count", allWebsites.Count)))
             : string.Empty;
 
@@ -663,7 +703,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
             src => new StatWebsiteItemViewModel { Site = src.Site },
             (vm, site) =>
             {
-                var baseName = System.Text.RegularExpressions.Regex.Replace(site.Site, @"\.[a-z.]+$", string.Empty);
+                var baseName = SiteTldRegex().Replace(site.Site, string.Empty);
                 var isSiteLimited = limitedKeywords.Contains(site.Site) || limitedKeywords.Contains(baseName);
                 var browserClean = CleanAppTitle(site.Browser);
                 var viaText = _localization.FormatClean("stats_via_browser", "via {browser}", ("browser", browserClean));
@@ -679,13 +719,56 @@ public sealed partial class StatisticsViewModel : ObservableObject
                 vm.ActionButtonLabel = limitSiteBtnText;
             });
 
-        NotifySegmentStylingProperties();
-        OnPropertyChanged(nameof(HasTimelineData));
-        OnPropertyChanged(nameof(HasNoTimelineData));
-        OnPropertyChanged(nameof(HasApps));
-        OnPropertyChanged(nameof(HasNoApps));
-        OnPropertyChanged(nameof(HasWebsites));
-        OnPropertyChanged(nameof(HasNoWebsites));
+        var hasTimeline = HasTimelineData;
+        if (hasTimeline != _lastHasTimelineData)
+        {
+            _lastHasTimelineData = hasTimeline;
+            OnPropertyChanged(nameof(HasTimelineData));
+            OnPropertyChanged(nameof(HasNoTimelineData));
+        }
+
+        var hasApps = HasApps;
+        if (hasApps != _lastHasApps)
+        {
+            _lastHasApps = hasApps;
+            OnPropertyChanged(nameof(HasApps));
+            OnPropertyChanged(nameof(HasNoApps));
+        }
+
+        var hasWebsites = HasWebsites;
+        if (hasWebsites != _lastHasWebsites)
+        {
+            _lastHasWebsites = hasWebsites;
+            OnPropertyChanged(nameof(HasWebsites));
+            OnPropertyChanged(nameof(HasNoWebsites));
+        }
+
+        _lastRenderedStateVersion = stateVersion;
+        _lastRenderedDate = renderedDate;
+    }
+
+    private static void SyncTimelineSlots(
+        ObservableCollection<TimelineBarItemViewModel> target,
+        IReadOnlyList<TimelineBucketResult> source,
+        Action<TimelineBarItemViewModel, TimelineBucketResult, int> updateItem)
+    {
+        var sharedCount = Math.Min(target.Count, source.Count);
+        for (var i = 0; i < sharedCount; i++)
+        {
+            updateItem(target[i], source[i], i);
+        }
+
+        while (target.Count > source.Count)
+        {
+            target.RemoveAt(target.Count - 1);
+        }
+
+        for (var i = target.Count; i < source.Count; i++)
+        {
+            var created = new TimelineBarItemViewModel();
+            updateItem(created, source[i], i);
+            target.Add(created);
+        }
     }
 
     private static void SyncCollectionByKey<TItem, TSource>(

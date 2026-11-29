@@ -572,7 +572,6 @@
     "backup_mode_merge": "Объединить с текущими данными (рекомендуется)",
     "backup_mode_replace": "Заменить выбранные категории",
     "backup_select_one_error": "Выберите хотя бы одну категорию.",
-    "dashboard_advanced_limit_btn": "Группа / Обратный лимит...",
     "dashboard_edit": "Изменить",
     "dashboard_hint_edit_rules": "Редактируйте лимиты, ключевые слова и расписания прямо из списка",
     "group_badge": "ГРУППА",

@@ -572,7 +572,6 @@
     "backup_mode_merge": "Fusionner avec les données existantes (recommandé)",
     "backup_mode_replace": "Remplacer les catégories sélectionnées",
     "backup_select_one_error": "Sélectionnez au moins une catégorie.",
-    "dashboard_advanced_limit_btn": "Groupe / Limite inversée...",
     "dashboard_edit": "Modifier",
     "dashboard_hint_edit_rules": "Modifiez les limites, mots-clés et planifications depuis chaque ligne",
     "group_badge": "GROUPE",

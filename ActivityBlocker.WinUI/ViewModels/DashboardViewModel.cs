@@ -14,10 +14,8 @@ public sealed partial class ActiveLimitRowViewModel : ObservableObject
     public string CleanTitle { get; init; } = string.Empty;
     public string InitialLetter { get; init; } = "A";
     public bool IsGroupTarget { get; init; }
-    public bool IsReverseMode { get; init; }
 
     [ObservableProperty] private string _targetBadgeText = string.Empty;
-    [ObservableProperty] private string _reverseBadgeText = string.Empty;
     [ObservableProperty] private string _subtitleText = "Daily usage";
     [ObservableProperty] private string _usageText = string.Empty;
     [ObservableProperty] private double _progressRatio;
@@ -45,6 +43,7 @@ public sealed partial class AppGroupCardViewModel : ObservableObject
     [ObservableProperty] private bool _hasGroupLimit;
     [ObservableProperty] private string _combinedProgressText = string.Empty;
     [ObservableProperty] private double _combinedProgressRatio;
+    [ObservableProperty] private string _progressFillHex = "#2563EB";
     [ObservableProperty] private string _groupLimitButtonLabel = "Set group limit";
     [ObservableProperty] private string _editButtonLabel = "Edit";
     [ObservableProperty] private string _deleteButtonLabel = "Delete";
@@ -85,12 +84,6 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     public bool IsDaysOfWeekMode => ScheduleModeIndex == 1;
     public bool IsSpecificDateMode => ScheduleModeIndex == 2;
-
-    // Emergency Reverse Pause Banner
-    [ObservableProperty] private bool _showReverseBanner;
-    [ObservableProperty] private string _reverseBannerTitleText = string.Empty;
-    [ObservableProperty] private string _reverseBannerSubtitleText = string.Empty;
-    [ObservableProperty] private string _reverseBannerActionText = "Emergency pause";
 
     [ObservableProperty] private string _pageTitleText = "Dashboard";
     [ObservableProperty] private string _pageSubtitleText = "Set a time budget and active schedule for each application.";
@@ -283,8 +276,6 @@ public sealed partial class DashboardViewModel : ObservableObject
 
         var snapshot = _coordinator.ReadState(state => new
         {
-            HasAnyReverseRules = state.Timers.Values.Any(t => t.ReverseMode) || state.Schedules.Any(s => s.ReverseMode),
-            ReverseBlockingPaused = state.ReverseBlockingPaused,
             Groups = state.Groups.ToDictionary(
                 kvp => kvp.Key,
                 kvp => new AppGroup
@@ -318,8 +309,7 @@ public sealed partial class DashboardViewModel : ObservableObject
                 DisplayName = t.DisplayName,
                 ScheduleType = t.ScheduleType,
                 ActiveDays = new List<DayOfWeek>(t.ActiveDays),
-                SpecificDate = t.SpecificDate,
-                ReverseMode = t.ReverseMode
+                SpecificDate = t.SpecificDate
             }).ToList(),
             UsageSeconds = state.TimerUsage.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.TotalSeconds),
             BlockedIds = state.BlockedForToday.Keys.ToHashSet(StringComparer.Ordinal),
@@ -336,26 +326,8 @@ public sealed partial class DashboardViewModel : ObservableObject
             BackgroundEnabled = state.BackgroundConfigsByTimer.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.Enabled)
         });
 
-        // Reverse blocking emergency banner
-        ShowReverseBanner = snapshot.HasAnyReverseRules || snapshot.ReverseBlockingPaused || _coordinator.IsReverseBlockingActiveNow;
-        if (snapshot.ReverseBlockingPaused)
-        {
-            ReverseBannerTitleText = _localization.GetClean("reverse_banner_paused_title", "Reverse blocking is paused (emergency recovery)");
-            ReverseBannerSubtitleText = _localization.GetClean("reverse_banner_paused_desc", "Allowlist enforcement is temporarily suspended. Resume whenever you are ready.");
-            ReverseBannerActionText = _localization.GetClean("reverse_emergency_resume", "Resume reverse blocking");
-        }
-        else if (_coordinator.IsReverseBlockingActiveNow)
-        {
-            ReverseBannerTitleText = _localization.GetClean("reverse_banner_active_title", "Reverse mode blocking active");
-            ReverseBannerSubtitleText = _localization.GetClean("reverse_banner_active_desc", "Only allowed apps/groups plus essential Windows and TimeFence processes can run right now.");
-            ReverseBannerActionText = _localization.GetClean("reverse_emergency_pause", "Emergency pause");
-        }
-        else
-        {
-            ReverseBannerTitleText = _localization.GetClean("reverse_banner_armed_title", "Reverse rules armed");
-            ReverseBannerSubtitleText = _localization.GetClean("reverse_banner_armed_desc", "Reverse limits or scheduled allow-only rules are configured and monitoring.");
-            ReverseBannerActionText = _localization.GetClean("reverse_emergency_pause", "Emergency pause");
-        }
+        var isDark = _themeService.IsDarkMode;
+        var today = DateOnly.FromDateTime(DateTime.Now);
 
         // Application Groups folder cards (update in-place when IDs match to avoid ItemsRepeater churn)
         var groupsOrdered = snapshot.Groups.Values
@@ -402,6 +374,12 @@ public sealed partial class DashboardViewModel : ObservableObject
                 ? $"{KeywordMatcherService.FormatBudgetDuration(used)} / {KeywordMatcherService.FormatBudgetDuration(limit)}"
                 : _localization.GetClean("group_no_limit_yet", "No group timer set");
             card.CombinedProgressRatio = hasTimer ? Math.Clamp(used / limit, 0.0, 1.0) : 0.0;
+            var isGroupBlocked = groupTimer is not null &&
+                _scheduleEvaluator.IsTimerActiveOnDate(groupTimer, today) &&
+                (snapshot.BlockedIds.Contains(groupTimer.Id) || used >= limit);
+            card.ProgressFillHex = isGroupBlocked
+                ? (isDark ? "#F87171" : "#D92D20")
+                : (isDark ? "#3B82F6" : "#2563EB");
             card.GroupLimitButtonLabel = hasTimer
                 ? _localization.GetClean("group_edit_limit_btn", "Edit limit")
                 : _localization.GetClean("group_set_limit_btn", "Set group limit");
@@ -458,8 +436,7 @@ public sealed partial class DashboardViewModel : ObservableObject
                 var existing = ActiveLimits[idx];
                 return string.Equals(existing.TimerId, m.timer.Id, StringComparison.Ordinal) &&
                        string.Equals(existing.CleanTitle, m.cleanName, StringComparison.Ordinal) &&
-                       existing.IsGroupTarget == (m.timer.TargetType == TimerTargetType.Group) &&
-                       existing.IsReverseMode == m.timer.ReverseMode;
+                       existing.IsGroupTarget == (m.timer.TargetType == TimerTargetType.Group);
             }).All(x => x);
 
         if (!canReuseLimitRows)
@@ -478,8 +455,7 @@ public sealed partial class DashboardViewModel : ObservableObject
                     AppName = timer.AppName,
                     CleanTitle = cleanName,
                     InitialLetter = initial,
-                    IsGroupTarget = timer.TargetType == TimerTargetType.Group,
-                    IsReverseMode = timer.ReverseMode
+                    IsGroupTarget = timer.TargetType == TimerTargetType.Group
                 };
 
             snapshot.UsageSeconds.TryGetValue(timer.Id, out var usedSec);
@@ -547,15 +523,12 @@ public sealed partial class DashboardViewModel : ObservableObject
         row.TargetBadgeText = timer.TargetType == TimerTargetType.Group
             ? _localization.GetClean("group_badge", "GROUP")
             : string.Empty;
-        row.ReverseBadgeText = timer.ReverseMode
-            ? _localization.GetClean("reverse_badge", "REVERSE")
-            : string.Empty;
 
         row.UsageText = $"{KeywordMatcherService.FormatBudgetDuration(usedSec)}  /  {KeywordMatcherService.FormatBudgetDuration(limitSec)}";
         row.ProgressRatio = ratio;
         row.ProgressFillHex = isBlocked
-            ? (timer.ReverseMode ? "#D97706" : (isDark ? "#F87171" : "#D92D20"))
-            : (timer.ReverseMode ? "#D97706" : ProgressColors[index % ProgressColors.Length]);
+            ? (isDark ? "#F87171" : "#D92D20")
+            : ProgressColors[index % ProgressColors.Length];
         row.IsBlocked = isBlocked;
 
         if (isExpired)
@@ -575,15 +548,9 @@ public sealed partial class DashboardViewModel : ObservableObject
         else if (isBlocked)
         {
             row.HasStatusBadge = true;
-            row.StatusBadgeText = timer.ReverseMode
-                ? _localization.GetClean("reverse_status_enforcing", "Allow-only")
-                : _localization.GetClean("dashboard_status_blocked", "Blocked");
-            row.StatusBadgeBgHex = timer.ReverseMode
-                ? (isDark ? "#451A03" : "#FFFAEB")
-                : (isDark ? "#450A0A" : "#FEF3F2");
-            row.StatusBadgeFgHex = timer.ReverseMode
-                ? (isDark ? "#FBBF24" : "#B7791F")
-                : (isDark ? "#F87171" : "#D92D20");
+            row.StatusBadgeText = _localization.GetClean("dashboard_status_blocked", "Blocked");
+            row.StatusBadgeBgHex = isDark ? "#450A0A" : "#FEF3F2";
+            row.StatusBadgeFgHex = isDark ? "#F87171" : "#D92D20";
         }
         else
         {

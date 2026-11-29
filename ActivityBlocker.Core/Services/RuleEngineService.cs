@@ -13,9 +13,7 @@ public sealed record ActiveWindowSnapshotLite(
 
 public sealed record EnforcementDecision(
     HashSet<string> CloseWholeProcessApps,
-    Dictionary<string, HashSet<nint>> CloseSpecificWindowsByApp,
-    bool ReverseModeActive,
-    HashSet<string> ReverseAllowedApps);
+    Dictionary<string, HashSet<nint>> CloseSpecificWindowsByApp);
 
 public sealed class RuleEngineService
 {
@@ -119,42 +117,7 @@ public sealed class RuleEngineService
             return false;
         }
 
-        if (timer.ReverseMode)
-        {
-            // Reverse active limit counts UP whenever the user spends active foreground time
-            // in ANY non-protected application outside the allowed app / group.
-            if (foreground is null || string.IsNullOrWhiteSpace(foreground.ProcessName))
-            {
-                return false;
-            }
-
-            if (_keywordMatcher.IsProtectedFromReverseBlock(foreground.ProcessName, protectSteamCore: true, foreground.ProcessPath))
-            {
-                return false;
-            }
-
-            if (!targetApps.Contains(foreground.ProcessName))
-            {
-                return true;
-            }
-
-            // If user explicitly configured a keyword rule on the allowed app or member itself,
-            // non-matching titles/URLs outside the allow-rule also count as outside budget.
-            var effRevKw = GetEffectiveMemberKeywordRule(timer, groups, kwRule, foreground.ProcessName);
-            if (effRevKw is { Enabled: true, Keywords.Count: > 0 })
-            {
-                var matchesAllowedRule = _keywordMatcher.ShouldTrackTimer(
-                    effRevKw,
-                    foreground.WindowTitle,
-                    foreground.ActiveUrl,
-                    foreground.OpenTabTitles);
-                return !matchesAllowedRule;
-            }
-
-            return false;
-        }
-
-        // Standard (normal) app or group timer:
+        // Standard app or group timer:
         // Group timers increment at most ONCE per tick even if several member apps or windows run concurrently.
         if (bgRule?.Enabled == true)
         {
@@ -190,16 +153,15 @@ public sealed class RuleEngineService
         PersistedAppState state,
         DateTime localNow,
         IReadOnlyList<ActiveWindowSnapshotLite> allWindows,
-        ISet<string> scheduledLimitExceededApps,
-        bool reverseBlockingPaused)
+        ISet<string> scheduledLimitExceededApps)
     {
         var today = DateOnly.FromDateTime(localNow);
         var closeWholeApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var closeSpecificWindows = new Dictionary<string, HashSet<nint>>(StringComparer.OrdinalIgnoreCase);
 
-        // 1. Normal full-block schedules (always win over any reverse allowlist)
-        var normalScheduledBlocked = _scheduleEvaluator.GetAppsBlockedAt(state.Schedules, localNow, state.Groups);
-        foreach (var app in normalScheduledBlocked)
+        // 1. Scheduled full-block windows
+        var scheduledBlocked = _scheduleEvaluator.GetAppsBlockedAt(state.Schedules, localNow, state.Groups);
+        foreach (var app in scheduledBlocked)
         {
             if (!_keywordMatcher.IsProtectedSelfProgram(app))
             {
@@ -207,7 +169,7 @@ public sealed class RuleEngineService
             }
         }
 
-        // 2. Exceeded time-limit schedules (always win over reverse allowlist)
+        // 2. Exceeded time-limit schedules
         foreach (var app in scheduledLimitExceededApps)
         {
             if (!_keywordMatcher.IsProtectedSelfProgram(app))
@@ -216,8 +178,7 @@ public sealed class RuleEngineService
             }
         }
 
-        // 3. Exhausted standard (non-reverse) active limits (App or Group)
-        var exhaustedReverseTimers = new List<AppTimer>();
+        // 3. Exhausted active limits (App or Group)
         foreach (var timer in state.Timers.Values)
         {
             if (!_scheduleEvaluator.IsTimerActiveOnDate(timer, today))
@@ -232,12 +193,6 @@ public sealed class RuleEngineService
 
             if (!isExhausted)
             {
-                continue;
-            }
-
-            if (timer.ReverseMode)
-            {
-                exhaustedReverseTimers.Add(timer);
                 continue;
             }
 
@@ -279,110 +234,7 @@ public sealed class RuleEngineService
             }
         }
 
-        // 4. Reverse rules (active Reverse Schedules OR exhausted Reverse Active Limits)
-        var activeReverseSchedules = _scheduleEvaluator.GetActiveReverseSchedulesAt(state.Schedules, localNow);
-        var reverseAllowedApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var reverseModeActive = false;
-
-        if (!reverseBlockingPaused && (activeReverseSchedules.Count > 0 || exhaustedReverseTimers.Count > 0))
-        {
-            reverseModeActive = true;
-            foreach (var sched in activeReverseSchedules)
-            {
-                foreach (var app in _scheduleEvaluator.ResolveScheduleTargets(sched, state.Groups))
-                {
-                    reverseAllowedApps.Add(app);
-                }
-            }
-
-            foreach (var revTimer in exhaustedReverseTimers)
-            {
-                foreach (var app in ResolveTimerTargetApps(revTimer, state.Groups))
-                {
-                    reverseAllowedApps.Add(app);
-                }
-            }
-
-            // Explicit normal blocks ALWAYS override reverse allowlists
-            foreach (var explicitlyBlocked in closeWholeApps)
-            {
-                reverseAllowedApps.Remove(explicitlyBlocked);
-            }
-
-            // Block any running visible user application window not permitted by active reverse rules
-            foreach (var win in allWindows)
-            {
-                if (win.Hwnd == nint.Zero)
-                {
-                    // Never kill headless background OS/service helpers unless explicitly targeted by a normal block rule.
-                    continue;
-                }
-
-                if (_keywordMatcher.IsProtectedFromReverseBlock(win.ProcessName, protectSteamCore: true, win.ProcessPath))
-                {
-                    continue;
-                }
-
-                if (closeWholeApps.Contains(win.ProcessName))
-                {
-                    continue;
-                }
-
-                if (!reverseAllowedApps.Contains(win.ProcessName))
-                {
-                    closeWholeApps.Add(win.ProcessName);
-                    continue;
-                }
-
-                // When allowed by an exhausted reverse timer (or group), check if per-app/member keywords restrict this window
-                var allowedByRevSched = activeReverseSchedules.Any(s =>
-                    _scheduleEvaluator.ResolveScheduleTargets(s, state.Groups).Contains(win.ProcessName));
-                if (allowedByRevSched)
-                {
-                    continue;
-                }
-
-                KeywordRuleConfig? restrictingKeywordRule = null;
-                var allowedByAnyRevTimerWindow = false;
-                foreach (var revTimer in exhaustedReverseTimers)
-                {
-                    if (!ResolveTimerTargetApps(revTimer, state.Groups).Contains(win.ProcessName)) continue;
-                    state.KeywordRulesByTimer.TryGetValue(revTimer.Id, out var timerKw);
-                    state.BackgroundConfigsByTimer.TryGetValue(revTimer.Id, out var timerBg);
-                    var effKw = GetEffectiveMemberKeywordRule(revTimer, state.Groups, timerKw, win.ProcessName);
-                    if (effKw is null || !effKw.Enabled || effKw.Keywords.Count == 0 ||
-                        _keywordMatcher.ShouldTrackTimer(
-                            effKw,
-                            win.WindowTitle,
-                            win.ActiveUrl,
-                            timerBg?.Enabled == true ? win.OpenTabTitles : null))
-                    {
-                        allowedByAnyRevTimerWindow = true;
-                        break;
-                    }
-                    restrictingKeywordRule ??= effKw;
-                }
-
-                if (!allowedByAnyRevTimerWindow && restrictingKeywordRule is not null)
-                {
-                    if (restrictingKeywordRule.BlockMode == KeywordBlockMode.KeywordOnly)
-                    {
-                        if (!closeSpecificWindows.TryGetValue(win.ProcessName, out var hwnds))
-                        {
-                            hwnds = new HashSet<nint>();
-                            closeSpecificWindows[win.ProcessName] = hwnds;
-                        }
-                        hwnds.Add(win.Hwnd);
-                    }
-                    else
-                    {
-                        closeWholeApps.Add(win.ProcessName);
-                    }
-                }
-            }
-        }
-
-        return new EnforcementDecision(closeWholeApps, closeSpecificWindows, reverseModeActive, reverseAllowedApps);
+        return new EnforcementDecision(closeWholeApps, closeSpecificWindows);
     }
 
     public static bool RemoveGroupCleanly(PersistedAppState state, string groupId)

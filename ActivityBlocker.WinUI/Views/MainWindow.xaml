@@ -237,8 +237,8 @@
                 </Grid>
             </Border>
 
-            <!-- Active Content Viewport -->
-            <ContentPresenter
+            <!-- Active Content Viewport (visited singleton pages remain attached and toggle Visibility for zero-lag switching) -->
+            <Grid
                 x:Name="PageContentHost"
                 Grid.Column="1"
                 Background="{ThemeResource SurfaceWhiteBrush}" />

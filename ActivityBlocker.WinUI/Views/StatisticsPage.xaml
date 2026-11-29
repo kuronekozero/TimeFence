@@ -2,6 +2,7 @@
     x:Class="ActivityBlocker.WinUI.Views.StatisticsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:ActivityBlocker.WinUI.Controls"
     xmlns:converters="using:ActivityBlocker.WinUI.Converters"
     xmlns:vm="using:ActivityBlocker.WinUI.ViewModels"
     Background="Transparent">
@@ -9,6 +10,12 @@
     <Page.Resources>
         <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
         <converters:HexStringToBrushConverter x:Key="HexToBrushConverter" />
+        <SolidColorBrush x:Key="StatCatOtherBrush" Color="#64748B" />
+        <SolidColorBrush x:Key="StatCatMediaBrush" Color="#D97706" />
+        <SolidColorBrush x:Key="StatCatSocialBrush" Color="#16865C" />
+        <SolidColorBrush x:Key="StatCatGamesBrush" Color="#8B5CF6" />
+        <SolidColorBrush x:Key="StatCatBrowserBrush" Color="#0EA5E9" />
+        <SolidColorBrush x:Key="StatCatWorkBrush" Color="#2563EB" />
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -222,14 +229,16 @@
                                     <DataTemplate x:DataType="vm:TimelineBarItemViewModel">
                                         <StackPanel Spacing="6" Width="{x:Bind BarWidth, Mode=OneWay}" HorizontalAlignment="Center">
                                             <Button
-                                                Tag="{x:Bind DateKey}"
+                                                Tag="{x:Bind DateKey, Mode=OneWay}"
                                                 Click="TimelineBar_Click"
                                                 ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneWay}"
-                                                Background="Transparent"
-                                                BorderThickness="0"
-                                                Padding="0"
                                                 Width="{x:Bind BarWidth, Mode=OneWay}"
                                                 Height="176">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <ContentPresenter Background="Transparent" />
+                                                    </ControlTemplate>
+                                                </Button.Template>
                                                 <Border
                                                     BorderBrush="{x:Bind SelectionBorderHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
                                                     BorderThickness="1"
@@ -237,13 +246,13 @@
                                                     VerticalAlignment="Bottom"
                                                     Width="{x:Bind BarWidth, Mode=OneWay}">
                                                     <StackPanel Orientation="Vertical" Spacing="0">
-                                                        <Border Height="{x:Bind SpacerHeight, Mode=OneWay}" Background="Transparent" />
-                                                        <Border Height="{x:Bind OtherHeight, Mode=OneWay}" Background="#64748B" />
-                                                        <Border Height="{x:Bind MediaHeight, Mode=OneWay}" Background="#D97706" />
-                                                        <Border Height="{x:Bind SocialHeight, Mode=OneWay}" Background="#16865C" />
-                                                        <Border Height="{x:Bind GamesHeight, Mode=OneWay}" Background="#8B5CF6" />
-                                                        <Border Height="{x:Bind BrowserHeight, Mode=OneWay}" Background="#0EA5E9" />
-                                                        <Border Height="{x:Bind WorkHeight, Mode=OneWay}" Background="#2563EB" />
+                                                        <Border Height="{x:Bind SpacerHeight, Mode=OneWay}" />
+                                                        <Border Height="{x:Bind OtherHeight, Mode=OneWay}" Background="{StaticResource StatCatOtherBrush}" />
+                                                        <Border Height="{x:Bind MediaHeight, Mode=OneWay}" Background="{StaticResource StatCatMediaBrush}" />
+                                                        <Border Height="{x:Bind SocialHeight, Mode=OneWay}" Background="{StaticResource StatCatSocialBrush}" />
+                                                        <Border Height="{x:Bind GamesHeight, Mode=OneWay}" Background="{StaticResource StatCatGamesBrush}" />
+                                                        <Border Height="{x:Bind BrowserHeight, Mode=OneWay}" Background="{StaticResource StatCatBrowserBrush}" />
+                                                        <Border Height="{x:Bind WorkHeight, Mode=OneWay}" Background="{StaticResource StatCatWorkBrush}" />
                                                     </StackPanel>
                                                 </Border>
                                             </Button>
@@ -285,12 +294,12 @@
                                                 <TextBlock Text="{x:Bind ShareText, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource TextMutedBrush}" />
                                             </StackPanel>
                                         </Grid>
-                                        <ProgressBar
+                                        <controls:LiteProgressBar
                                             Minimum="0"
                                             Maximum="100"
                                             Value="{x:Bind Percentage, Mode=OneWay}"
-                                            Foreground="{x:Bind ColorHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
-                                            Background="{ThemeResource ProgressTrackBrush}"
+                                            IndicatorBrush="{x:Bind ColorHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
+                                            TrackBrush="{ThemeResource ProgressTrackBrush}"
                                             Height="6"
                                             CornerRadius="3" />
                                     </StackPanel>
@@ -393,7 +402,7 @@
                                                 <TextBlock Text="{x:Bind DurationText, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondaryBrush}" />
                                                 <TextBlock Text="{x:Bind ShareText, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Right" />
                                             </Grid>
-                                            <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind Percentage, Mode=OneWay}" Foreground="{x:Bind CategoryBadgeFgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}" Background="{ThemeResource ProgressTrackBrush}" Height="6" CornerRadius="3" />
+                                            <controls:LiteProgressBar Minimum="0" Maximum="100" Value="{x:Bind Percentage, Mode=OneWay}" IndicatorBrush="{x:Bind CategoryBadgeFgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}" TrackBrush="{ThemeResource ProgressTrackBrush}" Height="6" CornerRadius="3" />
                                         </StackPanel>
 
                                         <Grid Grid.Column="3" VerticalAlignment="Center">
@@ -471,7 +480,7 @@
                                                 <TextBlock Text="{x:Bind DurationText, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondaryBrush}" />
                                                 <TextBlock Text="{x:Bind ShareText, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Right" />
                                             </Grid>
-                                            <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind Percentage, Mode=OneWay}" Foreground="#0EA5E9" Background="{ThemeResource ProgressTrackBrush}" Height="6" CornerRadius="3" />
+                                            <controls:LiteProgressBar Minimum="0" Maximum="100" Value="{x:Bind Percentage, Mode=OneWay}" IndicatorBrush="{StaticResource StatCatBrowserBrush}" TrackBrush="{ThemeResource ProgressTrackBrush}" Height="6" CornerRadius="3" />
                                         </StackPanel>
 
                                         <Grid Grid.Column="2" VerticalAlignment="Center">

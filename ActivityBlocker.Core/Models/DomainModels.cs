@@ -41,7 +41,6 @@ public sealed class AppTimer
     public TimerScheduleType ScheduleType { get; set; } = TimerScheduleType.EveryDay;
     public List<DayOfWeek> ActiveDays { get; set; } = new();
     public DateOnly? SpecificDate { get; set; }
-    public bool ReverseMode { get; set; }
 }
 
 public sealed class TimerUsageState
@@ -89,7 +88,6 @@ public sealed class ScheduleBlock
     public string ColorHex { get; set; } = "#356FE3";
     public ScheduleRuleMode RuleMode { get; set; } = ScheduleRuleMode.FullBlock;
     public int TimeLimitSeconds { get; set; }
-    public bool ReverseMode { get; set; }
 }
 
 public sealed class AppSettings
@@ -188,5 +186,4 @@ public sealed class PersistedAppState
     public List<ScheduleBlock> Schedules { get; set; } = new();
     public Dictionary<string, DailyUsageSnapshot> DailyHistory { get; set; } = new(StringComparer.Ordinal);
     public string? LastDailyResetDate { get; set; }
-    public bool ReverseBlockingPaused { get; set; }
 }

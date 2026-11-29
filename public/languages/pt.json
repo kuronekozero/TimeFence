@@ -572,7 +572,6 @@
     "backup_mode_merge": "Mesclar com os dados atuais (recomendado)",
     "backup_mode_replace": "Substituir categorias selecionadas",
     "backup_select_one_error": "Selecione pelo menos uma categoria.",
-    "dashboard_advanced_limit_btn": "Grupo / Limite reverso...",
     "dashboard_edit": "Editar",
     "dashboard_hint_edit_rules": "Edite limites, palavras-chave e horários diretamente em cada linha",
     "group_badge": "GRUPO",

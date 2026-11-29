@@ -57,10 +57,6 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
 
     [ObservableProperty] private DateTimeOffset? _specificDateOffset = DateTimeOffset.Now;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowIncludePreviousUsage))]
-    private bool _reverseMode;
-
     // Integrated keyword & background detection
     [ObservableProperty] private bool _enableKeywordFiltering;
     [ObservableProperty] private bool _reverseMatching;
@@ -88,8 +84,6 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
     [ObservableProperty] private string _weekdaysPresetText = "Mon–Fri";
     [ObservableProperty] private string _weekendsPresetText = "Weekends";
     [ObservableProperty] private string _specificDateLabelText = "Active date";
-    [ObservableProperty] private string _reverseModeCheckText = "Reverse mode (allow ONLY this target after budget outside it is spent)";
-    [ObservableProperty] private string _reverseModeHintText = "Time spent in other non-protected apps counts toward the limit above. Once reached, only this target + essential Windows/TimeFence processes remain accessible.";
     [ObservableProperty] private string _keywordsSectionText = "KEYWORD RULES & BACKGROUND DETECTION";
     [ObservableProperty] private string _groupKeywordsManagedNoteText = "Keyword rules for groups are configured per application inside Edit group.";
     [ObservableProperty] private string _enableFilteringText = "Enable keyword filtering";
@@ -126,7 +120,7 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
     public string KeywordsSectionHeaderText => IsGroupTarget ? BackgroundDetectText : KeywordsSectionText;
     public bool HasAvailableGroups => AvailableGroups.Count > 0;
     public bool ShowNoGroupsHint => IsGroupTarget && AvailableGroups.Count == 0;
-    public bool ShowIncludePreviousUsage => !IsEditMode && !ReverseMode;
+    public bool ShowIncludePreviousUsage => !IsEditMode;
     public bool IsDaysOfWeekMode => ScheduleModeIndex == 1;
     public bool IsSpecificDateMode => ScheduleModeIndex == 2;
 
@@ -171,13 +165,6 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
     {
         get
         {
-            if (ReverseMode)
-            {
-                return _localization.GetClean(
-                    "reverse_limit_preview",
-                    "Reverse limit active: non-target apps count up toward budget, then get blocked while this target stays open.");
-            }
-
             if (!EnableKeywordFiltering && !BackgroundDetectionEnabled)
             {
                 return _localization.GetClean(
@@ -248,7 +235,6 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
     partial void OnCaseSensitiveChanged(bool value) => OnPropertyChanged(nameof(PreviewText));
     partial void OnBlockEntireAppChanged(bool value) => OnPropertyChanged(nameof(PreviewText));
     partial void OnBackgroundDetectionEnabledChanged(bool value) => OnPropertyChanged(nameof(PreviewText));
-    partial void OnReverseModeChanged(bool value) => OnPropertyChanged(nameof(PreviewText));
 
     private void RefreshLocalizedLabels()
     {
@@ -271,8 +257,6 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
         WeekdaysPresetText = _localization.GetClean("dashboard_weekdays_preset", "Mon–Fri");
         WeekendsPresetText = _localization.GetClean("dashboard_weekends_preset", "Weekends");
         SpecificDateLabelText = _localization.GetClean("dashboard_specific_date_label", "Active date");
-        ReverseModeCheckText = _localization.GetClean("reverse_mode_check", "Reverse mode (allow ONLY this target after budget outside it is spent)");
-        ReverseModeHintText = _localization.GetClean("reverse_mode_hint", "Time spent in other non-protected apps counts toward this budget. When reached, other user apps are blocked while this target and essential Windows processes stay open.");
         KeywordsSectionText = _localization.GetClean("limit_editor_keywords_section", "KEYWORD RULES & BACKGROUND DETECTION");
         GroupKeywordsManagedNoteText = _localization.GetClean("group_keywords_managed_note", "Keyword rules for groups are configured per application inside Edit group.");
         EnableFilteringText = _localization.GetClean("keyword_modal_enable", "Enable keyword filtering");
@@ -326,7 +310,6 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
         DuplicateNotice = null;
         KeywordInput = string.Empty;
         IncludePreviousUsage = includePreviousUsageDefault && string.IsNullOrWhiteSpace(preselectedSite);
-        ReverseMode = false;
 
         LoadCollections(apps, groups, preselectedApp);
 
@@ -402,7 +385,6 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
         DuplicateNotice = null;
         KeywordInput = string.Empty;
         IncludePreviousUsage = false;
-        ReverseMode = timer.ReverseMode;
 
         LoadCollections(apps, groups, timer.TargetType == TimerTargetType.App ? timer.AppName : null);
 
@@ -667,7 +649,6 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
             ScheduleType: scheduleType,
             ActiveDays: activeDays,
             SpecificDate: specificDate,
-            ReverseMode: ReverseMode,
             KeywordRule: kwCfg,
             BackgroundEnabled: BackgroundDetectionEnabled);
 

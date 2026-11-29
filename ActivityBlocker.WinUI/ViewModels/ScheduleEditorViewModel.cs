@@ -40,17 +40,11 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsTimeLimitMode))]
     private bool _isFullBlockMode = true;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsNormalRuleMode))]
-    [NotifyPropertyChangedFor(nameof(IsTimeLimitMode))]
-    private bool _reverseMode;
-
     [ObservableProperty] private int _limitHours = 1;
     [ObservableProperty] private int _limitMinutes = 0;
     [ObservableProperty] private int _limitSeconds = 0;
 
-    public bool IsNormalRuleMode => !ReverseMode;
-    public bool IsTimeLimitMode => !ReverseMode && !IsFullBlockMode;
+    public bool IsTimeLimitMode => !IsFullBlockMode;
     public bool HasCandidateGroups => CandidateGroups.Count > 0;
 
     [ObservableProperty] private string _appsEyebrowText = "APPLICATIONS & GROUPS";
@@ -67,8 +61,6 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
     [ObservableProperty] private string _ruleModeEyebrowText = "RULE TYPE";
     [ObservableProperty] private string _fullBlockRadioText = "Block completely during window";
     [ObservableProperty] private string _timeLimitRadioText = "Set time limit during window";
-    [ObservableProperty] private string _reverseScheduleCheckText = "Reverse mode (allow ONLY selected apps/groups during window)";
-    [ObservableProperty] private string _reverseScheduleHintText = "During this time window, other user apps will be blocked while selected apps/groups and essential Windows/TimeFence processes stay open.";
     [ObservableProperty] private string _allowedTimeLimitLabelText = "Allowed time limit";
     [ObservableProperty] private string _hoursShortText = "HOURS";
     [ObservableProperty] private string _minutesShortText = "MINUTES";
@@ -124,8 +116,6 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         RuleModeEyebrowText = _localization.GetClean("scheduler_rule_mode_label", "RULE TYPE");
         FullBlockRadioText = _localization.GetClean("scheduler_mode_full_block", "Block completely during window");
         TimeLimitRadioText = _localization.GetClean("scheduler_mode_time_limit", "Set time limit during window");
-        ReverseScheduleCheckText = _localization.GetClean("scheduler_reverse_check", "Reverse mode (allow ONLY selected apps/groups during window)");
-        ReverseScheduleHintText = _localization.GetClean("scheduler_reverse_hint", "During this window, other user apps are closed automatically while selected apps/groups and essential Windows/TimeFence processes stay open.");
         AllowedTimeLimitLabelText = _localization.GetClean("scheduler_time_limit_label", "Allowed time limit");
         HoursShortText = _localization.GetClean("dashboard_hours_short", "HOURS");
         MinutesShortText = _localization.GetClean("dashboard_minutes_short", "MINUTES");
@@ -170,7 +160,6 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         EndTimeText = startTime.Hour >= 23 ? "23:59" : startTime.AddHours(1).ToString("HH:mm");
         IsRecurring = false;
         RepeatEveryDay = false;
-        ReverseMode = false;
         IsFullBlockMode = true;
         LimitHours = 1;
         LimitMinutes = 0;
@@ -206,8 +195,7 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         EndTimeText = block.EndTime.ToString("HH:mm");
         IsRecurring = block.IsRecurring;
         RepeatEveryDay = false;
-        ReverseMode = block.ReverseMode;
-        IsFullBlockMode = block.ReverseMode || block.RuleMode != ScheduleRuleMode.TimeLimit;
+        IsFullBlockMode = block.RuleMode != ScheduleRuleMode.TimeLimit;
 
         var totalLimit = block.TimeLimitSeconds > 0 ? block.TimeLimitSeconds : 3600;
         LimitHours = totalLimit / 3600;
@@ -360,12 +348,10 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
             return false;
         }
 
-        var ruleMode = ReverseMode
-            ? ScheduleRuleMode.FullBlock
-            : (IsFullBlockMode ? ScheduleRuleMode.FullBlock : ScheduleRuleMode.TimeLimit);
+        var ruleMode = IsFullBlockMode ? ScheduleRuleMode.FullBlock : ScheduleRuleMode.TimeLimit;
 
         var limitSec = 0;
-        if (!ReverseMode && ruleMode == ScheduleRuleMode.TimeLimit)
+        if (ruleMode == ScheduleRuleMode.TimeLimit)
         {
             limitSec = (LimitHours * 3600) + (LimitMinutes * 60) + LimitSeconds;
             if (limitSec <= 0)
@@ -391,10 +377,9 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
                 EndTime = endTime,
                 IsRecurring = IsOriginalRecurring,
                 RecurringGroupId = RecurringGroupId,
-                ColorHex = ScheduleEvaluatorService.PickColorForApps(colorTargets, ReverseMode),
+                ColorHex = ScheduleEvaluatorService.PickColorForApps(colorTargets),
                 RuleMode = ruleMode,
-                TimeLimitSeconds = limitSec,
-                ReverseMode = ReverseMode
+                TimeLimitSeconds = limitSec
             };
             return true;
         }
@@ -418,8 +403,7 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
                 horizonWeeks: 8,
                 ruleMode: ruleMode,
                 timeLimitSeconds: limitSec,
-                groupIds: groupIds,
-                reverseMode: ReverseMode);
+                groupIds: groupIds);
             return true;
         }
 
@@ -434,10 +418,9 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
                 StartTime = startTime,
                 EndTime = endTime,
                 IsRecurring = false,
-                ColorHex = ScheduleEvaluatorService.PickColorForApps(colorTargets, ReverseMode),
+                ColorHex = ScheduleEvaluatorService.PickColorForApps(colorTargets),
                 RuleMode = ruleMode,
-                TimeLimitSeconds = limitSec,
-                ReverseMode = ReverseMode
+                TimeLimitSeconds = limitSec
             }
         };
         return true;

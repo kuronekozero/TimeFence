@@ -21,40 +21,6 @@
                 <TextBlock Text="{x:Bind ViewModel.PageSubtitleText, Mode=OneWay}" Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
 
-            <!-- Emergency Reverse Pause Recovery Banner -->
-            <Border
-                Background="{ThemeResource WarningBgBrush}"
-                BorderBrush="{ThemeResource WarningAmberBrush}"
-                BorderThickness="1"
-                CornerRadius="10"
-                Padding="18,14"
-                Visibility="{x:Bind ViewModel.ShowReverseBanner, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                <Grid ColumnSpacing="16">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                        <TextBlock
-                            Text="{x:Bind ViewModel.ReverseBannerTitleText, Mode=OneWay}"
-                            FontSize="14"
-                            FontWeight="Bold"
-                            Foreground="{ThemeResource TextPrimaryBrush}" />
-                        <TextBlock
-                            Text="{x:Bind ViewModel.ReverseBannerSubtitleText, Mode=OneWay}"
-                            FontSize="12"
-                            Foreground="{ThemeResource TextSecondaryBrush}"
-                            TextWrapping="Wrap" />
-                    </StackPanel>
-                    <Button
-                        Grid.Column="1"
-                        Content="{x:Bind ViewModel.ReverseBannerActionText, Mode=OneWay}"
-                        Style="{StaticResource PrimaryBlueButtonStyle}"
-                        VerticalAlignment="Center"
-                        Click="ToggleReversePauseButton_Click" />
-                </Grid>
-            </Border>
-
             <!-- Control Card: ADD AN APPLICATION LIMIT -->
             <Border Style="{StaticResource SurfaceCardStyle}" CornerRadius="12" Padding="22,18">
                 <StackPanel Spacing="14">
@@ -329,13 +295,22 @@
                                     Spacing="8"
                                     Padding="46,4,0,0"
                                     Visibility="{x:Bind IsExpanded, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                                    <ProgressBar
-                                        Minimum="0"
-                                        Maximum="1"
-                                        Value="{x:Bind CombinedProgressRatio, Mode=OneWay}"
-                                        Height="6"
-                                        CornerRadius="3"
-                                        Visibility="{x:Bind HasGroupLimit, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    <Grid Visibility="{x:Bind HasGroupLimit, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" MaxWidth="360" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <controls:LiteProgressBar
+                                            Grid.Column="0"
+                                            Minimum="0"
+                                            Maximum="1"
+                                            Value="{x:Bind CombinedProgressRatio, Mode=OneWay}"
+                                            IndicatorBrush="{x:Bind ProgressFillHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
+                                            TrackBrush="{ThemeResource ProgressTrackBrush}"
+                                            Height="8"
+                                            CornerRadius="4"
+                                            HorizontalAlignment="Stretch" />
+                                    </Grid>
                                     <ItemsControl ItemsSource="{x:Bind MemberApps}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -411,7 +386,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="1.2*" />
                                     <ColumnDefinition Width="1.6*" />
-                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="156" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
@@ -440,7 +415,8 @@
                                             Text="{x:Bind CleanTitle}"
                                             FontSize="16"
                                             FontWeight="SemiBold"
-                                            Foreground="{ThemeResource TextPrimaryBrush}" />
+                                            Foreground="{ThemeResource TextPrimaryBrush}"
+                                            TextTrimming="CharacterEllipsis" />
                                         <Border
                                             Background="{ThemeResource SidebarActiveFillBrush}"
                                             CornerRadius="8"
@@ -448,14 +424,6 @@
                                             VerticalAlignment="Center"
                                             Visibility="{x:Bind IsGroupTarget, Converter={StaticResource BoolToVisibilityConverter}}">
                                             <TextBlock Text="{x:Bind TargetBadgeText, Mode=OneWay}" FontSize="10" FontWeight="Bold" Foreground="{ThemeResource BrandPrimaryBrush}" />
-                                        </Border>
-                                        <Border
-                                            Background="{ThemeResource WarningBgBrush}"
-                                            CornerRadius="8"
-                                            Padding="7,2"
-                                            VerticalAlignment="Center"
-                                            Visibility="{x:Bind IsReverseMode, Converter={StaticResource BoolToVisibilityConverter}}">
-                                            <TextBlock Text="{x:Bind ReverseBadgeText, Mode=OneWay}" FontSize="10" FontWeight="Bold" Foreground="{ThemeResource WarningAmberBrush}" />
                                         </Border>
                                     </StackPanel>
                                     <TextBlock
@@ -490,30 +458,32 @@
                                             VerticalAlignment="Bottom"
                                             TextTrimming="CharacterEllipsis" />
                                     </Grid>
-                                    <ProgressBar
+                                    <controls:LiteProgressBar
                                         Minimum="0"
                                         Maximum="1"
                                         Value="{x:Bind ProgressRatio, Mode=OneWay}"
-                                        Foreground="{x:Bind ProgressFillHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
-                                        Background="{ThemeResource ProgressTrackBrush}"
+                                        IndicatorBrush="{x:Bind ProgressFillHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
+                                        TrackBrush="{ThemeResource ProgressTrackBrush}"
                                         Height="8"
                                         CornerRadius="4" />
                                 </StackPanel>
 
-                                <!-- Status Badge (non-normal states only) -->
+                                <!-- Status Badge (fixed symmetrical column width, non-normal states only) -->
                                 <Border
                                     Grid.Column="3"
                                     Background="{x:Bind StatusBadgeBgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
                                     CornerRadius="13"
-                                    Padding="16,5"
-                                    MinWidth="90"
+                                    Padding="12,5"
+                                    HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
                                     Visibility="{x:Bind HasStatusBadge, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <TextBlock
                                         Text="{x:Bind StatusBadgeText, Mode=OneWay}"
+                                        ToolTipService.ToolTip="{x:Bind StatusBadgeText, Mode=OneWay}"
                                         Foreground="{x:Bind StatusBadgeFgHex, Mode=OneWay, Converter={StaticResource HexToBrushConverter}}"
                                         FontSize="12"
                                         FontWeight="SemiBold"
+                                        TextTrimming="CharacterEllipsis"
                                         HorizontalAlignment="Center" />
                                 </Border>
 

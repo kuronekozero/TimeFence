@@ -7,7 +7,7 @@ using Windows.Media.Playback;
 
 namespace ActivityBlocker.WinUI.Services;
 
-public sealed record TimeLimitWarningArgs(string AppName, int MinutesRemaining, bool IsReverse = false);
+public sealed record TimeLimitWarningArgs(string AppName, int MinutesRemaining);
 
 public sealed record ActiveLimitSaveRequest(
     string? ExistingTimerId,
@@ -19,7 +19,6 @@ public sealed record ActiveLimitSaveRequest(
     TimerScheduleType ScheduleType,
     IReadOnlyCollection<DayOfWeek>? ActiveDays,
     DateOnly? SpecificDate,
-    bool ReverseMode,
     KeywordRuleConfig? KeywordRule,
     bool BackgroundEnabled);
 
@@ -54,6 +53,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
     private readonly object _audioLock = new();
     private IReadOnlyList<string> _cachedRunningAppNames = Array.Empty<string>();
     private volatile bool _isDisposed;
+    private long _stateVersion = 1;
 
     public PersistedAppState State { get; private set; }
     public AppSettings Settings { get; private set; }
@@ -61,8 +61,8 @@ public sealed class MonitoringCoordinatorService : IDisposable
     public DateTimeOffset SessionStarted { get; } = DateTimeOffset.Now;
     public bool IsMonitoringActive { get; private set; }
     public bool IsAfkPaused { get; private set; }
-    public bool IsReverseBlockingActiveNow { get; private set; }
     public string? LastForegroundApp { get; private set; }
+    public long StateVersion => Volatile.Read(ref _stateVersion);
 
     public event EventHandler? StateUpdated;
     public event EventHandler<TimeLimitWarningArgs>? WarningTriggered;
@@ -212,20 +212,6 @@ public sealed class MonitoringCoordinatorService : IDisposable
             Settings.IncludePreviousUsage = includePreviousUsage;
             _cryptoSettings.SaveSettings(Settings);
         }
-    }
-
-    public void SetReverseBlockingPaused(bool paused)
-    {
-        lock (_stateLock)
-        {
-            State.ReverseBlockingPaused = paused;
-            _stateRepository.SaveState(State);
-        }
-
-        AppendLog(
-            paused ? "Emergency reverse blocking pause enabled" : "Reverse blocking resumed",
-            ActivityStatusKind.Settings);
-        RaiseStateUpdated();
     }
 
     public string ExportConfigurationJson(BackupSelection? selection = null)
@@ -393,7 +379,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
                 timer.AppName = cleanName;
                 State.KeywordRulesByTimer.TryGetValue(timer.Id, out var kw);
                 State.BackgroundConfigsByTimer.TryGetValue(timer.Id, out var bg);
-                timer.DisplayName = _keywordMatcher.BuildTimerDisplayName(cleanName, kw, bg, timer.ReverseMode);
+                timer.DisplayName = _keywordMatcher.BuildTimerDisplayName(cleanName, kw, bg);
             }
 
             _stateRepository.SaveState(State);
@@ -456,7 +442,6 @@ public sealed class MonitoringCoordinatorService : IDisposable
             ScheduleType: TimerScheduleType.EveryDay,
             ActiveDays: null,
             SpecificDate: null,
-            ReverseMode: false,
             KeywordRule: kwConfig,
             BackgroundEnabled: false));
     }
@@ -497,7 +482,6 @@ public sealed class MonitoringCoordinatorService : IDisposable
                 var existingSameRule = State.Timers.Values.FirstOrDefault(t =>
                 {
                     if (t.TargetType != request.TargetType) return false;
-                    if (t.ReverseMode != request.ReverseMode) return false;
                     if (request.TargetType == TimerTargetType.Group)
                     {
                         return string.Equals(t.GroupId, request.GroupId, StringComparison.OrdinalIgnoreCase);
@@ -521,14 +505,12 @@ public sealed class MonitoringCoordinatorService : IDisposable
                 preservedUsage = existingUsage.TotalSeconds;
             }
             else if (request.IncludePreviousUsage &&
-                     !request.ReverseMode &&
                      request.TargetType == TimerTargetType.App &&
                      State.AppUsage.TryGetValue(targetName, out var rec))
             {
                 preservedUsage = rec.TotalSeconds;
             }
             else if (request.IncludePreviousUsage &&
-                     !request.ReverseMode &&
                      request.TargetType == TimerTargetType.Group &&
                      !string.IsNullOrWhiteSpace(request.GroupId) &&
                      State.Groups.TryGetValue(request.GroupId, out var gObj))
@@ -560,11 +542,10 @@ public sealed class MonitoringCoordinatorService : IDisposable
                 GroupId = request.TargetType == TimerTargetType.Group ? request.GroupId : null,
                 LimitSeconds = Math.Max(1, request.LimitSeconds),
                 UsageOffsetSeconds = 0,
-                DisplayName = _keywordMatcher.BuildTimerDisplayName(targetName, kwCfg, bgCfg, request.ReverseMode),
+                DisplayName = _keywordMatcher.BuildTimerDisplayName(targetName, kwCfg, bgCfg),
                 ScheduleType = request.ScheduleType,
                 ActiveDays = normalizedDays,
-                SpecificDate = normalizedDate,
-                ReverseMode = request.ReverseMode
+                SpecificDate = normalizedDate
             };
 
             State.Timers[timerId] = timer;
@@ -584,7 +565,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
                     _delayManager.ClearApp(app);
                 }
             }
-            else if (!timer.ReverseMode && kwCfg?.BlockMode != KeywordBlockMode.KeywordOnly)
+            else if (kwCfg?.BlockMode != KeywordBlockMode.KeywordOnly)
             {
                 State.BlockedForToday[timerId] = DateTime.Now.ToString("O");
             }
@@ -617,7 +598,6 @@ public sealed class MonitoringCoordinatorService : IDisposable
             ScheduleType: scheduleType,
             ActiveDays: activeDays,
             SpecificDate: specificDate,
-            ReverseMode: false,
             KeywordRule: null,
             BackgroundEnabled: false));
     }
@@ -669,8 +649,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
                 timer.DisplayName = _keywordMatcher.BuildTimerDisplayName(
                     timer.AppName,
                     keywordConfig,
-                    State.BackgroundConfigsByTimer[timerId],
-                    timer.ReverseMode);
+                    State.BackgroundConfigsByTimer[timerId]);
             }
 
             _stateRepository.SaveState(State);
@@ -1034,7 +1013,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
             var explicitlyBlockedApps = new HashSet<string>(scheduledFullBlockedApps, StringComparer.OrdinalIgnoreCase);
             foreach (var a in scheduledLimitExceededApps) explicitlyBlockedApps.Add(a);
 
-            // Advance each active dashboard limit (single app, combined group, or reverse limit) at most once per tick
+            // Advance each active dashboard limit (single app or combined group) at most once per tick
             foreach (var timer in State.Timers.Values.ToList())
             {
                 if (!_scheduleEvaluator.IsTimerActiveOnDate(timer, today))
@@ -1083,11 +1062,9 @@ public sealed class MonitoringCoordinatorService : IDisposable
 
                     if (warning is not null)
                     {
-                        warningsToRaise.Add(new TimeLimitWarningArgs(label, warning.MinutesRemaining, timer.ReverseMode));
+                        warningsToRaise.Add(new TimeLimitWarningArgs(label, warning.MinutesRemaining));
                         AppendLog(
-                            timer.ReverseMode
-                                ? $"Reverse mode warning for {label} ({warning.MinutesRemaining} min left)"
-                                : $"{label} reached warning threshold ({warning.MinutesRemaining} min left)",
+                            $"{label} reached warning threshold ({warning.MinutesRemaining} min left)",
                             ActivityStatusKind.WarningShown);
                     }
 
@@ -1095,9 +1072,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
                     {
                         State.BlockedForToday[timer.Id] = DateTime.Now.ToString("O");
                         AppendLog(
-                            timer.ReverseMode
-                                ? $"Reverse limit reached for {label} (non-allowed apps blocked)"
-                                : $"{label} blocked (time limit reached)",
+                            $"{label} blocked (time limit reached)",
                             ActivityStatusKind.Blocked);
                     }
                 }
@@ -1108,10 +1083,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
                 State,
                 now,
                 allWindowsLite,
-                scheduledLimitExceededApps,
-                State.ReverseBlockingPaused);
-
-            IsReverseBlockingActiveNow = decision.ReverseModeActive;
+                scheduledLimitExceededApps);
 
             var runningAppsSet = allWindows.Select(w => w.ProcessName).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var app in decision.CloseWholeProcessApps)
@@ -1291,6 +1263,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
     private void RaiseStateUpdated()
     {
         if (_isDisposed) return;
+        Interlocked.Increment(ref _stateVersion);
         RunOnUi(() => StateUpdated?.Invoke(this, EventArgs.Empty));
     }
 

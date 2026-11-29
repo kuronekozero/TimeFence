@@ -572,7 +572,6 @@
     "backup_mode_merge": "与现有数据合并（推荐）",
     "backup_mode_replace": "替换所选类别",
     "backup_select_one_error": "请至少选择一个类别。",
-    "dashboard_advanced_limit_btn": "分组 / 反向限制...",
     "dashboard_edit": "编辑",
     "dashboard_hint_edit_rules": "可在每一行直接编辑限制、关键词规则与日程",
     "group_badge": "分组",

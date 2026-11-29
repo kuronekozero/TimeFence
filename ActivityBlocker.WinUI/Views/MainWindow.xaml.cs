@@ -39,6 +39,7 @@ public sealed partial class MainWindow : Window
     private bool _isWindowClosed;
     private bool _isWindowVisible = true;
     private bool _isNavigating;
+    private readonly Dictionary<AppPageKey, Page> _attachedPages = new();
 
     private static readonly SolidColorBrush TransparentBrush = new(Colors.Transparent);
     private static readonly SolidColorBrush WhiteBrush = new(Colors.White);
@@ -92,7 +93,6 @@ public sealed partial class MainWindow : Window
         });
 
         _trayIconService.Initialize(this);
-        _trayIconService.SetReversePausedState(_coordinator.ReadState(s => s.ReverseBlockingPaused));
 
         _trayIconService.ShowRequested += (_, _) => DispatcherQueue.TryEnqueue(async () =>
         {
@@ -119,17 +119,6 @@ public sealed partial class MainWindow : Window
                 AppDiagnosticLogService.LogError("MainWindow.TraySettings", "Failed opening settings from tray", ex);
             }
         });
-        _trayIconService.ToggleReversePauseRequested += (_, _) => DispatcherQueue.TryEnqueue(async () =>
-        {
-            try
-            {
-                if (!_isWindowClosed) await ToggleReversePauseFromTrayAsync();
-            }
-            catch (Exception ex)
-            {
-                AppDiagnosticLogService.LogError("MainWindow.TrayReversePause", "Failed toggling reverse pause from tray", ex);
-            }
-        });
         _trayIconService.ExitRequested += (_, _) => DispatcherQueue.TryEnqueue(async () =>
         {
             try
@@ -153,13 +142,6 @@ public sealed partial class MainWindow : Window
             }
         });
 
-        _coordinator.StateUpdated += (_, _) =>
-        {
-            if (!_isWindowClosed)
-            {
-                _trayIconService.SetReversePausedState(_coordinator.ReadState(s => s.ReverseBlockingPaused));
-            }
-        };
         _coordinator.WarningTriggered += (_, args) => ShowTimeLimitWarningToast(args);
         AppWindow.Closing += AppWindow_Closing;
 
@@ -346,7 +328,7 @@ public sealed partial class MainWindow : Window
     public async Task NavigateToAsync(AppPageKey target)
     {
         if (_isWindowClosed || _isNavigating) return;
-        if (ViewModel.CurrentPage == target && PageContentHost.Content is not null)
+        if (ViewModel.CurrentPage == target && _attachedPages.ContainsKey(target))
         {
             UpdateActiveViewFlags(target, _isWindowVisible);
             return;
@@ -414,25 +396,34 @@ public sealed partial class MainWindow : Window
 
             AppDiagnosticLogService.RecordBreadcrumb("Nav", $"-> {target}", persistMarker: true);
 
-            // Attach target page to the visual tree before activating its ViewModel so live bindings stay synced
+            // Attach target page once to the visual tree and toggle Visibility for instant zero-churn tab switching
             if (target == AppPageKey.Settings)
             {
                 _services.GetRequiredService<SettingsViewModel>().RefreshOnEnter();
             }
 
-            Page page = target switch
+            if (!_attachedPages.TryGetValue(target, out var page))
             {
-                AppPageKey.Dashboard => _services.GetRequiredService<DashboardPage>(),
-                AppPageKey.Statistics => _services.GetRequiredService<StatisticsPage>(),
-                AppPageKey.Scheduler => _services.GetRequiredService<SchedulerPage>(),
-                AppPageKey.Activities => _services.GetRequiredService<ActivitiesPage>(),
-                AppPageKey.Settings => _services.GetRequiredService<SettingsPage>(),
-                AppPageKey.About => _services.GetRequiredService<AboutPage>(),
-                _ => _services.GetRequiredService<DashboardPage>()
-            };
+                page = target switch
+                {
+                    AppPageKey.Dashboard => _services.GetRequiredService<DashboardPage>(),
+                    AppPageKey.Statistics => _services.GetRequiredService<StatisticsPage>(),
+                    AppPageKey.Scheduler => _services.GetRequiredService<SchedulerPage>(),
+                    AppPageKey.Activities => _services.GetRequiredService<ActivitiesPage>(),
+                    AppPageKey.Settings => _services.GetRequiredService<SettingsPage>(),
+                    AppPageKey.About => _services.GetRequiredService<AboutPage>(),
+                    _ => _services.GetRequiredService<DashboardPage>()
+                };
+                _attachedPages[target] = page;
+                PageContentHost.Children.Add(page);
+            }
+
+            foreach (var (key, cachedPage) in _attachedPages)
+            {
+                cachedPage.Visibility = key == target ? Visibility.Visible : Visibility.Collapsed;
+            }
 
             ViewModel.CurrentPage = target;
-            PageContentHost.Content = page;
             UpdateSidebarVisualState(target);
             UpdateActiveViewFlags(target, _isWindowVisible);
         }
@@ -574,19 +565,12 @@ public sealed partial class MainWindow : Window
             var unit = _localization.CurrentLanguage == "en"
                 ? (args.MinutesRemaining == 1 ? "minute" : "minutes")
                 : _localization.GetClean("settings_min_unit", "min");
-            var headline = args.IsReverse
-                ? _localization.FormatClean(
-                    "warning_toast_reverse",
-                    "Reverse mode activates in {count} {unit} (only {app} allowed).",
-                    ("app", cleanName),
-                    ("count", args.MinutesRemaining),
-                    ("unit", unit))
-                : _localization.FormatClean(
-                    "warning_toast_will_block",
-                    "{app} will be blocked in {count} {unit}.",
-                    ("app", cleanName),
-                    ("count", args.MinutesRemaining),
-                    ("unit", unit));
+            var headline = _localization.FormatClean(
+                "warning_toast_will_block",
+                "{app} will be blocked in {count} {unit}.",
+                ("app", cleanName),
+                ("count", args.MinutesRemaining),
+                ("unit", unit));
 
             var toast = new TimeLimitWarningWindow(
                 args.AppName,
@@ -602,35 +586,6 @@ public sealed partial class MainWindow : Window
         {
             AppDiagnosticLogService.LogError("MainWindow.Toast", "Failed displaying time limit warning toast", ex);
         }
-    }
-
-    private async Task ToggleReversePauseFromTrayAsync()
-    {
-        var nextPaused = !_coordinator.ReadState(s => s.ReverseBlockingPaused);
-        if (nextPaused && _coordinator.Settings.PasswordEnabled && !string.IsNullOrWhiteSpace(_coordinator.Settings.HashedPassword))
-        {
-            var wasHidden = !AppWindow.IsVisible || ShellBodyGrid.Visibility != Visibility.Visible;
-            if (wasHidden)
-            {
-                ShellBodyGrid.Visibility = Visibility.Collapsed;
-            }
-            AppWindow.Show();
-            Activate();
-            await WaitForXamlRootAsync();
-            var unlocked = await PromptPasswordAsync(_localization.GetClean("reverse_pause_password_prompt", "Enter your password to pause reverse blocking."));
-            if (!unlocked)
-            {
-                if (wasHidden)
-                {
-                    AppWindow.Hide();
-                }
-                return;
-            }
-            ShellBodyGrid.Visibility = Visibility.Visible;
-        }
-
-        _coordinator.SetReverseBlockingPaused(nextPaused);
-        _trayIconService.SetReversePausedState(nextPaused);
     }
 
     private async Task RequestAuthenticatedExitAsync()

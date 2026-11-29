@@ -423,8 +423,7 @@ public sealed class DomainServicesTests
             state,
             new DateTime(2026, 11, 28, 12, 0, 0),
             running,
-            new HashSet<string>(),
-            reverseBlockingPaused: false);
+            new HashSet<string>());
         Assert.Contains("Steam.exe", decision.CloseWholeProcessApps);
         Assert.Contains("Roblox.exe", decision.CloseWholeProcessApps);
 
@@ -435,92 +434,6 @@ public sealed class DomainServicesTests
         Assert.Empty(state.TimerUsage);
         Assert.Empty(state.BlockedForToday);
         Assert.Empty(state.Schedules);
-    }
-
-    [Fact]
-    public void RuleEngine_EnforcesReverseModeWithNormalBlockPrecedenceAndOsProtection()
-    {
-        var matcher = new KeywordMatcherService();
-        var evaluator = new ScheduleEvaluatorService();
-        var engine = new RuleEngineService(matcher, evaluator);
-
-        var reverseTimer = new AppTimer
-        {
-            Id = "rev-code",
-            AppName = "Code.exe",
-            LimitSeconds = 600,
-            ReverseMode = true
-        };
-
-        var state = new PersistedAppState
-        {
-            Timers = { [reverseTimer.Id] = reverseTimer },
-            TimerUsage = { [reverseTimer.Id] = new TimerUsageState { TotalSeconds = 605 } },
-            BlockedForToday = { [reverseTimer.Id] = "2026-11-28" },
-            Schedules =
-            {
-                // Explicit normal full-block schedule on Code.exe must override reverse allowlist
-                new ScheduleBlock
-                {
-                    Id = "normal-block-code",
-                    AppNames = new List<string> { "Code.exe" },
-                    Date = new DateOnly(2026, 11, 28),
-                    StartTime = new TimeOnly(14, 0),
-                    EndTime = new TimeOnly(15, 0),
-                    RuleMode = ScheduleRuleMode.FullBlock,
-                    ReverseMode = false
-                }
-            }
-        };
-
-        // Outside app increments reverse timer toward its budget; target app & OS processes do not
-        Assert.True(engine.ShouldIncrementTimerOnTick(
-            reverseTimer, state.Groups, null, null,
-            new ActiveWindowSnapshotLite("chrome.exe", 200, "News", 30),
-            Array.Empty<ActiveWindowSnapshotLite>(),
-            isAfk: false, explicitlyBlockedApps: new HashSet<string>()));
-        Assert.False(engine.ShouldIncrementTimerOnTick(
-            reverseTimer, state.Groups, null, null,
-            new ActiveWindowSnapshotLite("Code.exe", 201, "App.tsx", 31),
-            Array.Empty<ActiveWindowSnapshotLite>(),
-            isAfk: false, explicitlyBlockedApps: new HashSet<string>()));
-        Assert.False(engine.ShouldIncrementTimerOnTick(
-            reverseTimer, state.Groups, null, null,
-            new ActiveWindowSnapshotLite("explorer.exe", 202, "Explorer", 32),
-            Array.Empty<ActiveWindowSnapshotLite>(),
-            isAfk: false, explicitlyBlockedApps: new HashSet<string>()));
-
-        var openWindows = new List<ActiveWindowSnapshotLite>
-        {
-            new("Code.exe", 1, "App.tsx", 11),
-            new("chrome.exe", 2, "Reddit", 12),
-            new("explorer.exe", 3, "Desktop", 13),
-            new("steamwebhelper.exe", 4, "Steam Helper", 14),
-            new("TimeFence.WinUI.exe", 5, "TimeFence", 15)
-        };
-
-        // At 12:00 normal block is inactive -> Code.exe, explorer.exe, steamwebhelper.exe, TimeFence stay open; chrome.exe is closed
-        var midDay = engine.EvaluateEnforcement(
-            state, new DateTime(2026, 11, 28, 12, 0, 0), openWindows, new HashSet<string>(), reverseBlockingPaused: false);
-        Assert.True(midDay.ReverseModeActive);
-        Assert.Contains("chrome.exe", midDay.CloseWholeProcessApps);
-        Assert.DoesNotContain("Code.exe", midDay.CloseWholeProcessApps);
-        Assert.DoesNotContain("explorer.exe", midDay.CloseWholeProcessApps);
-        Assert.DoesNotContain("steamwebhelper.exe", midDay.CloseWholeProcessApps);
-        Assert.DoesNotContain("TimeFence.WinUI.exe", midDay.CloseWholeProcessApps);
-
-        // At 14:30 explicit normal block on Code.exe overrides reverse allowlist
-        var overlap = engine.EvaluateEnforcement(
-            state, new DateTime(2026, 11, 28, 14, 30, 0), openWindows, new HashSet<string>(), reverseBlockingPaused: false);
-        Assert.Contains("Code.exe", overlap.CloseWholeProcessApps);
-        Assert.Contains("chrome.exe", overlap.CloseWholeProcessApps);
-
-        // Emergency pause disables reverse blocking immediately while normal block remains enforced
-        var paused = engine.EvaluateEnforcement(
-            state, new DateTime(2026, 11, 28, 14, 30, 0), openWindows, new HashSet<string>(), reverseBlockingPaused: true);
-        Assert.False(paused.ReverseModeActive);
-        Assert.Contains("Code.exe", paused.CloseWholeProcessApps);
-        Assert.DoesNotContain("chrome.exe", paused.CloseWholeProcessApps);
     }
 
     [Fact]
@@ -639,31 +552,13 @@ public sealed class DomainServicesTests
             state,
             new DateTime(2026, 11, 28, 12, 0, 0),
             new[] { nonMatchingEdge, matchingEdge, discordWin },
-            new HashSet<string>(),
-            reverseBlockingPaused: false);
+            new HashSet<string>());
 
         Assert.Contains("Discord.exe", decision.CloseWholeProcessApps);
         Assert.DoesNotContain("msedge.exe", decision.CloseWholeProcessApps);
         Assert.True(decision.CloseSpecificWindowsByApp.TryGetValue("msedge.exe", out var blockedEdgeHwnds));
         Assert.Contains((nint)102, blockedEdgeHwnds);
         Assert.DoesNotContain((nint)101, blockedEdgeHwnds);
-
-        // Reverse mode with group member rules: allows matchingEdge + discordWin, closes nonMatchingEdge HWND 101 & Steam.exe
-        timer.ReverseMode = true;
-        var steamWin = new ActiveWindowSnapshotLite("Steam.exe", 12, "Steam", 104);
-        var revDecision = engine.EvaluateEnforcement(
-            state,
-            new DateTime(2026, 11, 28, 12, 0, 0),
-            new[] { nonMatchingEdge, matchingEdge, discordWin, steamWin },
-            new HashSet<string>(),
-            reverseBlockingPaused: false);
-
-        Assert.True(revDecision.ReverseModeActive);
-        Assert.Contains("Steam.exe", revDecision.CloseWholeProcessApps);
-        Assert.DoesNotContain("Discord.exe", revDecision.CloseWholeProcessApps);
-        Assert.True(revDecision.CloseSpecificWindowsByApp.TryGetValue("msedge.exe", out var revBlockedHwnds));
-        Assert.Contains((nint)101, revBlockedHwnds);
-        Assert.DoesNotContain((nint)102, revBlockedHwnds);
 
         // ConfigBackup v2 roundtrip & merge preserves MemberKeywordRules
         var backup = new ConfigBackupService();
@@ -714,28 +609,6 @@ public sealed class DomainServicesTests
     }
 
     [Fact]
-    public void KeywordMatcher_ProtectsVpnProxiesAndSystemPathsFromReverseMode()
-    {
-        var matcher = new KeywordMatcherService();
-
-        Assert.True(matcher.IsProtectedFromReverseBlock("openvpn.exe"));
-        Assert.True(matcher.IsProtectedFromReverseBlock("wireguard.exe"));
-        Assert.True(matcher.IsProtectedFromReverseBlock("amneziavpn.exe"));
-        Assert.True(matcher.IsProtectedFromReverseBlock("v2rayn.exe"));
-        Assert.True(matcher.IsProtectedFromReverseBlock("clash-verge.exe"));
-        Assert.True(matcher.IsProtectedFromReverseBlock("tailscale.exe"));
-        Assert.True(matcher.IsProtectedFromReverseBlock("warp-svc.exe"));
-        Assert.True(matcher.IsProtectedFromReverseBlock("mullvad-vpn.exe"));
-        Assert.True(matcher.IsProtectedFromReverseBlock("nekobox.exe"));
-
-        Assert.True(matcher.IsProtectedFromReverseBlock("ShellHost.exe"));
-        Assert.True(matcher.IsProtectedFromReverseBlock("SystemSettingsBroker.exe"));
-        Assert.True(matcher.IsProtectedFromReverseBlock("msiexec.exe"));
-        Assert.True(matcher.IsProtectedFromReverseBlock("custom_helper.exe", true, @"C:\Windows\System32\custom_helper.exe"));
-        Assert.False(matcher.IsProtectedFromReverseBlock("Discord.exe", true, @"C:\Users\Demo\AppData\Local\Discord\Discord.exe"));
-    }
-
-    [Fact]
     public void RuleEngine_IsolatesBlockedTimersOnSameAppAndSkipsExplicitlyBlockedApps()
     {
         var matcher = new KeywordMatcherService();
@@ -783,8 +656,7 @@ public sealed class DomainServicesTests
             state,
             new DateTime(2026, 11, 28, 12, 0, 0),
             new[] { redditWin },
-            new HashSet<string>(),
-            reverseBlockingPaused: false);
+            new HashSet<string>());
 
         Assert.DoesNotContain("chrome.exe", decision.CloseWholeProcessApps);
         Assert.False(decision.CloseSpecificWindowsByApp.ContainsKey("chrome.exe"));

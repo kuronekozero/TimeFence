@@ -79,7 +79,7 @@
                     </Grid>
                 </Border>
 
-                <!-- Target Selector (only when creating via + Group / Reverse limit...) -->
+                <!-- Target Selector (when creating) -->
                 <Border
                     Style="{StaticResource SubtleCardStyle}"
                     Padding="16"
@@ -232,23 +232,6 @@
                                 VerticalAlignment="Center" />
                             <CalendarDatePicker Date="{x:Bind ViewModel.SpecificDateOffset, Mode=TwoWay}" CornerRadius="6" />
                         </StackPanel>
-                    </StackPanel>
-                </Border>
-
-                <!-- Reverse Mode Option -->
-                <Border Background="{ThemeResource WarningBgBrush}" BorderBrush="{ThemeResource WarningAmberBrush}" BorderThickness="1" CornerRadius="9" Padding="14,12">
-                    <StackPanel Spacing="6">
-                        <CheckBox
-                            IsChecked="{x:Bind ViewModel.ReverseMode, Mode=TwoWay}"
-                            Content="{x:Bind ViewModel.ReverseModeCheckText, Mode=OneWay}"
-                            FontSize="13"
-                            FontWeight="SemiBold"
-                            Foreground="{ThemeResource TextPrimaryBrush}" />
-                        <TextBlock
-                            Text="{x:Bind ViewModel.ReverseModeHintText, Mode=OneWay}"
-                            FontSize="12"
-                            Foreground="{ThemeResource TextSecondaryBrush}"
-                            TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
 

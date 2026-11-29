@@ -219,31 +219,10 @@
             </Border>
         </Grid>
 
-        <!-- Rule Mode Section (Full Block / Time Limit / Reverse Mode) -->
+        <!-- Rule Mode Section (Full Block / Time Limit) -->
         <Border Grid.Row="2" Style="{StaticResource SubtleCardStyle}" Padding="16">
             <StackPanel Spacing="10">
-                <CheckBox
-                    IsChecked="{x:Bind ViewModel.ReverseMode, Mode=TwoWay}"
-                    Content="{x:Bind ViewModel.ReverseScheduleCheckText, Mode=OneWay}"
-                    FontSize="13"
-                    FontWeight="SemiBold"
-                    Foreground="{ThemeResource TextPrimaryBrush}" />
-
-                <Border
-                    Background="{ThemeResource WarningBgBrush}"
-                    BorderBrush="{ThemeResource WarningAmberBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="10,8"
-                    Visibility="{x:Bind ViewModel.ReverseMode, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <TextBlock
-                        Text="{x:Bind ViewModel.ReverseScheduleHintText, Mode=OneWay}"
-                        FontSize="12"
-                        Foreground="{ThemeResource TextSecondaryBrush}"
-                        TextWrapping="Wrap" />
-                </Border>
-
-                <Grid ColumnSpacing="20" Visibility="{x:Bind ViewModel.IsNormalRuleMode, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid ColumnSpacing="20">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />

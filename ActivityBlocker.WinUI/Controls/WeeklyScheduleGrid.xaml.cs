@@ -92,7 +92,7 @@ public sealed partial class WeeklyScheduleGrid : UserControl
             ? string.Empty
             : string.Join(";", groups.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => $"{k.Key}={k.Value.Name}"));
         var blockSig = string.Join(";", blocks.Select(b =>
-            $"{b.Id}|{b.Date:yyyy-MM-dd}|{b.StartTime:HH:mm}|{b.EndTime:HH:mm}|{b.ColorHex}|{b.ReverseMode}|{(int)b.RuleMode}|{b.TimeLimitSeconds}|{string.Join(",", b.GroupIds)}|{string.Join(",", b.AppNames)}"));
+            $"{b.Id}|{b.Date:yyyy-MM-dd}|{b.StartTime:HH:mm}|{b.EndTime:HH:mm}|{b.ColorHex}|{(int)b.RuleMode}|{b.TimeLimitSeconds}|{string.Join(",", b.GroupIds)}|{string.Join(",", b.AppNames)}"));
         return $"{weekStartMonday:yyyy-MM-dd}|{today:yyyy-MM-dd}|{isDarkMode}|{limitBadgeLabel}|{string.Join(",", dayCodes)}|{groupNames}|{blockSig}";
     }
 
@@ -243,10 +243,6 @@ public sealed partial class WeeklyScheduleGrid : UserControl
                         1 => labelParts[0],
                         _ => $"{labelParts[0]} +{labelParts.Count - 1}"
                     };
-                    if (block.ReverseMode)
-                    {
-                        appSummary = $"ALLOW ONLY: {appSummary}";
-                    }
 
                     var blockBtn = new Button
                     {
@@ -270,7 +266,7 @@ public sealed partial class WeeklyScheduleGrid : UserControl
 
                     if (height >= 36)
                     {
-                        var detailText = !block.ReverseMode && block.RuleMode == ScheduleRuleMode.TimeLimit && block.TimeLimitSeconds > 0
+                        var detailText = block.RuleMode == ScheduleRuleMode.TimeLimit && block.TimeLimitSeconds > 0
                             ? $"{block.StartTime:HH:mm} – {block.EndTime:HH:mm}  ·  {_limitBadgeLabel}: {KeywordMatcherService.FormatBudgetDuration(block.TimeLimitSeconds)}"
                             : $"{block.StartTime:HH:mm} – {block.EndTime:HH:mm}";
                         textStack.Children.Add(new TextBlock

@@ -90,25 +90,6 @@ public sealed partial class DashboardPage : Page
         }
     }
 
-    private async void ToggleReversePauseButton_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var nextPaused = !_coordinator.ReadState(s => s.ReverseBlockingPaused);
-            if (nextPaused && !await ConfirmPasswordIfEnabledAsync(
-                    _localization.GetClean("reverse_pause_password_prompt", "Enter your password to pause reverse blocking.")))
-            {
-                return;
-            }
-
-            _coordinator.SetReverseBlockingPaused(nextPaused);
-        }
-        catch (Exception ex)
-        {
-            AppDiagnosticLogService.LogError("Dashboard.ReversePause", "Failed toggling reverse pause", ex);
-        }
-    }
-
     private async void NewGroupButton_Click(object sender, RoutedEventArgs e)
     {
         try

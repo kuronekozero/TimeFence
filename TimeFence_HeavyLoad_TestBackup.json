@@ -38,8 +38,7 @@
       "DisplayName": "chrome.exe [BG, kw:youtube.com+2]",
       "ScheduleType": "EveryDay",
       "ActiveDays": [],
-      "SpecificDate": null,
-      "ReverseMode": false
+      "SpecificDate": null
     },
     "tm-edge-social": {
       "Id": "tm-edge-social",
@@ -51,8 +50,7 @@
       "DisplayName": "msedge.exe [kw:reddit.com+2]",
       "ScheduleType": "EveryDay",
       "ActiveDays": [],
-      "SpecificDate": null,
-      "ReverseMode": false
+      "SpecificDate": null
     },
     "tm-firefox-stream": {
       "Id": "tm-firefox-stream",
@@ -68,8 +66,7 @@
         "Saturday",
         "Sunday"
       ],
-      "SpecificDate": null,
-      "ReverseMode": false
+      "SpecificDate": null
     },
     "tm-brave-reels": {
       "Id": "tm-brave-reels",
@@ -81,8 +78,7 @@
       "DisplayName": "brave.exe [kw:instagram.com+1]",
       "ScheduleType": "EveryDay",
       "ActiveDays": [],
-      "SpecificDate": null,
-      "ReverseMode": false
+      "SpecificDate": null
     },
     "tm-discord-wkday": {
       "Id": "tm-discord-wkday",
@@ -100,8 +96,7 @@
         "Thursday",
         "Friday"
       ],
-      "SpecificDate": null,
-      "ReverseMode": false
+      "SpecificDate": null
     },
     "tm-telegram-focus": {
       "Id": "tm-telegram-focus",
@@ -113,8 +108,7 @@
       "DisplayName": "Telegram.exe [kw:work-notes+1]",
       "ScheduleType": "EveryDay",
       "ActiveDays": [],
-      "SpecificDate": null,
-      "ReverseMode": false
+      "SpecificDate": null
     },
     "tm-grp-games": {
       "Id": "tm-grp-games",
@@ -126,8 +120,7 @@
       "DisplayName": "Gaming & Launchers [BG]",
       "ScheduleType": "EveryDay",
       "ActiveDays": [],
-      "SpecificDate": null,
-      "ReverseMode": false
+      "SpecificDate": null
     },
     "tm-grp-browsers-wknd": {
       "Id": "tm-grp-browsers-wknd",
@@ -142,8 +135,7 @@
         "Saturday",
         "Sunday"
       ],
-      "SpecificDate": null,
-      "ReverseMode": false
+      "SpecificDate": null
     },
     "tm-grp-social-eve": {
       "Id": "tm-grp-social-eve",
@@ -155,8 +147,7 @@
       "DisplayName": "Chats & Social",
       "ScheduleType": "EveryDay",
       "ActiveDays": [],
-      "SpecificDate": null,
-      "ReverseMode": false
+      "SpecificDate": null
     },
     "tm-spotify": {
       "Id": "tm-spotify",
@@ -168,8 +159,7 @@
       "DisplayName": "Spotify.exe [BG]",
       "ScheduleType": "EveryDay",
       "ActiveDays": [],
-      "SpecificDate": null,
-      "ReverseMode": false
+      "SpecificDate": null
     },
     "tm-vlc": {
       "Id": "tm-vlc",
@@ -181,8 +171,7 @@
       "DisplayName": "vlc.exe",
       "ScheduleType": "EveryDay",
       "ActiveDays": [],
-      "SpecificDate": null,
-      "ReverseMode": false
+      "SpecificDate": null
     },
     "tm-notepad-sandbox": {
       "Id": "tm-notepad-sandbox",
@@ -194,8 +183,7 @@
       "DisplayName": "notepad.exe [BG]",
       "ScheduleType": "SpecificDate",
       "ActiveDays": [],
-      "SpecificDate": "2026-11-28",
-      "ReverseMode": false
+      "SpecificDate": "2026-11-28"
     },
     "tm-calc-sandbox": {
       "Id": "tm-calc-sandbox",
@@ -207,21 +195,7 @@
       "DisplayName": "calc.exe",
       "ScheduleType": "SpecificDate",
       "ActiveDays": [],
-      "SpecificDate": "2026-11-28",
-      "ReverseMode": false
-    },
-    "tm-grp-work-rev-test": {
-      "Id": "tm-grp-work-rev-test",
-      "AppName": "Development & Docs",
-      "TargetType": "Group",
-      "GroupId": "grp-work",
-      "LimitSeconds": 14400,
-      "UsageOffsetSeconds": 0,
-      "DisplayName": "Development & Docs [REV]",
-      "ScheduleType": "SpecificDate",
-      "ActiveDays": [],
-      "SpecificDate": "2026-12-05",
-      "ReverseMode": true
+      "SpecificDate": "2026-11-28"
     }
   },
   "Groups": {
@@ -376,8 +350,7 @@
       "RecurringGroupId": "rec-focus-games",
       "ColorHex": "#DC2626",
       "RuleMode": "FullBlock",
-      "TimeLimitSeconds": 0,
-      "ReverseMode": false
+      "TimeLimitSeconds": 0
     },
     {
       "Id": "sched-eve-social-2026-11-23",
@@ -393,8 +366,7 @@
       "RecurringGroupId": "rec-eve-social",
       "ColorHex": "#7C3AED",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 2700,
-      "ReverseMode": false
+      "TimeLimitSeconds": 2700
     },
     {
       "Id": "sched-focus-games-2026-11-24",
@@ -409,8 +381,7 @@
       "RecurringGroupId": "rec-focus-games",
       "ColorHex": "#DC2626",
       "RuleMode": "FullBlock",
-      "TimeLimitSeconds": 0,
-      "ReverseMode": false
+      "TimeLimitSeconds": 0
     },
     {
       "Id": "sched-eve-social-2026-11-24",
@@ -426,8 +397,7 @@
       "RecurringGroupId": "rec-eve-social",
       "ColorHex": "#7C3AED",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 2700,
-      "ReverseMode": false
+      "TimeLimitSeconds": 2700
     },
     {
       "Id": "sched-focus-games-2026-11-25",
@@ -442,8 +412,7 @@
       "RecurringGroupId": "rec-focus-games",
       "ColorHex": "#DC2626",
       "RuleMode": "FullBlock",
-      "TimeLimitSeconds": 0,
-      "ReverseMode": false
+      "TimeLimitSeconds": 0
     },
     {
       "Id": "sched-eve-social-2026-11-25",
@@ -459,8 +428,7 @@
       "RecurringGroupId": "rec-eve-social",
       "ColorHex": "#7C3AED",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 2700,
-      "ReverseMode": false
+      "TimeLimitSeconds": 2700
     },
     {
       "Id": "sched-focus-games-2026-11-26",
@@ -475,8 +443,7 @@
       "RecurringGroupId": "rec-focus-games",
       "ColorHex": "#DC2626",
       "RuleMode": "FullBlock",
-      "TimeLimitSeconds": 0,
-      "ReverseMode": false
+      "TimeLimitSeconds": 0
     },
     {
       "Id": "sched-eve-social-2026-11-26",
@@ -492,8 +459,7 @@
       "RecurringGroupId": "rec-eve-social",
       "ColorHex": "#7C3AED",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 2700,
-      "ReverseMode": false
+      "TimeLimitSeconds": 2700
     },
     {
       "Id": "sched-focus-games-2026-11-27",
@@ -508,8 +474,7 @@
       "RecurringGroupId": "rec-focus-games",
       "ColorHex": "#DC2626",
       "RuleMode": "FullBlock",
-      "TimeLimitSeconds": 0,
-      "ReverseMode": false
+      "TimeLimitSeconds": 0
     },
     {
       "Id": "sched-eve-social-2026-11-27",
@@ -525,8 +490,7 @@
       "RecurringGroupId": "rec-eve-social",
       "ColorHex": "#7C3AED",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 2700,
-      "ReverseMode": false
+      "TimeLimitSeconds": 2700
     },
     {
       "Id": "sched-wknd-games-2026-11-28",
@@ -543,8 +507,7 @@
       "RecurringGroupId": "rec-wknd-games",
       "ColorHex": "#EA580C",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 5400,
-      "ReverseMode": false
+      "TimeLimitSeconds": 5400
     },
     {
       "Id": "sched-wknd-games-2026-11-29",
@@ -561,8 +524,7 @@
       "RecurringGroupId": "rec-wknd-games",
       "ColorHex": "#EA580C",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 5400,
-      "ReverseMode": false
+      "TimeLimitSeconds": 5400
     },
     {
       "Id": "sched-focus-games-2026-11-30",
@@ -577,8 +539,7 @@
       "RecurringGroupId": "rec-focus-games",
       "ColorHex": "#DC2626",
       "RuleMode": "FullBlock",
-      "TimeLimitSeconds": 0,
-      "ReverseMode": false
+      "TimeLimitSeconds": 0
     },
     {
       "Id": "sched-eve-social-2026-11-30",
@@ -594,8 +555,7 @@
       "RecurringGroupId": "rec-eve-social",
       "ColorHex": "#7C3AED",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 2700,
-      "ReverseMode": false
+      "TimeLimitSeconds": 2700
     },
     {
       "Id": "sched-focus-games-2026-12-01",
@@ -610,8 +570,7 @@
       "RecurringGroupId": "rec-focus-games",
       "ColorHex": "#DC2626",
       "RuleMode": "FullBlock",
-      "TimeLimitSeconds": 0,
-      "ReverseMode": false
+      "TimeLimitSeconds": 0
     },
     {
       "Id": "sched-eve-social-2026-12-01",
@@ -627,8 +586,7 @@
       "RecurringGroupId": "rec-eve-social",
       "ColorHex": "#7C3AED",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 2700,
-      "ReverseMode": false
+      "TimeLimitSeconds": 2700
     },
     {
       "Id": "sched-focus-games-2026-12-02",
@@ -643,8 +601,7 @@
       "RecurringGroupId": "rec-focus-games",
       "ColorHex": "#DC2626",
       "RuleMode": "FullBlock",
-      "TimeLimitSeconds": 0,
-      "ReverseMode": false
+      "TimeLimitSeconds": 0
     },
     {
       "Id": "sched-eve-social-2026-12-02",
@@ -660,8 +617,7 @@
       "RecurringGroupId": "rec-eve-social",
       "ColorHex": "#7C3AED",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 2700,
-      "ReverseMode": false
+      "TimeLimitSeconds": 2700
     },
     {
       "Id": "sched-focus-games-2026-12-03",
@@ -676,8 +632,7 @@
       "RecurringGroupId": "rec-focus-games",
       "ColorHex": "#DC2626",
       "RuleMode": "FullBlock",
-      "TimeLimitSeconds": 0,
-      "ReverseMode": false
+      "TimeLimitSeconds": 0
     },
     {
       "Id": "sched-eve-social-2026-12-03",
@@ -693,8 +648,7 @@
       "RecurringGroupId": "rec-eve-social",
       "ColorHex": "#7C3AED",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 2700,
-      "ReverseMode": false
+      "TimeLimitSeconds": 2700
     },
     {
       "Id": "sched-focus-games-2026-12-04",
@@ -709,8 +663,7 @@
       "RecurringGroupId": "rec-focus-games",
       "ColorHex": "#DC2626",
       "RuleMode": "FullBlock",
-      "TimeLimitSeconds": 0,
-      "ReverseMode": false
+      "TimeLimitSeconds": 0
     },
     {
       "Id": "sched-eve-social-2026-12-04",
@@ -726,8 +679,7 @@
       "RecurringGroupId": "rec-eve-social",
       "ColorHex": "#7C3AED",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 2700,
-      "ReverseMode": false
+      "TimeLimitSeconds": 2700
     },
     {
       "Id": "sched-wknd-games-2026-12-05",
@@ -744,8 +696,7 @@
       "RecurringGroupId": "rec-wknd-games",
       "ColorHex": "#EA580C",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 5400,
-      "ReverseMode": false
+      "TimeLimitSeconds": 5400
     },
     {
       "Id": "sched-wknd-games-2026-12-06",
@@ -762,8 +713,7 @@
       "RecurringGroupId": "rec-wknd-games",
       "ColorHex": "#EA580C",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 5400,
-      "ReverseMode": false
+      "TimeLimitSeconds": 5400
     },
     {
       "Id": "sched-focus-games-2026-12-07",
@@ -778,8 +728,7 @@
       "RecurringGroupId": "rec-focus-games",
       "ColorHex": "#DC2626",
       "RuleMode": "FullBlock",
-      "TimeLimitSeconds": 0,
-      "ReverseMode": false
+      "TimeLimitSeconds": 0
     },
     {
       "Id": "sched-eve-social-2026-12-07",
@@ -795,8 +744,7 @@
       "RecurringGroupId": "rec-eve-social",
       "ColorHex": "#7C3AED",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 2700,
-      "ReverseMode": false
+      "TimeLimitSeconds": 2700
     },
     {
       "Id": "sched-focus-games-2026-12-08",
@@ -811,8 +759,7 @@
       "RecurringGroupId": "rec-focus-games",
       "ColorHex": "#DC2626",
       "RuleMode": "FullBlock",
-      "TimeLimitSeconds": 0,
-      "ReverseMode": false
+      "TimeLimitSeconds": 0
     },
     {
       "Id": "sched-eve-social-2026-12-08",
@@ -828,8 +775,7 @@
       "RecurringGroupId": "rec-eve-social",
       "ColorHex": "#7C3AED",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 2700,
-      "ReverseMode": false
+      "TimeLimitSeconds": 2700
     },
     {
       "Id": "sched-focus-games-2026-12-09",
@@ -844,8 +790,7 @@
       "RecurringGroupId": "rec-focus-games",
       "ColorHex": "#DC2626",
       "RuleMode": "FullBlock",
-      "TimeLimitSeconds": 0,
-      "ReverseMode": false
+      "TimeLimitSeconds": 0
     },
     {
       "Id": "sched-eve-social-2026-12-09",
@@ -861,8 +806,7 @@
       "RecurringGroupId": "rec-eve-social",
       "ColorHex": "#7C3AED",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 2700,
-      "ReverseMode": false
+      "TimeLimitSeconds": 2700
     },
     {
       "Id": "sched-focus-games-2026-12-10",
@@ -877,8 +821,7 @@
       "RecurringGroupId": "rec-focus-games",
       "ColorHex": "#DC2626",
       "RuleMode": "FullBlock",
-      "TimeLimitSeconds": 0,
-      "ReverseMode": false
+      "TimeLimitSeconds": 0
     },
     {
       "Id": "sched-eve-social-2026-12-10",
@@ -894,8 +837,7 @@
       "RecurringGroupId": "rec-eve-social",
       "ColorHex": "#7C3AED",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 2700,
-      "ReverseMode": false
+      "TimeLimitSeconds": 2700
     },
     {
       "Id": "sched-focus-games-2026-12-11",
@@ -910,8 +852,7 @@
       "RecurringGroupId": "rec-focus-games",
       "ColorHex": "#DC2626",
       "RuleMode": "FullBlock",
-      "TimeLimitSeconds": 0,
-      "ReverseMode": false
+      "TimeLimitSeconds": 0
     },
     {
       "Id": "sched-eve-social-2026-12-11",
@@ -927,8 +868,7 @@
       "RecurringGroupId": "rec-eve-social",
       "ColorHex": "#7C3AED",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 2700,
-      "ReverseMode": false
+      "TimeLimitSeconds": 2700
     },
     {
       "Id": "sched-wknd-games-2026-12-12",
@@ -945,8 +885,7 @@
       "RecurringGroupId": "rec-wknd-games",
       "ColorHex": "#EA580C",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 5400,
-      "ReverseMode": false
+      "TimeLimitSeconds": 5400
     },
     {
       "Id": "sched-wknd-games-2026-12-13",
@@ -963,24 +902,7 @@
       "RecurringGroupId": "rec-wknd-games",
       "ColorHex": "#EA580C",
       "RuleMode": "TimeLimit",
-      "TimeLimitSeconds": 5400,
-      "ReverseMode": false
-    },
-    {
-      "Id": "sched-deepwork-rev-test",
-      "AppNames": [],
-      "GroupIds": [
-        "grp-work"
-      ],
-      "Date": "2026-12-06",
-      "StartTime": "10:00:00",
-      "EndTime": "13:00:00",
-      "IsRecurring": false,
-      "RecurringGroupId": null,
-      "ColorHex": "#16A34A",
-      "RuleMode": "FullBlock",
-      "TimeLimitSeconds": 0,
-      "ReverseMode": true
+      "TimeLimitSeconds": 5400
     }
   ],
   "DailyHistory": {

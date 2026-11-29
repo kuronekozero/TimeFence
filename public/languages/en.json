@@ -572,7 +572,6 @@
     "backup_mode_merge": "Merge with existing data (recommended)",
     "backup_mode_replace": "Replace selected categories",
     "backup_select_one_error": "Select at least one category.",
-    "dashboard_advanced_limit_btn": "Group / Reverse limit...",
     "dashboard_edit": "Edit",
     "dashboard_hint_edit_rules": "Edit limits, keyword rules & schedules from each row",
     "group_badge": "GROUP",

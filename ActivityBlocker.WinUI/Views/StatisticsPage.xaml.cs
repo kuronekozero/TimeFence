@@ -35,7 +35,6 @@ public sealed partial class StatisticsPage : Page
             {
                 ViewModel.EnsureActiveRefresh();
             }
-            Bindings.Update();
         };
         Unloaded += (_, _) => ViewModel.SetViewActive(false);
     }

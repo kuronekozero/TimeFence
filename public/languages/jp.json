@@ -572,7 +572,6 @@
     "backup_mode_merge": "既存のデータと統合（推奨）",
     "backup_mode_replace": "選択したカテゴリを置換",
     "backup_select_one_error": "少なくとも1つのカテゴリを選択してください。",
-    "dashboard_advanced_limit_btn": "グループ / 反転制限...",
     "dashboard_edit": "編集",
     "dashboard_hint_edit_rules": "各行から時間制限・キーワード・スケジュールを編集できます",
     "group_badge": "グループ",
