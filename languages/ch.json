@@ -649,7 +649,7 @@
     "about_privacy_title": "隐私与本地数据",
     "about_privacy_body": "TimeFence 完全在你的电脑本地运行。无遥测、无行为追踪、无云端上传——你的所有限制、日程与历史统计均保存在本地 AppData 文件夹中，软件更新后也不会丢失。",
     "about_legal_heading": "许可与版权声明",
-    "about_copyright_notice": "© 2026 Timofei Popov. 保留所有权利。TimeFence 为专有商业软件（非开源软件）。",
+    "about_copyright_notice": "© 2026 Timofei Popov. 保留所有权利。",
     "about_oss_notices": "基于 Windows（.NET 8 与 WinUI 3）构建，并按各自权利方的条款使用第三方运行时组件。Steamworks 集成仅在通过 Steam 启动时启用。",
     "tooltip_settings_password": "适合在帮别人设置 TimeFence 时使用，或者给自己加一道锁，防止一时冲动把计时器或保护关掉。",
     "tooltip_settings_watchdog": "如果程序被意外关闭（比如通过任务管理器强行结束），会自动重新启动，让限制更难被绕过。",

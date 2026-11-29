@@ -33,7 +33,6 @@ public sealed partial class MainShellViewModel : ObservableObject
 
     [ObservableProperty] private string _windowTitleText = "TimeFence";
     [ObservableProperty] private string _workspaceEyebrowLabel = "WORKSPACE";
-    [ObservableProperty] private string _desktopFooterLabel = "Windows desktop";
     [ObservableProperty] private string _navDashboardLabel = "Dashboard";
     [ObservableProperty] private string _navStatisticsLabel = "Statistics";
     [ObservableProperty] private string _navSchedulerLabel = "Scheduler";
@@ -64,7 +63,6 @@ public sealed partial class MainShellViewModel : ObservableObject
     {
         WindowTitleText = _localization.GetClean("window_title", "TimeFence");
         WorkspaceEyebrowLabel = _localization.GetClean("shell_workspace", "WORKSPACE");
-        DesktopFooterLabel = _localization.GetClean("shell_desktop_label", "Windows desktop");
         NavDashboardLabel = _localization.GetClean("nav_dashboard", "Dashboard");
         NavStatisticsLabel = _localization.GetClean("nav_statistics", "Statistics");
         NavSchedulerLabel = _localization.GetClean("nav_scheduler", "Scheduler");

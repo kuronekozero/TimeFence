@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using ActivityBlocker.Core.Services;
+using ActivityBlocker.WinUI.Controls;
 using ActivityBlocker.WinUI.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -28,6 +29,7 @@ public sealed partial class BugReportDialog : ContentDialog
         _localization = localization;
         _steamworks = steamworks;
         InitializeComponent();
+        FocusDismissHelper.Attach(this, DialogFocusSink);
     }
 
     public void Prepare()

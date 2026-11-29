@@ -1,4 +1,5 @@
 using ActivityBlocker.Core.Models;
+using ActivityBlocker.WinUI.Controls;
 using ActivityBlocker.WinUI.Services;
 using ActivityBlocker.WinUI.ViewModels;
 using Microsoft.UI.Xaml;
@@ -22,6 +23,7 @@ public sealed partial class ActiveLimitEditorDialog : ContentDialog
     {
         ViewModel = viewModel;
         InitializeComponent();
+        FocusDismissHelper.Attach(this, DialogFocusSink);
     }
 
     public void AttachHostWindow(nint hwnd) => _hostHwnd = hwnd;

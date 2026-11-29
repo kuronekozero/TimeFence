@@ -649,7 +649,7 @@
     "about_privacy_title": "CONFIDENTIALITÉ ET DONNÉES LOCALES",
     "about_privacy_body": "TimeFence fonctionne à 100 % en local sur votre PC. Zéro télémétrie, zéro suivi et aucun envoi vers le cloud : vos limites, horaires et statistiques restent dans votre dossier AppData local et sont conservés lors des mises à jour.",
     "about_legal_heading": "LICENCE ET DROITS D'AUTEUR",
-    "about_copyright_notice": "© 2026 Timofei Popov. Tous droits réservés. TimeFence est un logiciel commercial propriétaire (non open source).",
+    "about_copyright_notice": "© 2026 Timofei Popov. Tous droits réservés.",
     "about_oss_notices": "Conçu pour Windows (.NET 8 et WinUI 3) à l'aide de composants d'exécution tiers régis par leurs propres conditions. L'intégration Steamworks ne s'active que via Steam.",
     "tooltip_settings_password": "Pratique si vous configurez TimeFence pour quelqu'un d'autre, ou si vous voulez un verrou en plus pour éviter de tout désactiver sur un coup de tête.",
     "tooltip_settings_watchdog": "Relance automatiquement TimeFence s'il est fermé brutalement (par exemple via le Gestionnaire des tâches), ce qui rend les limites bien plus difficiles à contourner.",

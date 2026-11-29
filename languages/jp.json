@@ -649,7 +649,7 @@
     "about_privacy_title": "プライバシーとローカルデータ",
     "about_privacy_body": "TimeFence はすべてお使いの PC 上でローカル動作します。テレメトリや追跡、クラウド送信は一切なく、制限設定やスケジュール、履歴はローカルの AppData フォルダに保存され、アップデート後も引き継がれます。",
     "about_legal_heading": "ライセンスおよび著作権",
-    "about_copyright_notice": "© 2026 Timofei Popov. All rights reserved. TimeFence は商用プロプライエタリソフトウェアです（オープンソースではありません）。",
+    "about_copyright_notice": "© 2026 Timofei Popov. All rights reserved.",
     "about_oss_notices": "Windows（.NET 8・WinUI 3）上で各権利者の条件に基づくサードパーティ製ランタイムコンポーネントを利用して構築されています。Steamworks 連携は Steam から起動した場合のみ有効になります。",
     "tooltip_settings_password": "他の人のために TimeFence を設定するときや、つい衝動的にタイマーや保護をオフにしてしまうのを防ぎたいときに便利です。",
     "tooltip_settings_watchdog": "タスクマネージャーなどから強制終了されても TimeFence を自動で再起動し、制限を簡単に回避できないようにします。",

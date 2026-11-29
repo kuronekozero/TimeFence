@@ -14,12 +14,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="32,24,32,32" Spacing="16">
             <!-- Header -->
-            <StackPanel Spacing="4">
-                <TextBlock Text="{x:Bind ViewModel.PageTitleText, Mode=OneWay}" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock
-                    Text="{x:Bind ViewModel.PageSubtitleText, Mode=OneWay}"
-                    Style="{StaticResource PageSubtitleStyle}" />
-            </StackPanel>
+            <TextBlock Text="{x:Bind ViewModel.PageTitleText, Mode=OneWay}" Style="{StaticResource PageTitleStyle}" />
 
             <!-- 2-Column Settings Cards Grid -->
             <Grid ColumnSpacing="18" RowSpacing="14">

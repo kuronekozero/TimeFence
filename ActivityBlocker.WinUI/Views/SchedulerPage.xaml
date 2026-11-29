@@ -14,12 +14,7 @@
         </Grid.RowDefinitions>
 
         <!-- Page Title -->
-        <StackPanel Grid.Row="0" Spacing="4">
-            <TextBlock Text="{x:Bind ViewModel.PageTitleText, Mode=OneWay}" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock
-                Text="{x:Bind ViewModel.PageSubtitleText, Mode=OneWay}"
-                Style="{StaticResource PageSubtitleStyle}" />
-        </StackPanel>
+        <TextBlock Grid.Row="0" Text="{x:Bind ViewModel.PageTitleText, Mode=OneWay}" Style="{StaticResource PageTitleStyle}" />
 
         <!-- Week Navigation Bar -->
         <Border Grid.Row="1" Style="{StaticResource SurfaceCardStyle}" Padding="18,14">

@@ -10,6 +10,17 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <ContentControl
+            x:Name="ShellFocusSink"
+            Grid.Row="0"
+            Width="0"
+            Height="0"
+            IsTabStop="False"
+            IsHitTestVisible="False"
+            UseSystemFocusVisuals="False"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top" />
+
         <!-- Custom Title Bar (39px) -->
         <Grid
             x:Name="AppTitleBar"
@@ -79,7 +90,7 @@
                         Foreground="{ThemeResource TextCaptionBrush}"
                         Margin="12,0,0,10" />
 
-                    <!-- 5 Navigation Items -->
+                    <!-- Navigation Items -->
                     <StackPanel Grid.Row="2" Spacing="4">
                         <Button
                             x:Name="NavDashboardButton"
@@ -93,10 +104,8 @@
                             BorderThickness="0">
                             <Grid HorizontalAlignment="Stretch" Width="224">
                                 <Border x:Name="IndicatorDashboard" Width="3" Height="26" CornerRadius="2" Background="{ThemeResource BrandPrimaryBrush}" HorizontalAlignment="Left" />
-                                <StackPanel Orientation="Horizontal" Spacing="13" Margin="14,0,0,0" VerticalAlignment="Center">
-                                    <Border x:Name="ChipDashboard" Width="20" Height="20" CornerRadius="10" Background="{ThemeResource BrandPrimaryBrush}">
-                                        <TextBlock x:Name="ChipTextDashboard" Text="D" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <FontIcon x:Name="IconDashboard" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE80F;" FontSize="16" Width="22" Foreground="{ThemeResource BrandPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <TextBlock x:Name="LabelDashboard" Text="{x:Bind ViewModel.NavDashboardLabel, Mode=OneWay}" FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource BrandPrimaryBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Grid>
@@ -114,10 +123,8 @@
                             BorderThickness="0">
                             <Grid HorizontalAlignment="Stretch" Width="224">
                                 <Border x:Name="IndicatorStatistics" Width="3" Height="26" CornerRadius="2" Background="{ThemeResource BrandPrimaryBrush}" HorizontalAlignment="Left" Visibility="Collapsed" />
-                                <StackPanel Orientation="Horizontal" Spacing="13" Margin="14,0,0,0" VerticalAlignment="Center">
-                                    <Border x:Name="ChipStatistics" Width="20" Height="20" CornerRadius="10" Background="{ThemeResource IconChipBrush}">
-                                        <TextBlock x:Name="ChipTextStatistics" Text="%" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <FontIcon x:Name="IconStatistics" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE9D2;" FontSize="16" Width="22" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <TextBlock x:Name="LabelStatistics" Text="{x:Bind ViewModel.NavStatisticsLabel, Mode=OneWay}" FontSize="15" FontWeight="Medium" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Grid>
@@ -135,10 +142,8 @@
                             BorderThickness="0">
                             <Grid HorizontalAlignment="Stretch" Width="224">
                                 <Border x:Name="IndicatorScheduler" Width="3" Height="26" CornerRadius="2" Background="{ThemeResource BrandPrimaryBrush}" HorizontalAlignment="Left" Visibility="Collapsed" />
-                                <StackPanel Orientation="Horizontal" Spacing="13" Margin="14,0,0,0" VerticalAlignment="Center">
-                                    <Border x:Name="ChipScheduler" Width="20" Height="20" CornerRadius="10" Background="{ThemeResource IconChipBrush}">
-                                        <TextBlock x:Name="ChipTextScheduler" Text="S" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <FontIcon x:Name="IconScheduler" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE787;" FontSize="16" Width="22" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <TextBlock x:Name="LabelScheduler" Text="{x:Bind ViewModel.NavSchedulerLabel, Mode=OneWay}" FontSize="15" FontWeight="Medium" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Grid>
@@ -156,10 +161,8 @@
                             BorderThickness="0">
                             <Grid HorizontalAlignment="Stretch" Width="224">
                                 <Border x:Name="IndicatorActivities" Width="3" Height="26" CornerRadius="2" Background="{ThemeResource BrandPrimaryBrush}" HorizontalAlignment="Left" Visibility="Collapsed" />
-                                <StackPanel Orientation="Horizontal" Spacing="13" Margin="14,0,0,0" VerticalAlignment="Center">
-                                    <Border x:Name="ChipActivities" Width="20" Height="20" CornerRadius="10" Background="{ThemeResource IconChipBrush}">
-                                        <TextBlock x:Name="ChipTextActivities" Text="A" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <FontIcon x:Name="IconActivities" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE81C;" FontSize="16" Width="22" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <TextBlock x:Name="LabelActivities" Text="{x:Bind ViewModel.NavActivitiesLabel, Mode=OneWay}" FontSize="15" FontWeight="Medium" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Grid>
@@ -177,10 +180,8 @@
                             BorderThickness="0">
                             <Grid HorizontalAlignment="Stretch" Width="224">
                                 <Border x:Name="IndicatorSettings" Width="3" Height="26" CornerRadius="2" Background="{ThemeResource BrandPrimaryBrush}" HorizontalAlignment="Left" Visibility="Collapsed" />
-                                <StackPanel Orientation="Horizontal" Spacing="13" Margin="14,0,0,0" VerticalAlignment="Center">
-                                    <Border x:Name="ChipSettings" Width="20" Height="20" CornerRadius="10" Background="{ThemeResource IconChipBrush}">
-                                        <TextBlock x:Name="ChipTextSettings" Text="⚙" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <FontIcon x:Name="IconSettings" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE713;" FontSize="16" Width="22" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <TextBlock x:Name="LabelSettings" Text="{x:Bind ViewModel.NavSettingsLabel, Mode=OneWay}" FontSize="15" FontWeight="Medium" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Grid>
@@ -198,10 +199,8 @@
                             BorderThickness="0">
                             <Grid HorizontalAlignment="Stretch" Width="224">
                                 <Border x:Name="IndicatorAbout" Width="3" Height="26" CornerRadius="2" Background="{ThemeResource BrandPrimaryBrush}" HorizontalAlignment="Left" Visibility="Collapsed" />
-                                <StackPanel Orientation="Horizontal" Spacing="13" Margin="14,0,0,0" VerticalAlignment="Center">
-                                    <Border x:Name="ChipAbout" Width="20" Height="20" CornerRadius="10" Background="{ThemeResource IconChipBrush}">
-                                        <TextBlock x:Name="ChipTextAbout" Text="i" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <FontIcon x:Name="IconAbout" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE946;" FontSize="16" Width="22" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <TextBlock x:Name="LabelAbout" Text="{x:Bind ViewModel.NavAboutLabel, Mode=OneWay}" FontSize="15" FontWeight="Medium" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Grid>
@@ -209,31 +208,24 @@
                     </StackPanel>
 
                     <!-- Bottom PROTECTION Status Card -->
-                    <StackPanel Grid.Row="3" Spacing="10">
-                        <Border Style="{StaticResource SurfaceCardStyle}" Padding="14,12">
-                            <StackPanel Spacing="6">
-                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <Ellipse
-                                        x:Name="ProtectionStatusDot"
-                                        Width="10"
-                                        Height="10"
-                                        Fill="{ThemeResource SuccessGreenBrush}" />
-                                    <TextBlock Text="{x:Bind ViewModel.ProtectionEyebrowLabel, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" FontSize="11" />
-                                </StackPanel>
-                                <TextBlock
-                                    x:Name="ProtectionStatusLabel"
-                                    Text="{x:Bind ViewModel.ProtectionStatusText, Mode=OneWay}"
-                                    FontSize="14"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource TextPrimaryBrush}" />
+                    <Border Grid.Row="3" Style="{StaticResource SurfaceCardStyle}" Padding="14,12">
+                        <StackPanel Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Ellipse
+                                    x:Name="ProtectionStatusDot"
+                                    Width="10"
+                                    Height="10"
+                                    Fill="{ThemeResource SuccessGreenBrush}" />
+                                <TextBlock Text="{x:Bind ViewModel.ProtectionEyebrowLabel, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" FontSize="11" />
                             </StackPanel>
-                        </Border>
-                        <TextBlock
-                            Text="{x:Bind ViewModel.DesktopFooterLabel, Mode=OneWay}"
-                            FontSize="11"
-                            Foreground="{ThemeResource TextCaptionBrush}"
-                            Margin="12,0,0,0" />
-                    </StackPanel>
+                            <TextBlock
+                                x:Name="ProtectionStatusLabel"
+                                Text="{x:Bind ViewModel.ProtectionStatusText, Mode=OneWay}"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource TextPrimaryBrush}" />
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Border>
 

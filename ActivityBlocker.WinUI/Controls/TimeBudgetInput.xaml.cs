@@ -163,4 +163,9 @@ public sealed partial class TimeBudgetInput : UserControl
     {
         args.Cancel = args.NewText.Any(c => !char.IsDigit(c));
     }
+
+    private void NumericBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        SyncTextFromProperties();
+    }
 }

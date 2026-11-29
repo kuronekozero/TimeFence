@@ -27,26 +27,23 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" Spacing="4">
-                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                        <TextBlock Text="{x:Bind ViewModel.PageTitleText, Mode=OneWay}" Style="{StaticResource PageTitleStyle}" />
-                        <Border
-                            Background="{ThemeResource SuccessBgBrush}"
-                            CornerRadius="10"
-                            Padding="10,3"
-                            VerticalAlignment="Center"
-                            Visibility="{x:Bind ViewModel.IsViewingLiveToday, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <Ellipse Width="7" Height="7" Fill="{ThemeResource SuccessGreenBrush}" VerticalAlignment="Center" />
-                                <TextBlock
-                                    Text="{x:Bind ViewModel.LiveTrackingText, Mode=OneWay}"
-                                    FontSize="11"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource SuccessGreenBrush}" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                    <TextBlock Text="{x:Bind ViewModel.PageSubtitleText, Mode=OneWay}" Style="{StaticResource PageSubtitleStyle}" />
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind ViewModel.PageTitleText, Mode=OneWay}" Style="{StaticResource PageTitleStyle}" />
+                    <Border
+                        Background="{ThemeResource SuccessBgBrush}"
+                        CornerRadius="10"
+                        Padding="10,3"
+                        VerticalAlignment="Center"
+                        Visibility="{x:Bind ViewModel.IsViewingLiveToday, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Ellipse Width="7" Height="7" Fill="{ThemeResource SuccessGreenBrush}" VerticalAlignment="Center" />
+                            <TextBlock
+                                Text="{x:Bind ViewModel.LiveTrackingText, Mode=OneWay}"
+                                FontSize="11"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource SuccessGreenBrush}" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">

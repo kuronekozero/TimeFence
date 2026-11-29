@@ -21,6 +21,17 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
+        <ContentControl
+            x:Name="DialogFocusSink"
+            Grid.Row="0"
+            Width="0"
+            Height="0"
+            IsTabStop="False"
+            IsHitTestVisible="False"
+            UseSystemFocusVisuals="False"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top" />
+
         <!-- Header -->
         <Grid Grid.Row="0" Padding="0,0,0,10" BorderBrush="{ThemeResource BorderHairlineBrush}" BorderThickness="0,0,0,1">
             <TextBlock

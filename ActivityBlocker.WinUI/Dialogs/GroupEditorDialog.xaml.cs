@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using ActivityBlocker.Core.Models;
 using ActivityBlocker.Core.Services;
+using ActivityBlocker.WinUI.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -206,6 +207,7 @@ public sealed partial class GroupEditorDialog : ContentDialog
         _keywordMatcher = keywordMatcher;
         _localization = localization;
         InitializeComponent();
+        FocusDismissHelper.Attach(this, DialogFocusSink);
         MembersRepeater.ItemsSource = _members;
     }
 

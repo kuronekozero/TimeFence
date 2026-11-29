@@ -32,7 +32,8 @@
                     HorizontalAlignment="Center"
                     MinWidth="56"
                     MaxLength="2"
-                    BeforeTextChanging="NumericBox_BeforeTextChanging" />
+                    BeforeTextChanging="NumericBox_BeforeTextChanging"
+                    LostFocus="NumericBox_LostFocus" />
                 <TextBlock
                     Text="{x:Bind HoursLabel, Mode=OneWay}"
                     FontSize="10"
@@ -64,7 +65,8 @@
                     HorizontalAlignment="Center"
                     MinWidth="56"
                     MaxLength="2"
-                    BeforeTextChanging="NumericBox_BeforeTextChanging" />
+                    BeforeTextChanging="NumericBox_BeforeTextChanging"
+                    LostFocus="NumericBox_LostFocus" />
                 <TextBlock
                     Text="{x:Bind MinutesLabel, Mode=OneWay}"
                     FontSize="10"
@@ -96,7 +98,8 @@
                     HorizontalAlignment="Center"
                     MinWidth="56"
                     MaxLength="2"
-                    BeforeTextChanging="NumericBox_BeforeTextChanging" />
+                    BeforeTextChanging="NumericBox_BeforeTextChanging"
+                    LostFocus="NumericBox_LostFocus" />
                 <TextBlock
                     Text="{x:Bind SecondsLabel, Mode=OneWay}"
                     FontSize="10"

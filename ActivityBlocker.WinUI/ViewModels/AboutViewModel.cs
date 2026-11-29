@@ -42,7 +42,7 @@ public sealed partial class AboutViewModel : ObservableObject
     [ObservableProperty] private string _privacyEyebrowText = "PRIVACY & LOCAL DATA";
     [ObservableProperty] private string _privacyBodyText = "TimeFence runs 100% locally on your PC. Zero telemetry, zero analytics tracking, and no cloud uploads—your limits, schedules, and history stay in your local AppData folder and survive app updates.";
     [ObservableProperty] private string _legalEyebrowText = "LICENSE & COPYRIGHT";
-    [ObservableProperty] private string _copyrightNoticeText = "© 2026 Timofei Popov. All rights reserved. TimeFence is proprietary commercial software (not open source).";
+    [ObservableProperty] private string _copyrightNoticeText = "© 2026 Timofei Popov. All rights reserved.";
     [ObservableProperty] private string _openSourceNoticesText = "Built on Windows (.NET 8 & WinUI 3) using third-party runtime components provided under their respective authors' terms. Steamworks integration activates only when launched via Steam.";
 
     public string VersionText { get; }
@@ -105,7 +105,7 @@ public sealed partial class AboutViewModel : ObservableObject
         PrivacyEyebrowText = _localization.GetClean("about_privacy_title", "PRIVACY & LOCAL DATA");
         PrivacyBodyText = _localization.GetClean("about_privacy_body", "TimeFence runs 100% locally on your PC. Zero telemetry, zero analytics tracking, and no cloud uploads—your limits, schedules, and history stay in your local AppData folder and survive app updates.");
         LegalEyebrowText = _localization.GetClean("about_legal_heading", "LICENSE & COPYRIGHT");
-        CopyrightNoticeText = _localization.GetClean("about_copyright_notice", "© 2026 Timofei Popov. All rights reserved. TimeFence is proprietary commercial software (not open source).");
+        CopyrightNoticeText = _localization.GetClean("about_copyright_notice", "© 2026 Timofei Popov. All rights reserved.");
         OpenSourceNoticesText = _localization.GetClean("about_oss_notices", "Built on Windows (.NET 8 & WinUI 3) using third-party runtime components provided under their respective authors' terms. Steamworks integration activates only when launched via Steam.");
 
         Features.Clear();

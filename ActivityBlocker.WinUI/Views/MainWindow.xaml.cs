@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using ActivityBlocker.Core.Services;
+using ActivityBlocker.WinUI.Controls;
 using ActivityBlocker.WinUI.Dialogs;
 using ActivityBlocker.WinUI.Services;
 using ActivityBlocker.WinUI.ViewModels;
@@ -42,13 +43,10 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<AppPageKey, Page> _attachedPages = new();
 
     private static readonly SolidColorBrush TransparentBrush = new(Colors.Transparent);
-    private static readonly SolidColorBrush WhiteBrush = new(Colors.White);
     private static readonly SolidColorBrush LightActiveFillBrush = new(Color.FromArgb(255, 239, 246, 255));
     private static readonly SolidColorBrush DarkActiveFillBrush = new(Color.FromArgb(255, 23, 37, 84));
     private static readonly SolidColorBrush LightBrandBlueBrush = new(Color.FromArgb(255, 37, 99, 235));
     private static readonly SolidColorBrush DarkBrandBlueBrush = new(Color.FromArgb(255, 59, 130, 246));
-    private static readonly SolidColorBrush LightChipInactiveBrush = new(Color.FromArgb(255, 233, 238, 245));
-    private static readonly SolidColorBrush DarkChipInactiveBrush = new(Color.FromArgb(255, 38, 51, 73));
     private static readonly SolidColorBrush LightMutedBrush = new(Color.FromArgb(255, 102, 112, 133));
     private static readonly SolidColorBrush DarkMutedBrush = new(Color.FromArgb(255, 148, 163, 184));
     private static readonly SolidColorBrush LightSecondaryBrush = new(Color.FromArgb(255, 52, 64, 84));
@@ -80,6 +78,7 @@ public sealed partial class MainWindow : Window
         _steamworks = steamworks;
 
         InitializeComponent();
+        FocusDismissHelper.Attach(ShellRootGrid, ShellFocusSink);
 
         Closed += (_, _) => _isWindowClosed = true;
         ConfigureWindowChrome();
@@ -452,28 +451,26 @@ public sealed partial class MainWindow : Window
         var isDark = _themeService.IsDarkMode;
         var activeFill = isDark ? DarkActiveFillBrush : LightActiveFillBrush;
         var brandBlue = isDark ? DarkBrandBlueBrush : LightBrandBlueBrush;
-        var chipInactive = isDark ? DarkChipInactiveBrush : LightChipInactiveBrush;
         var muted = isDark ? DarkMutedBrush : LightMutedBrush;
         var secondary = isDark ? DarkSecondaryBrush : LightSecondaryBrush;
 
-        void Apply(AppPageKey key, Button btn, Border indicator, Border chip, TextBlock chipText, TextBlock label)
+        void Apply(AppPageKey key, Button btn, Border indicator, FontIcon icon, TextBlock label)
         {
             var isSelected = key == active;
             btn.Background = isSelected ? activeFill : TransparentBrush;
             indicator.Visibility = isSelected ? Visibility.Visible : Visibility.Collapsed;
             indicator.Background = brandBlue;
-            chip.Background = isSelected ? brandBlue : chipInactive;
-            chipText.Foreground = isSelected ? WhiteBrush : muted;
+            icon.Foreground = isSelected ? brandBlue : muted;
             label.Foreground = isSelected ? brandBlue : secondary;
             label.FontWeight = isSelected ? FontWeights.SemiBold : FontWeights.Medium;
         }
 
-        Apply(AppPageKey.Dashboard, NavDashboardButton, IndicatorDashboard, ChipDashboard, ChipTextDashboard, LabelDashboard);
-        Apply(AppPageKey.Statistics, NavStatisticsButton, IndicatorStatistics, ChipStatistics, ChipTextStatistics, LabelStatistics);
-        Apply(AppPageKey.Scheduler, NavSchedulerButton, IndicatorScheduler, ChipScheduler, ChipTextScheduler, LabelScheduler);
-        Apply(AppPageKey.Activities, NavActivitiesButton, IndicatorActivities, ChipActivities, ChipTextActivities, LabelActivities);
-        Apply(AppPageKey.Settings, NavSettingsButton, IndicatorSettings, ChipSettings, ChipTextSettings, LabelSettings);
-        Apply(AppPageKey.About, NavAboutButton, IndicatorAbout, ChipAbout, ChipTextAbout, LabelAbout);
+        Apply(AppPageKey.Dashboard, NavDashboardButton, IndicatorDashboard, IconDashboard, LabelDashboard);
+        Apply(AppPageKey.Statistics, NavStatisticsButton, IndicatorStatistics, IconStatistics, LabelStatistics);
+        Apply(AppPageKey.Scheduler, NavSchedulerButton, IndicatorScheduler, IconScheduler, LabelScheduler);
+        Apply(AppPageKey.Activities, NavActivitiesButton, IndicatorActivities, IconActivities, LabelActivities);
+        Apply(AppPageKey.Settings, NavSettingsButton, IndicatorSettings, IconSettings, LabelSettings);
+        Apply(AppPageKey.About, NavAboutButton, IndicatorAbout, IconAbout, LabelAbout);
     }
 
     public async Task<bool> RestoreFromTrayAsync()

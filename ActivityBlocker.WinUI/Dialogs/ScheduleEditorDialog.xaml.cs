@@ -1,4 +1,5 @@
 using ActivityBlocker.Core.Models;
+using ActivityBlocker.WinUI.Controls;
 using ActivityBlocker.WinUI.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -28,6 +29,7 @@ public sealed partial class ScheduleEditorDialog : ContentDialog
     {
         ViewModel = viewModel;
         InitializeComponent();
+        FocusDismissHelper.Attach(this, DialogFocusSink);
     }
 
     public void AttachHostWindow(nint hwnd) => _hostHwnd = hwnd;

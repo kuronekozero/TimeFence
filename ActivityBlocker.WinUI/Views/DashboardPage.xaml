@@ -16,10 +16,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="32,24,32,32" Spacing="20">
             <!-- Header -->
-            <StackPanel Spacing="4">
-                <TextBlock Text="{x:Bind ViewModel.PageTitleText, Mode=OneWay}" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="{x:Bind ViewModel.PageSubtitleText, Mode=OneWay}" Style="{StaticResource PageSubtitleStyle}" />
-            </StackPanel>
+            <TextBlock Text="{x:Bind ViewModel.PageTitleText, Mode=OneWay}" Style="{StaticResource PageTitleStyle}" />
 
             <!-- Control Card: ADD AN APPLICATION LIMIT -->
             <Border Style="{StaticResource SurfaceCardStyle}" CornerRadius="12" Padding="22,18">
