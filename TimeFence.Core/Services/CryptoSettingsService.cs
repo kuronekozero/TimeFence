@@ -142,22 +142,10 @@ public sealed class CryptoSettingsService
             var stored = File.ReadAllBytes(_keyFilePath);
             if (OperatingSystem.IsWindows())
             {
-                try
+                var unprotected = TryUnprotectOrMigrateWindowsKey(stored);
+                if (unprotected is not null)
                 {
-                    return UnprotectWindowsKey(stored, DpapiEntropy);
-                }
-                catch
-                {
-                    try
-                    {
-                        var migratedKey = UnprotectWindowsKey(stored, LegacyDpapiEntropy);
-                        File.WriteAllBytes(_keyFilePath, ProtectWindowsKey(migratedKey));
-                        return migratedKey;
-                    }
-                    catch (Exception ex)
-                    {
-                        AppDiagnosticLogService.LogWarning("CryptoSettings", "Failed unprotecting settings master key; regenerating key.", ex);
-                    }
+                    return unprotected;
                 }
             }
             else if (stored.Length == 32)
@@ -172,6 +160,29 @@ public sealed class CryptoSettingsService
             : freshKey;
         File.WriteAllBytes(_keyFilePath, toStore);
         return freshKey;
+    }
+
+    [SupportedOSPlatform("windows")]
+    private byte[]? TryUnprotectOrMigrateWindowsKey(byte[] stored)
+    {
+        try
+        {
+            return UnprotectWindowsKey(stored, DpapiEntropy);
+        }
+        catch
+        {
+            try
+            {
+                var migratedKey = UnprotectWindowsKey(stored, LegacyDpapiEntropy);
+                File.WriteAllBytes(_keyFilePath, ProtectWindowsKey(migratedKey));
+                return migratedKey;
+            }
+            catch (Exception ex)
+            {
+                AppDiagnosticLogService.LogWarning("CryptoSettings", "Failed unprotecting settings master key; regenerating key.", ex);
+                return null;
+            }
+        }
     }
 
     [SupportedOSPlatform("windows")]
