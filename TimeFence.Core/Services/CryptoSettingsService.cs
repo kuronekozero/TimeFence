@@ -11,7 +11,6 @@ public sealed class CryptoSettingsService
     private const int NonceSize = 12;
     private const int TagSize = 16;
     private static readonly byte[] DpapiEntropy = Encoding.UTF8.GetBytes("TimeFence.Settings.v1");
-    private static readonly byte[] LegacyDpapiEntropy = Encoding.UTF8.GetBytes("ActivityBlocker.WinUI.Settings.v1");
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -142,7 +141,7 @@ public sealed class CryptoSettingsService
             var stored = File.ReadAllBytes(_keyFilePath);
             if (OperatingSystem.IsWindows())
             {
-                var unprotected = TryUnprotectOrMigrateWindowsKey(stored);
+                var unprotected = TryUnprotectWindowsKey(stored);
                 if (unprotected is not null)
                 {
                     return unprotected;
@@ -163,25 +162,16 @@ public sealed class CryptoSettingsService
     }
 
     [SupportedOSPlatform("windows")]
-    private byte[]? TryUnprotectOrMigrateWindowsKey(byte[] stored)
+    private static byte[]? TryUnprotectWindowsKey(byte[] stored)
     {
         try
         {
             return UnprotectWindowsKey(stored, DpapiEntropy);
         }
-        catch
+        catch (Exception ex)
         {
-            try
-            {
-                var migratedKey = UnprotectWindowsKey(stored, LegacyDpapiEntropy);
-                File.WriteAllBytes(_keyFilePath, ProtectWindowsKey(migratedKey));
-                return migratedKey;
-            }
-            catch (Exception ex)
-            {
-                AppDiagnosticLogService.LogWarning("CryptoSettings", "Failed unprotecting settings master key; regenerating key.", ex);
-                return null;
-            }
+            AppDiagnosticLogService.LogWarning("CryptoSettings", "Failed unprotecting settings master key; regenerating key.", ex);
+            return null;
         }
     }
 

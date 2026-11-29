@@ -159,8 +159,7 @@ public sealed class ConfigBackupService
 
             var parsed = JsonSerializer.Deserialize<TimeFenceBackupPackage>(json, JsonOptions);
             var isValidFormat = parsed is not null &&
-                (string.Equals(parsed.Format, "TimeFenceBackup", StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(parsed.Format, "ActivityBlockerBackup", StringComparison.OrdinalIgnoreCase));
+                string.Equals(parsed.Format, "TimeFenceBackup", StringComparison.OrdinalIgnoreCase);
             if (!isValidFormat || parsed is null)
             {
                 error = "Invalid backup format.";

@@ -280,66 +280,13 @@ public sealed class DomainServicesTests
     }
 
     [Fact]
-    public void AppDataPaths_MigratesLegacyFilesWithoutOverwritingExisting()
+    public void AppDataPaths_ResolvesTimeFenceDirectories()
     {
-        var root = Path.Combine(Path.GetTempPath(), $"tf_migrate_{Guid.NewGuid():N}");
-        var srcDir = Path.Combine(root, "legacy");
-        var destDir = Path.Combine(root, "current");
-        try
-        {
-            Directory.CreateDirectory(srcDir);
-            Directory.CreateDirectory(destDir);
-            File.WriteAllText(Path.Combine(srcDir, "state.json"), """{"LastDailyResetDate":"2026-11-28"}""");
-            File.WriteAllText(Path.Combine(srcDir, "settings.enc"), "old-enc");
-            File.WriteAllText(Path.Combine(destDir, "settings.enc"), "existing-enc");
-
-            AppDataPaths.MigrateLegacyDataIfNeeded(destDir, srcDir);
-
-            Assert.True(File.Exists(Path.Combine(destDir, "state.json")));
-            Assert.Contains("2026-11-28", File.ReadAllText(Path.Combine(destDir, "state.json")));
-            Assert.Equal("existing-enc", File.ReadAllText(Path.Combine(destDir, "settings.enc")));
-        }
-        finally
-        {
-            if (Directory.Exists(root))
-            {
-                Directory.Delete(root, recursive: true);
-            }
-        }
-    }
-
-    [Fact]
-    public void AppDataPaths_DoesNotReMigrateLegacyDataAfterCleanReset()
-    {
-        var root = Path.Combine(Path.GetTempPath(), $"tf_clean_reset_{Guid.NewGuid():N}");
-        var srcDir = Path.Combine(root, "legacy");
-        var destDir = Path.Combine(root, "current");
-        try
-        {
-            Directory.CreateDirectory(srcDir);
-            File.WriteAllText(Path.Combine(srcDir, "state.json"), """{"LastDailyResetDate":"2026-11-28"}""");
-            File.WriteAllText(Path.Combine(srcDir, "settings.enc"), "old-enc");
-
-            // First migration copies legacy files once
-            AppDataPaths.MigrateLegacyDataIfNeeded(destDir, srcDir);
-            Assert.True(File.Exists(Path.Combine(destDir, "state.json")));
-            Assert.True(File.Exists(Path.Combine(destDir, "settings.enc")));
-
-            // Simulate uninstall / clean reset deleting TimeFence data while legacy folder remains
-            Directory.Delete(destDir, recursive: true);
-
-            // Next clean launch must NOT resurrect legacy data
-            AppDataPaths.MigrateLegacyDataIfNeeded(destDir, srcDir);
-            Assert.False(File.Exists(Path.Combine(destDir, "state.json")));
-            Assert.False(File.Exists(Path.Combine(destDir, "settings.enc")));
-        }
-        finally
-        {
-            if (Directory.Exists(root))
-            {
-                Directory.Delete(root, recursive: true);
-            }
-        }
+        Assert.Equal("TimeFence", AppDataPaths.PrimaryFolderName);
+        Assert.Equal("TimeFenceData", AppDataPaths.PortableFallbackFolderName);
+        Assert.EndsWith("TimeFence", AppDataPaths.DefaultDataDirectory, StringComparison.OrdinalIgnoreCase);
+        Assert.EndsWith(Path.Combine("TimeFence", "logs"), AppDataPaths.LogsDirectory, StringComparison.OrdinalIgnoreCase);
+        Assert.EndsWith(Path.Combine("TimeFence", "bug_reports"), AppDataPaths.BugReportsDirectory, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

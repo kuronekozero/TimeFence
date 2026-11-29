@@ -192,7 +192,7 @@ export interface BackupInspectionSummary {
 }
 
 export interface ConfigBackupPackage {
-  format: 'TimeFenceConfig' | 'ActivityBlockerConfig' | 'TimeFenceBackup';
+  format: 'TimeFenceConfig' | 'TimeFenceBackup';
   schema_version: number;
   exported_at_utc: string;
   app_version: string;

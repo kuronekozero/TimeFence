@@ -5,7 +5,7 @@ This workspace contains the native **C# (.NET 8) + WinUI 3 (Windows App SDK)** d
 ## Solution Structure
 
 - `TimeFence.sln` — Visual Studio 2022 solution linking all projects (`Core`, `WinUI`, `Watchdog`, `Core.Tests`).
-- `TimeFence.Core/` — Platform-neutral domain models, app data path management & legacy data migration (`AppDataPaths`), keyword/background matcher, weekly recurring schedule evaluator, reopen delay manager, notification tracker, `AesGcm` + Windows DPAPI encrypted settings, localization loader (`languages/*.json`), backup export/import, statistics aggregation, diagnostics logging, and bug report packager.
+- `TimeFence.Core/` — Platform-neutral domain models, app data path management (`AppDataPaths`), keyword/background matcher, weekly recurring schedule evaluator, reopen delay manager, notification tracker, `AesGcm` + Windows DPAPI encrypted settings, localization loader (`languages/*.json`), backup export/import, statistics aggregation, diagnostics logging, and bug report packager.
 - `TimeFence.Core.Tests/` — xUnit test suite covering domain rules, encryption/passwords, schedule evaluation, notification thresholds, backup round-trips, statistics, diagnostics, and bug reporting.
 - `TimeFence.WinUI/` — Native Windows 10/11 WinUI 3 UI layer compiling to `TimeFence.exe` (`ThemeResources.xaml`, custom controls, Dashboard/Statistics/Scheduler/Activities/Settings/About views, dialogs, warning toast, Steamworks bridge, and Win32 monitoring/tray/hotkey/watchdog services).
 - `TimeFence.Watchdog/` — Headless companion anti-bypass executable (`TimeFence.Watchdog.exe`) monitoring parent PID with clean-exit `EventWaitHandle` synchronization.

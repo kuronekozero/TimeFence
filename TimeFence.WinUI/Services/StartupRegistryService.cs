@@ -7,7 +7,6 @@ public sealed class StartupRegistryService
 {
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ValueName = "TimeFence";
-    private const string LegacyValueName = "ActivityBlocker";
 
     public bool IsEnabled()
     {
@@ -29,8 +28,6 @@ public sealed class StartupRegistryService
             using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true)
                 ?? Registry.CurrentUser.CreateSubKey(RunKeyPath, writable: true);
             if (key is null) return;
-
-            key.DeleteValue(LegacyValueName, throwOnMissingValue: false);
 
             if (enabled)
             {

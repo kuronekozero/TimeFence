@@ -179,8 +179,6 @@ describe('config backup roundtrip', () => {
     assert.equal(Object.keys(restored.timers).length, Object.keys(initial.timers).length);
     assert.equal(restored.schedules.length, initial.schedules.length);
 
-    const legacyPkg = { ...pkg, format: 'ActivityBlockerConfig' };
-    assert.ok(parseConfigBackupPackage(JSON.stringify(legacyPkg)));
     assert.equal(parseConfigBackupPackage('{"invalid":true}'), null);
   });
 });
@@ -248,10 +246,10 @@ describe('schedule colors, activity statuses, and protected self-apps', () => {
     assert.equal(inferActivityStatus('TimeFence started successfully').kind, 'system');
   });
 
-  it('protects TimeFence and legacy self executable names and computes avatar initials', () => {
+  it('protects TimeFence self executable names and computes avatar initials', () => {
     assert.equal(isProtectedSelfApp('TimeFence.exe'), true);
     assert.equal(isProtectedSelfApp('TimeFence.WinUI.exe'), true);
-    assert.equal(isProtectedSelfApp('ActivityBlocker.exe'), true);
+    assert.equal(isProtectedSelfApp('TimeFence.Watchdog.exe'), true);
     assert.equal(isProtectedSelfApp('Steam.exe'), false);
     assert.equal(getAppAvatarLetter('Steam.exe'), 'S');
     assert.equal(getAppAvatarLetter('msedge.exe'), 'M');

@@ -62,7 +62,6 @@ foreach ($rel in $Required) {
 $LeakedFiles = @()
 $LeakedFiles += Get-ChildItem -Path $SteamStagingDir -Filter "*.pdb" -Recurse
 $LeakedFiles += Get-ChildItem -Path $SteamStagingDir -Filter "*.log" -Recurse
-$LeakedFiles += Get-ChildItem -Path $SteamStagingDir -Filter "ActivityBlocker*" -Recurse
 $LeakedFiles += Get-ChildItem -Path $SteamStagingDir -Filter "steam_appid*.txt" -Recurse
 
 if ($LeakedFiles.Count -gt 0) {

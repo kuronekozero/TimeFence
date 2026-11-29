@@ -587,7 +587,6 @@ export function inspectConfigBackupPackage(
     const parsed = JSON.parse(rawJson) as Partial<ConfigBackupPackage>;
     const validFormat =
       parsed?.format === 'TimeFenceConfig' ||
-      parsed?.format === 'ActivityBlockerConfig' ||
       parsed?.format === 'TimeFenceBackup';
 
     if (!parsed || typeof parsed !== 'object' || !validFormat) {

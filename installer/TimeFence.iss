@@ -80,7 +80,6 @@ begin
   Exec('taskkill.exe', '/F /IM {#MyWatchdogExeName} /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec('taskkill.exe', '/F /IM {#MyAppExeName} /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec('taskkill.exe', '/F /IM TimeFence.WinUI.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Exec('taskkill.exe', '/F /IM ActivityBlocker.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Sleep(500);
 end;
 
@@ -99,11 +98,9 @@ end;
 procedure RemoveAllSavedUserData(const AppDir: String);
 begin
   DeleteDirWithRetry(ExpandConstant('{localappdata}\TimeFence'));
-  DeleteDirWithRetry(ExpandConstant('{localappdata}\ActivityBlocker'));
   if AppDir <> '' then
   begin
     DeleteDirWithRetry(AddBackslash(AppDir) + 'TimeFenceData');
-    DeleteDirWithRetry(AddBackslash(AppDir) + 'ActivityBlockerData');
   end;
 end;
 
@@ -111,11 +108,7 @@ function HasAnySavedUserData(const AppDir: String): Boolean;
 begin
   Result :=
     DirExists(ExpandConstant('{localappdata}\TimeFence')) or
-    DirExists(ExpandConstant('{localappdata}\ActivityBlocker')) or
-    ((AppDir <> '') and (
-      DirExists(AddBackslash(AppDir) + 'TimeFenceData') or
-      DirExists(AddBackslash(AppDir) + 'ActivityBlockerData')
-    ));
+    ((AppDir <> '') and DirExists(AddBackslash(AppDir) + 'TimeFenceData'));
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -131,7 +124,6 @@ begin
     StopRunningTimeFenceProcesses();
     RemoveAllSavedUserData(ExpandConstant('{app}'));
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'TimeFence');
-    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'ActivityBlocker');
   end;
 end;
 
@@ -165,9 +157,8 @@ var
 begin
   if CurUninstallStep = usUninstall then
   begin
-    // Remove startup entries if user turned autostart on from inside Settings or legacy builds
+    // Remove startup entry if user turned autostart on from inside Settings
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'TimeFence');
-    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'ActivityBlocker');
   end
   else if CurUninstallStep = usPostUninstall then
   begin

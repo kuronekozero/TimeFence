@@ -28,7 +28,6 @@ public partial class App : Application
 
     public App()
     {
-        AppDataPaths.MigrateLegacyDataIfNeeded();
         AppDiagnosticLogService.InstallCrashHandlers();
         AppDiagnosticLogService.LogInfo("App", "TimeFence starting up");
 

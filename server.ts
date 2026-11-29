@@ -45,9 +45,6 @@ function buildInitialState() {
     'python3.exe',
     'python3w.exe',
     'UI.py',
-    'Activity Blocker.exe',
-    'activity_blocker.exe',
-    'activity-blocker.exe',
     'UI.exe',
     'main.exe',
   ]);

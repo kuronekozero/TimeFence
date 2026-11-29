@@ -61,13 +61,10 @@ import {
 } from './utils/ruleEngine';
 
 const STORAGE_KEY = 'timefence_state_v1';
-const LEGACY_STORAGE_KEY = 'activity_blocker_state_v2';
 
 function loadLocalState(): AppStatePayload | null {
   try {
-    const raw =
-      localStorage.getItem(STORAGE_KEY) ??
-      localStorage.getItem(LEGACY_STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as AppStatePayload;
     if (parsed && parsed.settings) {

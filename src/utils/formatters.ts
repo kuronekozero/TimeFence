@@ -14,17 +14,11 @@ export const BLOCKED_PROGRAM_NAMES = new Set([
   'TimeFence.exe',
   'TimeFence.WinUI.exe',
   'TimeFence.Watchdog.exe',
-  'ActivityBlocker.exe',
-  'ActivityBlocker.WinUI.exe',
-  'ActivityBlocker.Watchdog.exe',
   'python.exe',
   'pythonw.exe',
   'python3.exe',
   'python3w.exe',
   'UI.py',
-  'Activity Blocker.exe',
-  'activity_blocker.exe',
-  'activity-blocker.exe',
   'UI.exe',
   'main.exe',
 ]);
@@ -341,9 +335,7 @@ export function parseConfigBackupPackage(
 ): ConfigBackupPackage | null {
   try {
     const parsed = JSON.parse(rawJson) as Partial<ConfigBackupPackage>;
-    const validFormat =
-      parsed?.format === 'TimeFenceConfig' ||
-      parsed?.format === 'ActivityBlockerConfig';
+    const validFormat = parsed?.format === 'TimeFenceConfig';
     if (
       !parsed ||
       typeof parsed !== 'object' ||
