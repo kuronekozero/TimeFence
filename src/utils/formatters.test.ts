@@ -786,4 +786,125 @@ describe('ruleEngine: groups, reverse mode, and selective v2 backup', async () =
       false
     );
   });
+
+  it('calculates website-scoped previous usage without leaking total browser or yesterday usage, and supports URL-style keywords', async () => {
+    const { calculatePreviousUsageSeconds } = await import('./ruleEngine.ts');
+    const state = createFallbackInitialState();
+    const todayIso = '2026-11-29';
+    const todayNoonSec = new Date(`${todayIso}T12:00:00`).getTime() / 1000;
+    const yesterdaySec = new Date('2026-11-28T18:00:00').getTime() / 1000;
+
+    state.appUsage = {
+      'msedge.exe': { total_seconds: 9999, last_used: todayNoonSec },
+      'Steam.exe': { total_seconds: 7200, last_used: yesterdaySec },
+    };
+    state.dailyHistory = {
+      [todayIso]: {
+        date: todayIso,
+        total_seconds: 4800,
+        hourly_seconds: Array(24).fill(0),
+        apps: {
+          'msedge.exe': { app: 'msedge.exe', category: 'browser', seconds: 3600 },
+          'Discord.exe': { app: 'Discord.exe', category: 'social', seconds: 1200 },
+        },
+        websites: {
+          'youtube.com': {
+            site: 'youtube.com',
+            browser: 'msedge.exe',
+            seconds: 600,
+            last_title: 'YouTube Music - Microsoft Edge',
+          },
+          'github.com': {
+            site: 'github.com',
+            browser: 'msedge.exe',
+            seconds: 3000,
+            last_title: 'GitHub - Microsoft Edge',
+          },
+        },
+      },
+    };
+    state.groups = {
+      'grp-focus': {
+        id: 'grp-focus',
+        name: 'Media & Chat',
+        app_names: ['msedge.exe', 'Discord.exe'],
+        member_rules: {
+          'msedge.exe': {
+            enabled: true,
+            keywords: ['youtube.com', 'youtube'],
+            case_sensitive: false,
+            block_mode: 'keyword_only',
+            reverse_keywords: false,
+          },
+        },
+        color: '#2563EB',
+        created_at_utc: '2026-11-29T00:00:00.000Z',
+      },
+    };
+
+    assert.equal(
+      calculatePreviousUsageSeconds({
+        state,
+        todayIso,
+        targetType: 'app',
+        appName: 'msedge.exe',
+        keywordConfig: {
+          enabled: true,
+          keywords: ['https://www.youtube.com/', 'youtube'],
+          case_sensitive: false,
+          block_mode: 'keyword_only',
+          reverse_keywords: false,
+        },
+      }),
+      600
+    );
+
+    assert.equal(
+      calculatePreviousUsageSeconds({
+        state,
+        todayIso,
+        targetType: 'app',
+        appName: 'msedge.exe',
+        keywordConfig: {
+          enabled: true,
+          keywords: ['youtube.com'],
+          case_sensitive: false,
+          block_mode: 'full_app',
+          reverse_keywords: true,
+        },
+      }),
+      3000
+    );
+
+    assert.equal(
+      calculatePreviousUsageSeconds({
+        state,
+        todayIso,
+        targetType: 'app',
+        appName: 'Steam.exe',
+      }),
+      0
+    );
+
+    assert.equal(
+      calculatePreviousUsageSeconds({
+        state,
+        todayIso,
+        targetType: 'group',
+        groupId: 'grp-focus',
+      }),
+      1800
+    );
+
+    // URL-style keyword variants match activeUrl/normalizedDomain without over-matching unrelated URLs
+    const urlKw = {
+      enabled: true,
+      keywords: ['https://www.youtube.com/'],
+      case_sensitive: false,
+      block_mode: 'keyword_only' as const,
+      reverse_keywords: false,
+    };
+    assert.equal(matchesKeywords(urlKw, 'Saved Tab', 'https://music.youtube.com/watch?v=1'), true);
+    assert.equal(matchesKeywords(urlKw, 'Repo', 'https://github.com/user/repo'), false);
+  });
 });

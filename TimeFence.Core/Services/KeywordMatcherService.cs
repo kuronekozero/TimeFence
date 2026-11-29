@@ -34,32 +34,35 @@ public sealed class KeywordMatcherService
 
         var normalizedDomain = UsageStatisticsService.NormalizeDomainFromUrl(activeUrl);
 
-        var hasMatch = config.Keywords.Any(kw =>
+        var hasMatch = config.Keywords.Any(rawKw =>
         {
-            if (string.IsNullOrWhiteSpace(kw)) return false;
+            if (string.IsNullOrWhiteSpace(rawKw)) return false;
 
-            if (!string.IsNullOrEmpty(windowTitle) && windowTitle.Contains(kw, comparison))
+            foreach (var kw in GetKeywordMatchVariants(rawKw))
             {
-                return true;
-            }
-
-            if (!string.IsNullOrEmpty(activeUrl) && activeUrl.Contains(kw, comparison))
-            {
-                return true;
-            }
-
-            if (!string.IsNullOrEmpty(normalizedDomain) && normalizedDomain.Contains(kw, comparison))
-            {
-                return true;
-            }
-
-            if (additionalTargets is not null)
-            {
-                foreach (var target in additionalTargets)
+                if (!string.IsNullOrEmpty(windowTitle) && windowTitle.Contains(kw, comparison))
                 {
-                    if (!string.IsNullOrEmpty(target) && target.Contains(kw, comparison))
+                    return true;
+                }
+
+                if (!string.IsNullOrEmpty(activeUrl) && activeUrl.Contains(kw, comparison))
+                {
+                    return true;
+                }
+
+                if (!string.IsNullOrEmpty(normalizedDomain) && normalizedDomain.Contains(kw, comparison))
+                {
+                    return true;
+                }
+
+                if (additionalTargets is not null)
+                {
+                    foreach (var target in additionalTargets)
                     {
-                        return true;
+                        if (!string.IsNullOrEmpty(target) && target.Contains(kw, comparison))
+                        {
+                            return true;
+                        }
                     }
                 }
             }
@@ -68,6 +71,64 @@ public sealed class KeywordMatcherService
         });
 
         return config.ReverseMatching ? !hasMatch : hasMatch;
+    }
+
+    private static IEnumerable<string> GetKeywordMatchVariants(string rawKeyword)
+    {
+        var trimmed = rawKeyword.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            yield break;
+        }
+
+        yield return trimmed;
+
+        if (!trimmed.Contains(' '))
+        {
+            var candidate = trimmed;
+            var changed = false;
+
+            if (candidate.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                candidate = candidate[8..];
+                changed = true;
+            }
+            else if (candidate.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            {
+                candidate = candidate[7..];
+                changed = true;
+            }
+
+            if (candidate.StartsWith("www.", StringComparison.OrdinalIgnoreCase) && candidate.Length > 4)
+            {
+                if (changed && !string.Equals(candidate, trimmed, StringComparison.Ordinal))
+                {
+                    var noTrailingBeforeWww = candidate.TrimEnd('/');
+                    if (!string.IsNullOrEmpty(noTrailingBeforeWww) &&
+                        !string.Equals(noTrailingBeforeWww, trimmed, StringComparison.Ordinal))
+                    {
+                        yield return noTrailingBeforeWww;
+                    }
+                }
+
+                candidate = candidate[4..];
+                changed = true;
+            }
+
+            var noTrailing = candidate.TrimEnd('/');
+            if (noTrailing.Length != candidate.Length && !string.IsNullOrEmpty(noTrailing))
+            {
+                candidate = noTrailing;
+                changed = true;
+            }
+
+            if (changed &&
+                !string.IsNullOrEmpty(candidate) &&
+                !string.Equals(candidate, trimmed, StringComparison.Ordinal))
+            {
+                yield return candidate;
+            }
+        }
     }
 
     public bool ShouldBlockApplicationNow(

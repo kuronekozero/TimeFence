@@ -141,6 +141,46 @@ export function formatTimerScheduleSummary(
   return days.map((d) => dayNames[d] || '').filter(Boolean).join(', ');
 }
 
+function getKeywordMatchVariants(rawKeyword: string): string[] {
+  const trimmed = rawKeyword.trim();
+  if (!trimmed) return [];
+  const variants = new Set<string>([trimmed]);
+
+  if (!trimmed.includes(' ')) {
+    let candidate = trimmed;
+    let changed = false;
+
+    if (/^https:\/\//i.test(candidate)) {
+      candidate = candidate.slice(8);
+      changed = true;
+    } else if (/^http:\/\//i.test(candidate)) {
+      candidate = candidate.slice(7);
+      changed = true;
+    }
+
+    if (/^www\./i.test(candidate) && candidate.length > 4) {
+      if (changed) {
+        const beforeWww = candidate.replace(/\/+$/, '');
+        if (beforeWww) variants.add(beforeWww);
+      }
+      candidate = candidate.slice(4);
+      changed = true;
+    }
+
+    const noTrailing = candidate.replace(/\/+$/, '');
+    if (noTrailing !== candidate && noTrailing.length > 0) {
+      candidate = noTrailing;
+      changed = true;
+    }
+
+    if (changed && candidate.length > 0) {
+      variants.add(candidate);
+    }
+  }
+
+  return Array.from(variants);
+}
+
 export function matchesKeywords(
   config: KeywordConfig | undefined,
   windowTitle: string | null | undefined,
@@ -166,13 +206,15 @@ export function matchesKeywords(
     ? candidates
     : candidates.map((c) => c.toLowerCase());
 
-  const hasMatch = config.keywords.some((kw) => {
-    const needle = config.case_sensitive ? kw : kw.toLowerCase();
-    return (
-      needle.length > 0 &&
-      normalizedCandidates.some((haystack) => haystack.includes(needle))
-    );
-  });
+  const hasMatch = config.keywords.some((rawKw) =>
+    getKeywordMatchVariants(rawKw).some((variant) => {
+      const needle = config.case_sensitive ? variant : variant.toLowerCase();
+      return (
+        needle.length > 0 &&
+        normalizedCandidates.some((haystack) => haystack.includes(needle))
+      );
+    })
+  );
 
   return config.reverse_keywords ? !hasMatch : hasMatch;
 }

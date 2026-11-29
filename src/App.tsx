@@ -51,6 +51,7 @@ import {
 import {
   applySelectiveBackupImport,
   buildSelectiveBackupPackage,
+  calculatePreviousUsageSeconds,
   evaluateEnforcement,
   getTimerTargetLabel,
   inspectConfigBackupPackage,
@@ -884,10 +885,17 @@ export default function App() {
     }
 
     const timerId = crypto.randomUUID ? crypto.randomUUID() : `t-${Date.now()}`;
-    const prevUsage =
-      payload.keepUsage && !payload.reverseMode && payload.targetType === 'app'
-        ? state.appUsage[payload.appName]?.total_seconds || 0
-        : 0;
+    const prevUsage = payload.keepUsage
+      ? calculatePreviousUsageSeconds({
+          state,
+          todayIso,
+          targetType: payload.targetType,
+          appName: payload.appName,
+          groupId: payload.groupId,
+          keywordConfig: effectiveKwConfig,
+          reverseMode: payload.reverseMode,
+        })
+      : 0;
 
     setState((prev) => {
       const nextAppUsage = { ...prev.appUsage };
@@ -1398,9 +1406,13 @@ export default function App() {
     const targetApp = browserApp || 'chrome.exe';
     if (isProtectedSelfApp(targetApp)) return;
 
-    const baseName = site.replace(/\.[a-z.]+$/i, '');
+    const cleanSite = site.trim().toLowerCase();
+    const dotCount = (cleanSite.match(/\./g) || []).length;
+    const baseName = dotCount === 1 ? cleanSite.replace(/\.[a-z]+$/i, '') : '';
     const keywords = Array.from(
-      new Set([site.toLowerCase(), baseName.toLowerCase()].filter(Boolean))
+      new Set(
+        [cleanSite, baseName.length >= 3 ? baseName : ''].filter(Boolean)
+      )
     );
     setActiveLimitDraft({
       mode: 'create',

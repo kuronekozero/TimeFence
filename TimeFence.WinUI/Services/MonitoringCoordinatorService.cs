@@ -416,9 +416,11 @@ public sealed class MonitoringCoordinatorService : IDisposable
     {
         var normalizedApp = string.IsNullOrWhiteSpace(browserApp) ? "chrome.exe" : browserApp.Trim();
         var cleanSite = site.Trim().ToLowerInvariant();
-        var baseName = System.Text.RegularExpressions.Regex.Replace(cleanSite, @"\.[a-z.]+$", string.Empty);
+        var baseName = cleanSite.Count(c => c == '.') == 1
+            ? System.Text.RegularExpressions.Regex.Replace(cleanSite, @"\.[a-z]+$", string.Empty)
+            : string.Empty;
         var keywords = new List<string> { cleanSite };
-        if (!string.IsNullOrWhiteSpace(baseName) && !string.Equals(baseName, cleanSite, StringComparison.OrdinalIgnoreCase))
+        if (baseName.Length >= 3 && !string.Equals(baseName, cleanSite, StringComparison.OrdinalIgnoreCase))
         {
             keywords.Add(baseName);
         }
@@ -504,18 +506,15 @@ public sealed class MonitoringCoordinatorService : IDisposable
             {
                 preservedUsage = existingUsage.TotalSeconds;
             }
-            else if (request.IncludePreviousUsage &&
-                     request.TargetType == TimerTargetType.App &&
-                     State.AppUsage.TryGetValue(targetName, out var rec))
+            else if (request.IncludePreviousUsage)
             {
-                preservedUsage = rec.TotalSeconds;
-            }
-            else if (request.IncludePreviousUsage &&
-                     request.TargetType == TimerTargetType.Group &&
-                     !string.IsNullOrWhiteSpace(request.GroupId) &&
-                     State.Groups.TryGetValue(request.GroupId, out var gObj))
-            {
-                preservedUsage = gObj.AppNames.Sum(a => State.AppUsage.TryGetValue(a, out var r) ? r.TotalSeconds : 0);
+                preservedUsage = _ruleEngine.CalculatePreviousUsageSeconds(
+                    State,
+                    DateOnly.FromDateTime(DateTime.Now),
+                    request.TargetType,
+                    targetName,
+                    request.GroupId,
+                    effectiveKeywordRule);
             }
             else
             {
@@ -878,36 +877,55 @@ public sealed class MonitoringCoordinatorService : IDisposable
             AppendLog($"{foreground.ProcessName} focused", ActivityStatusKind.Monitoring);
         }
 
-        var browsersWithBgOrKeywordRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var browsersWithBackgroundDetection = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var browsersNeedingNonForegroundUrl = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         lock (_stateLock)
         {
             foreach (var timer in State.Timers.Values)
             {
+                if (!_scheduleEvaluator.IsTimerActiveOnDate(timer, today))
+                {
+                    continue;
+                }
+
                 State.KeywordRulesByTimer.TryGetValue(timer.Id, out var kwCfg);
                 State.BackgroundConfigsByTimer.TryGetValue(timer.Id, out var bgCfg);
-                var hasGroupMemberKw = timer.TargetType == TimerTargetType.Group &&
-                    !string.IsNullOrWhiteSpace(timer.GroupId) &&
-                    State.Groups.TryGetValue(timer.GroupId, out var grp) &&
-                    grp.MemberKeywordRules.Values.Any(r => r.Enabled);
+                var hasBg = bgCfg?.Enabled == true;
 
-                if (bgCfg?.Enabled != true && kwCfg?.Enabled != true && !hasGroupMemberKw) continue;
+                State.TimerUsage.TryGetValue(timer.Id, out var timerUsage);
+                var isExhausted = State.BlockedForToday.ContainsKey(timer.Id) ||
+                                  (timerUsage?.TotalSeconds ?? 0) >= timer.LimitSeconds;
 
                 foreach (var targetApp in RuleEngineService.ResolveTimerTargetApps(timer, State.Groups))
                 {
-                    if (UsageStatisticsService.IsBrowserProcess(targetApp))
+                    if (!UsageStatisticsService.IsBrowserProcess(targetApp))
                     {
-                        browsersWithBgOrKeywordRules.Add(targetApp);
+                        continue;
                     }
-                }
-            }
 
-            foreach (var grp in State.Groups.Values)
-            {
-                foreach (var (memberApp, memberRule) in grp.MemberKeywordRules)
-                {
-                    if (memberRule.Enabled && UsageStatisticsService.IsBrowserProcess(memberApp))
+                    if (hasBg)
                     {
-                        browsersWithBgOrKeywordRules.Add(memberApp);
+                        browsersWithBackgroundDetection.Add(targetApp);
+                        browsersNeedingNonForegroundUrl.Add(targetApp);
+                        continue;
+                    }
+
+                    if (isExhausted)
+                    {
+                        KeywordRuleConfig? effectiveKw = kwCfg;
+                        if (timer.TargetType == TimerTargetType.Group &&
+                            !string.IsNullOrWhiteSpace(timer.GroupId) &&
+                            State.Groups.TryGetValue(timer.GroupId, out var grp) &&
+                            grp.MemberKeywordRules.TryGetValue(targetApp, out var memberKw) &&
+                            memberKw.Enabled)
+                        {
+                            effectiveKw = memberKw;
+                        }
+
+                        if (effectiveKw?.BlockMode == KeywordBlockMode.KeywordOnly)
+                        {
+                            browsersNeedingNonForegroundUrl.Add(targetApp);
+                        }
                     }
                 }
             }
@@ -917,7 +935,7 @@ public sealed class MonitoringCoordinatorService : IDisposable
         if (!isAfk && foreground is not null && foreground.Hwnd != nint.Zero &&
             UsageStatisticsService.IsBrowserProcess(foreground.ProcessName))
         {
-            var includeTabs = browsersWithBgOrKeywordRules.Contains(foreground.ProcessName);
+            var includeTabs = browsersWithBackgroundDetection.Contains(foreground.ProcessName);
             browserInspections[foreground.Hwnd] = _browserInspector.InspectBrowserWindow(
                 foreground.ProcessName,
                 foreground.Hwnd,
@@ -927,12 +945,13 @@ public sealed class MonitoringCoordinatorService : IDisposable
         foreach (var win in allWindows)
         {
             if (win.Hwnd == nint.Zero || browserInspections.ContainsKey(win.Hwnd)) continue;
-            if (!browsersWithBgOrKeywordRules.Contains(win.ProcessName)) continue;
+            if (!browsersNeedingNonForegroundUrl.Contains(win.ProcessName)) continue;
 
+            var includeTabs = browsersWithBackgroundDetection.Contains(win.ProcessName);
             browserInspections[win.Hwnd] = _browserInspector.InspectBrowserWindow(
                 win.ProcessName,
                 win.Hwnd,
-                includeOpenTabs: true);
+                includeOpenTabs: includeTabs);
         }
 
         _browserInspector.PruneStaleHandles(
@@ -1222,6 +1241,11 @@ public sealed class MonitoringCoordinatorService : IDisposable
                 {
                     State.TimerUsage[key].TotalSeconds = 0;
                     State.TimerUsage[key].LastUpdate = DateTimeOffset.UtcNow;
+                }
+
+                foreach (var key in State.AppUsage.Keys.ToList())
+                {
+                    State.AppUsage[key].TotalSeconds = 0;
                 }
 
                 State.ScheduleLimitUsage.Clear();

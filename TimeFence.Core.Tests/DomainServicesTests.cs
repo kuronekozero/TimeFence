@@ -849,4 +849,149 @@ public sealed class DomainServicesTests
             }
         }
     }
+
+    [Fact]
+    public void RuleEngine_CalculatesKeywordSpecificPreviousUsageWithoutLeakingWholeBrowserOrYesterday()
+    {
+        var matcher = new KeywordMatcherService();
+        var evaluator = new ScheduleEvaluatorService();
+        var engine = new RuleEngineService(matcher, evaluator);
+
+        var today = new DateOnly(2026, 11, 29);
+        var yesterday = new DateTime(2026, 11, 28, 22, 0, 0);
+        var state = new PersistedAppState
+        {
+            AppUsage =
+            {
+                ["msedge.exe"] = new AppUsageRecord { TotalSeconds = 9999, LastUsed = DateTimeOffset.Now },
+                ["Steam.exe"] = new AppUsageRecord { TotalSeconds = 7200, LastUsed = new DateTimeOffset(yesterday) }
+            }
+        };
+
+        // Today: 1 hour total on msedge.exe (10m YouTube Music, 50m GitHub) and 20m on Discord.exe
+        UsageStatisticsService.RecordUsageTick(
+            state,
+            "msedge.exe",
+            "YouTube Music - Microsoft Edge",
+            new DateTime(2026, 11, 29, 9, 0, 0),
+            600,
+            "https://music.youtube.com/");
+        UsageStatisticsService.RecordUsageTick(
+            state,
+            "msedge.exe",
+            "GitHub - Microsoft Edge",
+            new DateTime(2026, 11, 29, 9, 15, 0),
+            3000,
+            "https://github.com/");
+        UsageStatisticsService.RecordUsageTick(
+            state,
+            "Discord.exe",
+            "#general - Discord",
+            new DateTime(2026, 11, 29, 10, 0, 0),
+            1200);
+
+        // Website keyword rule returns ONLY YouTube's 600s (not 3600s today or 9999s AppUsage, no double-counting)
+        var ytKw = new KeywordRuleConfig
+        {
+            Enabled = true,
+            Keywords = new List<string> { "youtube.com", "youtube" },
+            BlockMode = KeywordBlockMode.KeywordOnly
+        };
+        Assert.Equal(
+            600,
+            engine.CalculatePreviousUsageSeconds(state, today, TimerTargetType.App, "msedge.exe", null, ytKw));
+
+        // Reverse keyword rule counts today's browser time EXCEPT matching site
+        var ytReverseKw = new KeywordRuleConfig
+        {
+            Enabled = true,
+            ReverseMatching = true,
+            Keywords = new List<string> { "youtube.com" }
+        };
+        Assert.Equal(
+            3000,
+            engine.CalculatePreviousUsageSeconds(state, today, TimerTargetType.App, "msedge.exe", null, ytReverseKw));
+
+        // Whole-browser timer without keywords gets today's full 3600s (not stale 9999s AppUsage)
+        Assert.Equal(
+            3600,
+            engine.CalculatePreviousUsageSeconds(state, today, TimerTargetType.App, "msedge.exe", null, null));
+
+        // Yesterday-only AppUsage does not leak into today's timer
+        Assert.Equal(
+            0,
+            engine.CalculatePreviousUsageSeconds(state, today, TimerTargetType.App, "Steam.exe", null, null));
+
+        // Non-browser app with keyword rule avoids adding unrelated whole-app usage
+        var discordKw = new KeywordRuleConfig { Enabled = true, Keywords = new List<string> { "#general" } };
+        Assert.Equal(
+            0,
+            engine.CalculatePreviousUsageSeconds(state, today, TimerTargetType.App, "Discord.exe", null, discordKw));
+
+        // Group timer respects MemberKeywordRules (600s YouTube on msedge.exe + 1200s unrestricted Discord.exe = 1800s)
+        var grp = new AppGroup
+        {
+            Id = "grp-focus",
+            Name = "Media & Chat",
+            AppNames = new List<string> { "msedge.exe", "Discord.exe" },
+            MemberKeywordRules = new Dictionary<string, KeywordRuleConfig>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["msedge.exe"] = ytKw
+            }
+        };
+        state.Groups[grp.Id] = grp;
+        Assert.Equal(
+            1800,
+            engine.CalculatePreviousUsageSeconds(state, today, TimerTargetType.Group, grp.Name, grp.Id, null));
+    }
+
+    [Fact]
+    public void RuleEngine_And_KeywordMatcher_IsolateMultipleWebsiteFiltersOnSameBrowser()
+    {
+        var matcher = new KeywordMatcherService();
+        var evaluator = new ScheduleEvaluatorService();
+        var engine = new RuleEngineService(matcher, evaluator);
+
+        var ytTimer = new AppTimer { Id = "t-yt", AppName = "msedge.exe", LimitSeconds = 1800 };
+        var tgTimer = new AppTimer { Id = "t-tg", AppName = "msedge.exe", LimitSeconds = 1800 };
+        var ytKw = new KeywordRuleConfig { Enabled = true, BlockMode = KeywordBlockMode.KeywordOnly, Keywords = new List<string> { "https://www.youtube.com/" } };
+        var tgKw = new KeywordRuleConfig { Enabled = true, BlockMode = KeywordBlockMode.KeywordOnly, Keywords = new List<string> { "telegram" } };
+
+        var bgOff = new BackgroundDetectionConfig { Enabled = false };
+        var bgOn = new BackgroundDetectionConfig { Enabled = true };
+        var openTabs = new[] { "YouTube Music", "Telegram Web", "GitHub" };
+
+        // Opening YouTube Music in Edge while Telegram is open in another background tab:
+        // Only YouTube ticks; Telegram must stay false when BackgroundDetection is disabled.
+        var fgYouTubeMusic = new ActiveWindowSnapshotLite(
+            "msedge.exe", 101, "YouTube Music - Personal - Microsoft Edge", 500,
+            "https://music.youtube.com/watch?v=1", openTabs);
+
+        Assert.True(engine.ShouldIncrementTimerOnTick(
+            ytTimer, null, ytKw, bgOff, fgYouTubeMusic, new[] { fgYouTubeMusic }, false, new HashSet<string>()));
+        Assert.False(engine.ShouldIncrementTimerOnTick(
+            tgTimer, null, tgKw, bgOff, fgYouTubeMusic, new[] { fgYouTubeMusic }, false, new HashSet<string>()));
+
+        // Switching to GitHub stops both BG-off timers immediately even if YouTube & Telegram tabs remain open
+        var fgGitHub = new ActiveWindowSnapshotLite(
+            "msedge.exe", 101, "github.com/user/repo - Personal - Microsoft Edge", 500,
+            "https://github.com/user/repo", openTabs);
+
+        Assert.False(engine.ShouldIncrementTimerOnTick(
+            ytTimer, null, ytKw, bgOff, fgGitHub, new[] { fgGitHub }, false, new HashSet<string>()));
+        Assert.False(engine.ShouldIncrementTimerOnTick(
+            tgTimer, null, tgKw, bgOff, fgGitHub, new[] { fgGitHub }, false, new HashSet<string>()));
+
+        // Mixed mode on same browser: YouTube has BG=ON while Telegram has BG=OFF.
+        // On GitHub, only YouTube (BG=ON) increments from OpenTabTitles; Telegram (BG=OFF) still ignores OpenTabTitles.
+        Assert.True(engine.ShouldIncrementTimerOnTick(
+            ytTimer, null, ytKw, bgOn, fgGitHub, new[] { fgGitHub }, false, new HashSet<string>()));
+        Assert.False(engine.ShouldIncrementTimerOnTick(
+            tgTimer, null, tgKw, bgOff, fgGitHub, new[] { fgGitHub }, false, new HashSet<string>()));
+
+        // Subdomain keyword stays specific ("music.youtube.com" does not match regular "www.youtube.com")
+        var musicOnlyKw = new KeywordRuleConfig { Enabled = true, Keywords = new List<string> { "https://music.youtube.com/" } };
+        Assert.False(matcher.ShouldTrackTimer(musicOnlyKw, "Video - Microsoft Edge", "https://www.youtube.com/watch?v=1"));
+        Assert.True(matcher.ShouldTrackTimer(musicOnlyKw, "Song - Microsoft Edge", "https://music.youtube.com/watch?v=1"));
+    }
 }

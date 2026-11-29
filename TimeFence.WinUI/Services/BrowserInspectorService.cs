@@ -20,11 +20,16 @@ public sealed class BrowserInspectorService : IDisposable
     private const int UiaClassNamePropertyId = 30012;
     private const int UiaEditControlTypeId = 50004;
     private const int UiaTabItemControlTypeId = 50019;
+    private const int UiaDocumentControlTypeId = 50030;
     private const int UiaValuePatternId = 10002;
     private const TreeScope DescendantsScope = (TreeScope)4;
     private const int MaxTabsToRead = 40;
+    private const int MaxTabScanDepth = 12;
+    private const int MaxTabScanNodes = 400;
     private const int UiaCallTimeoutMs = 500;
     private const long NegativeHwndCooldownMs = 15_000;
+
+    private readonly record struct AddressBarReadResult(bool FoundElement, string? Url);
 
     [DllImport("user32.dll")]
     private static extern bool IsWindow(nint hWnd);
@@ -52,6 +57,7 @@ public sealed class BrowserInspectorService : IDisposable
     private readonly Dictionary<nint, long> _negativeHwndCooldownUntilMs = new();
     private readonly Thread _workerThread;
     private IUIAutomation? _automation;
+    private IUIAutomationTreeWalker? _controlWalker;
     private volatile bool _disposed;
     private volatile int _isWorkerBusy;
     private long _lastTimeoutLogMs;
@@ -211,11 +217,17 @@ public sealed class BrowserInspectorService : IDisposable
                 return EmptyResult;
             }
 
-            var activeUrl = TryReadCachedAddressBar(req.Hwnd);
+            var cachedRead = TryReadCachedAddressBar(req.Hwnd);
+            var activeUrl = cachedRead.Url;
+            if (cachedRead.FoundElement)
+            {
+                _negativeHwndCooldownUntilMs.Remove(req.Hwnd);
+            }
+
             var nowMs = Environment.TickCount64;
             var inNegativeCooldown = _negativeHwndCooldownUntilMs.TryGetValue(req.Hwnd, out var untilMs) && nowMs < untilMs;
 
-            if (activeUrl is null && !inNegativeCooldown)
+            if (!cachedRead.FoundElement && !inNegativeCooldown)
             {
                 root = uia.ElementFromHandle((IntPtr)req.Hwnd);
                 if (root is null)
@@ -224,19 +236,20 @@ public sealed class BrowserInspectorService : IDisposable
                     return EmptyResult;
                 }
 
-                activeUrl = FindAndReadAddressBar(uia, root, req.Hwnd, req.ExeName);
-                if (activeUrl is null)
+                var foundRead = FindAndReadAddressBar(uia, root, req.Hwnd, req.ExeName);
+                activeUrl = foundRead.Url;
+                if (foundRead.FoundElement)
                 {
-                    _negativeHwndCooldownUntilMs[req.Hwnd] = nowMs + NegativeHwndCooldownMs;
+                    _negativeHwndCooldownUntilMs.Remove(req.Hwnd);
                 }
                 else
                 {
-                    _negativeHwndCooldownUntilMs.Remove(req.Hwnd);
+                    _negativeHwndCooldownUntilMs[req.Hwnd] = nowMs + NegativeHwndCooldownMs;
                 }
             }
 
             IReadOnlyList<string> openTabTitles = Array.Empty<string>();
-            if (req.IncludeOpenTabs && !inNegativeCooldown)
+            if (req.IncludeOpenTabs)
             {
                 root ??= uia.ElementFromHandle((IntPtr)req.Hwnd);
                 if (root is not null)
@@ -253,6 +266,8 @@ public sealed class BrowserInspectorService : IDisposable
             // RpcServerUnavailable / InvalidComObject / ChangedMode -> recycle automation proxy cleanly
             if (unchecked((uint)comEx.HResult) is 0x800706BA or 0x8001010E or 0x800401F0)
             {
+                ReleaseComSafe(_controlWalker);
+                _controlWalker = null;
                 ReleaseComSafe(_automation);
                 _automation = null;
             }
@@ -312,26 +327,32 @@ public sealed class BrowserInspectorService : IDisposable
         }
     }
 
-    private string? TryReadCachedAddressBar(nint hwnd)
+    private AddressBarReadResult TryReadCachedAddressBar(nint hwnd)
     {
         if (!_addressBarCache.TryGetValue(hwnd, out var cachedElement))
         {
-            return null;
+            return default;
         }
 
         try
         {
+            if (cachedElement.CurrentIsOffscreen != 0)
+            {
+                RemoveCachedElementOnWorker(hwnd);
+                return default;
+            }
+
             var value = ReadElementValueOrName(cachedElement);
-            return NormalizeCandidateUrl(value, trustedOmnibox: true);
+            return new AddressBarReadResult(true, NormalizeCandidateUrl(value, trustedOmnibox: true));
         }
         catch
         {
             RemoveCachedElementOnWorker(hwnd);
-            return null;
+            return default;
         }
     }
 
-    private string? FindAndReadAddressBar(
+    private AddressBarReadResult FindAndReadAddressBar(
         IUIAutomation uia,
         IUIAutomationElement root,
         nint hwnd,
@@ -352,10 +373,7 @@ public sealed class BrowserInspectorService : IDisposable
                     var val = ReadElementValueOrName(urlBar);
                     CacheElementOnWorker(hwnd, urlBar);
                     urlBar = null; // Ownership transferred to cache
-                    if (val is not null)
-                    {
-                        return NormalizeCandidateUrl(val, trustedOmnibox: true);
-                    }
+                    return new AddressBarReadResult(true, NormalizeCandidateUrl(val, trustedOmnibox: true));
                 }
             }
             finally
@@ -377,10 +395,7 @@ public sealed class BrowserInspectorService : IDisposable
                     var val = ReadElementValueOrName(omnibox);
                     CacheElementOnWorker(hwnd, omnibox);
                     omnibox = null; // Ownership transferred to cache
-                    if (val is not null)
-                    {
-                        return NormalizeCandidateUrl(val, trustedOmnibox: true);
-                    }
+                    return new AddressBarReadResult(true, NormalizeCandidateUrl(val, trustedOmnibox: true));
                 }
             }
             finally
@@ -404,10 +419,7 @@ public sealed class BrowserInspectorService : IDisposable
                     var val = ReadElementValueOrName(addrBar);
                     CacheElementOnWorker(hwnd, addrBar);
                     addrBar = null; // Ownership transferred to cache
-                    if (val is not null)
-                    {
-                        return NormalizeCandidateUrl(val, trustedOmnibox: true);
-                    }
+                    return new AddressBarReadResult(true, NormalizeCandidateUrl(val, trustedOmnibox: true));
                 }
             }
             finally
@@ -419,7 +431,7 @@ public sealed class BrowserInspectorService : IDisposable
             }
         }
 
-        return null;
+        return default;
     }
 
     private void CacheElementOnWorker(nint hwnd, IUIAutomationElement element)
@@ -454,54 +466,127 @@ public sealed class BrowserInspectorService : IDisposable
         }
         _addressBarCache.Clear();
         _negativeHwndCooldownUntilMs.Clear();
+        ReleaseComSafe(_controlWalker);
+        _controlWalker = null;
         ReleaseComSafe(_automation);
         _automation = null;
     }
 
-    private static IReadOnlyList<string> ReadOpenTabTitles(IUIAutomation uia, IUIAutomationElement root)
+    private IUIAutomationTreeWalker? GetOrCreateControlWalker(IUIAutomation uia)
     {
-        IUIAutomationCondition? tabCond = null;
-        IUIAutomationElementArray? tabs = null;
+        if (_controlWalker is not null)
+        {
+            return _controlWalker;
+        }
+
         try
         {
-            tabCond = uia.CreatePropertyCondition(UiaControlTypePropertyId, UiaTabItemControlTypeId);
-            tabs = root.FindAll(DescendantsScope, tabCond);
-            if (tabs is null || tabs.Length <= 0)
-            {
-                return Array.Empty<string>();
-            }
+            _controlWalker = uia.ControlViewWalker;
+            return _controlWalker;
+        }
+        catch
+        {
+            return null;
+        }
+    }
 
-            var count = Math.Min(tabs.Length, MaxTabsToRead);
-            var titles = new List<string>(count);
-            for (var i = 0; i < count; i++)
+    private IReadOnlyList<string> ReadOpenTabTitles(IUIAutomation uia, IUIAutomationElement root)
+    {
+        var walker = GetOrCreateControlWalker(uia);
+        if (walker is null)
+        {
+            return Array.Empty<string>();
+        }
+
+        var titles = new List<string>();
+        var queue = new Queue<(IUIAutomationElement Element, int Depth, bool ReleaseSelf)>();
+        queue.Enqueue((root, 0, false));
+        var visited = 0;
+
+        try
+        {
+            while (queue.Count > 0 && titles.Count < MaxTabsToRead && visited < MaxTabScanNodes)
             {
-                IUIAutomationElement? item = null;
+                var (current, depth, releaseSelf) = queue.Dequeue();
+                visited++;
                 try
                 {
-                    item = tabs.GetElement(i);
-                    var name = item?.CurrentName;
-                    if (!string.IsNullOrWhiteSpace(name))
+                    int controlType;
+                    try
                     {
-                        titles.Add(name.Trim());
+                        controlType = current.CurrentControlType;
                     }
-                }
-                catch
-                {
-                    // Ignore transient tab closures while iterating
+                    catch
+                    {
+                        continue;
+                    }
+
+                    // Never descend into rendered web page DOM (which can expose web ARIA role="tab" elements).
+                    if (depth > 0 && controlType == UiaDocumentControlTypeId)
+                    {
+                        continue;
+                    }
+
+                    if (controlType == UiaTabItemControlTypeId)
+                    {
+                        try
+                        {
+                            var name = current.CurrentName;
+                            if (!string.IsNullOrWhiteSpace(name))
+                            {
+                                titles.Add(name.Trim());
+                            }
+                        }
+                        catch
+                        {
+                            // Ignore transient tab closures while iterating
+                        }
+                        continue;
+                    }
+
+                    if (depth >= MaxTabScanDepth)
+                    {
+                        continue;
+                    }
+
+                    IUIAutomationElement? child = null;
+                    try
+                    {
+                        child = walker.GetFirstChildElement(current);
+                        while (child is not null)
+                        {
+                            queue.Enqueue((child, depth + 1, true));
+                            var next = walker.GetNextSiblingElement(child);
+                            child = next;
+                        }
+                    }
+                    catch
+                    {
+                        // Ignore transient UIA tree mutation errors; remaining queued items are still tracked for release
+                    }
                 }
                 finally
                 {
-                    ReleaseComSafe(item);
+                    if (releaseSelf)
+                    {
+                        ReleaseComSafe(current);
+                    }
                 }
             }
-
-            return titles;
         }
         finally
         {
-            ReleaseComSafe(tabs);
-            ReleaseComSafe(tabCond);
+            while (queue.Count > 0)
+            {
+                var (remaining, _, releaseSelf) = queue.Dequeue();
+                if (releaseSelf)
+                {
+                    ReleaseComSafe(remaining);
+                }
+            }
         }
+
+        return titles;
     }
 
     private static string? ReadElementValueOrName(IUIAutomationElement element)

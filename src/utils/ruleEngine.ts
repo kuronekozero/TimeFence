@@ -15,7 +15,9 @@ import type {
 import {
   buildTimerDisplayName,
   classifyAppCategory,
+  formatIsoDate,
   getDisplayAppTitle,
+  isBrowserProcess,
   isProtectedSelfApp,
   isTimerActiveOnDate,
   matchesKeywords,
@@ -272,6 +274,136 @@ export function getEffectiveMemberKeywordConfig(
     }
   }
   return timerKwConfig;
+}
+
+function calculatePreviousAppUsageSeconds(
+  state: AppStatePayload,
+  todayIso: string,
+  todaySnap: DailyUsageSnapshot | undefined,
+  appName: string,
+  keywordConfig?: KeywordConfig
+): number {
+  const normApp = normalizeAppKey(appName);
+  let todayAppSeconds = 0;
+
+  if (todaySnap?.apps) {
+    for (const appEntry of Object.values(todaySnap.apps)) {
+      if (normalizeAppKey(appEntry.app) === normApp) {
+        todayAppSeconds += Math.max(0, appEntry.seconds || 0);
+      }
+    }
+  } else if (state.appUsage) {
+    const matchedRec = Object.entries(state.appUsage).find(
+      ([key]) => normalizeAppKey(key) === normApp
+    )?.[1];
+    if (matchedRec && matchedRec.last_used > 0) {
+      const lastUsedIso = formatIsoDate(new Date(matchedRec.last_used * 1000));
+      if (lastUsedIso === todayIso) {
+        todayAppSeconds = Math.max(0, matchedRec.total_seconds || 0);
+      }
+    }
+  }
+
+  const hasActiveKeywords = Boolean(
+    keywordConfig?.enabled &&
+      keywordConfig.keywords.some((k) => k.trim().length > 0)
+  );
+  if (!hasActiveKeywords) {
+    return todayAppSeconds;
+  }
+
+  if (!isBrowserProcess(appName)) {
+    return 0;
+  }
+
+  const positiveRule: KeywordConfig = {
+    enabled: true,
+    keywords: keywordConfig!.keywords,
+    case_sensitive: Boolean(keywordConfig!.case_sensitive),
+    block_mode: keywordConfig!.block_mode,
+    reverse_keywords: false,
+  };
+
+  let matchingSiteSeconds = 0;
+  if (todaySnap?.websites) {
+    for (const siteEntry of Object.values(todaySnap.websites)) {
+      if (!siteEntry || siteEntry.seconds <= 0) continue;
+      if (siteEntry.browser && normalizeAppKey(siteEntry.browser) !== normApp) {
+        continue;
+      }
+
+      const simulatedUrl =
+        siteEntry.site.includes('.') && !siteEntry.site.includes(' ')
+          ? `https://${siteEntry.site}`
+          : siteEntry.site;
+
+      if (
+        matchesKeywords(
+          positiveRule,
+          siteEntry.last_title || siteEntry.site,
+          simulatedUrl
+        )
+      ) {
+        matchingSiteSeconds += siteEntry.seconds;
+      }
+    }
+  }
+
+  matchingSiteSeconds = Math.min(todayAppSeconds, matchingSiteSeconds);
+  return keywordConfig!.reverse_keywords
+    ? Math.max(0, todayAppSeconds - matchingSiteSeconds)
+    : matchingSiteSeconds;
+}
+
+export function calculatePreviousUsageSeconds(params: {
+  state: AppStatePayload;
+  todayIso: string;
+  targetType: 'app' | 'group';
+  appName?: string;
+  groupId?: string | null;
+  keywordConfig?: KeywordConfig;
+  reverseMode?: boolean;
+}): number {
+  const { state, todayIso, targetType, appName, groupId, keywordConfig, reverseMode } =
+    params;
+  if (reverseMode) return 0;
+
+  const todaySnap = state.dailyHistory?.[todayIso];
+
+  if (targetType === 'group') {
+    const group = groupId ? state.groups?.[groupId] : undefined;
+    if (!group) return 0;
+
+    const uniqueMembers = Array.from(
+      new Set((group.app_names || []).map((a) => a.trim()).filter(Boolean))
+    );
+    let totalGroupSeconds = 0;
+    for (const memberApp of uniqueMembers) {
+      const memberNorm = normalizeAppKey(memberApp);
+      const memberKw = group.member_rules
+        ? Object.entries(group.member_rules).find(
+            ([k, rule]) => normalizeAppKey(k) === memberNorm && rule?.enabled
+          )?.[1]
+        : undefined;
+      totalGroupSeconds += calculatePreviousAppUsageSeconds(
+        state,
+        todayIso,
+        todaySnap,
+        memberApp,
+        memberKw
+      );
+    }
+    return totalGroupSeconds;
+  }
+
+  if (!appName || !appName.trim()) return 0;
+  return calculatePreviousAppUsageSeconds(
+    state,
+    todayIso,
+    todaySnap,
+    appName.trim(),
+    keywordConfig
+  );
 }
 
 export function shouldIncrementTimerOnTick(

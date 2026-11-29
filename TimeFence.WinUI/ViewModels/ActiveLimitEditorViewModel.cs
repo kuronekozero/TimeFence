@@ -322,7 +322,7 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
         ValidationError = null;
         DuplicateNotice = null;
         KeywordInput = string.Empty;
-        IncludePreviousUsage = includePreviousUsageDefault && string.IsNullOrWhiteSpace(preselectedSite);
+        IncludePreviousUsage = includePreviousUsageDefault;
 
         LoadCollections(apps, groups, preselectedApp);
 
@@ -340,7 +340,9 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
         if (!string.IsNullOrWhiteSpace(preselectedSite))
         {
             var cleanSite = preselectedSite.Trim().ToLowerInvariant();
-            var baseName = System.Text.RegularExpressions.Regex.Replace(cleanSite, @"\.[a-z.]+$", string.Empty);
+            var baseName = cleanSite.Count(c => c == '.') == 1
+                ? System.Text.RegularExpressions.Regex.Replace(cleanSite, @"\.[a-z]+$", string.Empty)
+                : string.Empty;
             Hours = 0;
             Minutes = 30;
             Seconds = 0;
@@ -351,7 +353,7 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
             BackgroundDetectionEnabled = false;
             Keywords.Clear();
             Keywords.Add(cleanSite);
-            if (!string.IsNullOrWhiteSpace(baseName) && !string.Equals(baseName, cleanSite, StringComparison.OrdinalIgnoreCase))
+            if (baseName.Length >= 3 && !string.Equals(baseName, cleanSite, StringComparison.OrdinalIgnoreCase))
             {
                 Keywords.Add(baseName);
             }

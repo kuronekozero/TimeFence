@@ -146,7 +146,157 @@ public sealed class RuleEngineService
             effFgKw,
             foreground.WindowTitle,
             foreground.ActiveUrl,
-            foreground.OpenTabTitles);
+            additionalTargets: null);
+    }
+
+    public double CalculatePreviousUsageSeconds(
+        PersistedAppState state,
+        DateOnly today,
+        TimerTargetType targetType,
+        string? appName,
+        string? groupId,
+        KeywordRuleConfig? keywordRule)
+    {
+        var todayKey = today.ToString("yyyy-MM-dd");
+        DailyUsageSnapshot? todaySnap = null;
+        state.DailyHistory?.TryGetValue(todayKey, out todaySnap);
+
+        if (targetType == TimerTargetType.Group)
+        {
+            if (string.IsNullOrWhiteSpace(groupId) ||
+                state.Groups is null ||
+                !state.Groups.TryGetValue(groupId, out var group))
+            {
+                return 0;
+            }
+
+            double totalGroupSeconds = 0;
+            foreach (var memberApp in group.AppNames
+                         .Where(a => !string.IsNullOrWhiteSpace(a))
+                         .Select(a => a.Trim())
+                         .Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                KeywordRuleConfig? memberKw = null;
+                if (group.MemberKeywordRules is { Count: > 0 })
+                {
+                    foreach (var (key, rule) in group.MemberKeywordRules)
+                    {
+                        if (string.Equals(key.Trim(), memberApp, StringComparison.OrdinalIgnoreCase) &&
+                            rule is { Enabled: true })
+                        {
+                            memberKw = rule;
+                            break;
+                        }
+                    }
+                }
+
+                totalGroupSeconds += CalculatePreviousAppUsageSeconds(
+                    state,
+                    today,
+                    todaySnap,
+                    memberApp,
+                    memberKw);
+            }
+
+            return totalGroupSeconds;
+        }
+
+        if (string.IsNullOrWhiteSpace(appName))
+        {
+            return 0;
+        }
+
+        return CalculatePreviousAppUsageSeconds(
+            state,
+            today,
+            todaySnap,
+            appName.Trim(),
+            keywordRule);
+    }
+
+    private double CalculatePreviousAppUsageSeconds(
+        PersistedAppState state,
+        DateOnly today,
+        DailyUsageSnapshot? todaySnap,
+        string appName,
+        KeywordRuleConfig? keywordRule)
+    {
+        double todayAppSeconds = 0;
+        if (todaySnap?.Apps is not null)
+        {
+            foreach (var appEntry in todaySnap.Apps.Values)
+            {
+                if (string.Equals(appEntry.App, appName, StringComparison.OrdinalIgnoreCase))
+                {
+                    todayAppSeconds += Math.Max(0, appEntry.Seconds);
+                }
+            }
+        }
+        else if (state.AppUsage is not null &&
+                 state.AppUsage.TryGetValue(appName, out var appRec) &&
+                 DateOnly.FromDateTime(appRec.LastUsed.LocalDateTime) == today)
+        {
+            todayAppSeconds = Math.Max(0, appRec.TotalSeconds);
+        }
+
+        var hasActiveKeywords = keywordRule is { Enabled: true } &&
+                                keywordRule.Keywords.Any(k => !string.IsNullOrWhiteSpace(k));
+        if (!hasActiveKeywords)
+        {
+            return todayAppSeconds;
+        }
+
+        if (!UsageStatisticsService.IsBrowserProcess(appName))
+        {
+            // Non-browser apps do not store per-window-title usage history, so avoid counting unrelated whole-app time.
+            return 0;
+        }
+
+        var positiveRule = new KeywordRuleConfig
+        {
+            Enabled = true,
+            ReverseMatching = false,
+            CaseSensitive = keywordRule!.CaseSensitive,
+            BlockMode = keywordRule.BlockMode,
+            Keywords = keywordRule.Keywords
+        };
+
+        double matchingSiteSeconds = 0;
+        if (todaySnap?.Websites is not null)
+        {
+            foreach (var siteEntry in todaySnap.Websites.Values)
+            {
+                if (siteEntry.Seconds <= 0)
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrWhiteSpace(siteEntry.Browser) &&
+                    !string.Equals(siteEntry.Browser, appName, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var simulatedUrl = !string.IsNullOrWhiteSpace(siteEntry.Site) &&
+                                   siteEntry.Site.Contains('.', StringComparison.Ordinal) &&
+                                   !siteEntry.Site.Contains(' ')
+                    ? $"https://{siteEntry.Site}"
+                    : siteEntry.Site;
+
+                if (_keywordMatcher.ShouldTrackTimer(
+                        positiveRule,
+                        siteEntry.LastTitle ?? siteEntry.Site,
+                        simulatedUrl))
+                {
+                    matchingSiteSeconds += siteEntry.Seconds;
+                }
+            }
+        }
+
+        matchingSiteSeconds = Math.Min(todayAppSeconds, matchingSiteSeconds);
+        return keywordRule.ReverseMatching
+            ? Math.Max(0, todayAppSeconds - matchingSiteSeconds)
+            : matchingSiteSeconds;
     }
 
     public EnforcementDecision EvaluateEnforcement(
