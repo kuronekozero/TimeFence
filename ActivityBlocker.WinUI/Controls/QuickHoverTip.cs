@@ -60,9 +60,9 @@ public static class QuickHoverTip
     private static SolidColorBrush? _lightBorderBrush;
     private static SolidColorBrush? _lightFgBrush;
 
-    public static string? GetText(DependencyObject obj) => (string?)obj.GetValue(TextProperty);
+    public static string? GetText(DependencyObject? obj) => obj is null ? null : (string?)obj.GetValue(TextProperty);
 
-    public static void SetText(DependencyObject obj, string? value) => obj.SetValue(TextProperty, value);
+    public static void SetText(DependencyObject? obj, string? value) => obj?.SetValue(TextProperty, value);
 
     private static void OnTextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
@@ -140,9 +140,9 @@ public static class QuickHoverTip
         {
             ActivateTarget(element);
         }
-        else if (_popup is not { IsOpen: true } && _timer is { IsRunning: false })
+        else if (_popup is not { IsOpen: true } && _timer is { IsRunning: false } timer)
         {
-            _timer.Start();
+            timer.Start();
         }
     }
 
@@ -210,17 +210,17 @@ public static class QuickHoverTip
     {
         UpdatePointerPosition(e);
 
-        if (_dismissedUntilExitTarget is not null && _hasRootPoint && !IsPointInsideElement(_dismissedUntilExitTarget, _lastRootPoint))
+        if (_dismissedUntilExitTarget is { } dismissed && _hasRootPoint && !IsPointInsideElement(dismissed, _lastRootPoint))
         {
             _dismissedUntilExitTarget = null;
         }
 
-        if (_activeTarget is null)
+        if (_activeTarget is not { } active)
         {
             return;
         }
 
-        if (!_activeTarget.IsLoaded || (_hasRootPoint && !IsPointInsideElement(_activeTarget, _lastRootPoint)))
+        if (!IsElementLoaded(active) || (_hasRootPoint && !IsPointInsideElement(active, _lastRootPoint)))
         {
             ResetTarget();
         }
@@ -248,8 +248,11 @@ public static class QuickHoverTip
         _activeTarget = target;
         EnsureRootHooked(target);
         EnsureTimer(target);
-        _timer!.Stop();
-        _timer.Start();
+        if (_timer is { } timer)
+        {
+            timer.Stop();
+            timer.Start();
+        }
     }
 
     private static void ResetTarget()
@@ -268,6 +271,11 @@ public static class QuickHoverTip
         }
 
         var dq = target.DispatcherQueue ?? DispatcherQueue.GetForCurrentThread();
+        if (dq is null)
+        {
+            return;
+        }
+
         _timer = dq.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(HoverDelayMs);
         _timer.IsRepeating = false;
@@ -281,8 +289,7 @@ public static class QuickHoverTip
 
     private static void OnTimerTick(DispatcherQueueTimer sender, object args)
     {
-        var target = _activeTarget;
-        if (target is null || !target.IsLoaded || target.XamlRoot is null)
+        if (_activeTarget is not { } target || !IsElementLoaded(target) || target.XamlRoot is null)
         {
             ResetTarget();
             return;
@@ -497,12 +504,15 @@ public static class QuickHoverTip
                rootPoint.Y <= bounds.Bottom;
     }
 
+    private static bool IsElementLoaded(UIElement element) =>
+        element is FrameworkElement fe ? fe.IsLoaded : element.XamlRoot is not null;
+
     private static bool TryGetElementBounds(UIElement element, out Rect bounds)
     {
         bounds = Rect.Empty;
         try
         {
-            if (!element.IsLoaded || element.XamlRoot is null)
+            if (!IsElementLoaded(element) || element.XamlRoot is null)
             {
                 return false;
             }
