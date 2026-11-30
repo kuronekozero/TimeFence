@@ -73,7 +73,8 @@ public sealed class LocalizationService
     public string GetClean(string key, string? englishDefault = null)
     {
         if (string.Equals(CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase) &&
-            !string.IsNullOrEmpty(englishDefault))
+            !string.IsNullOrEmpty(englishDefault) &&
+            !string.Equals(englishDefault, key, StringComparison.OrdinalIgnoreCase))
         {
             return englishDefault;
         }

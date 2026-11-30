@@ -702,7 +702,7 @@
   "keyword_modal_exclude_hint": "Ne jamais compter le temps ni bloquer lorsqu’une exception correspond (ex. : inclure \"web.telegram.org\" et exclure l’URL d’un chat précis).",
   "tooltip_rule_exclude_keywords": "Toute fenêtre, onglet ou URL correspondant à une exception est toujours ignoré : le minuteur ne tourne pas et l’application n’est pas bloquée, même si un mot-clé principal correspond.",
   "nav_faq": "FAQ",
-  "faq_page_title": "FAQ et conseils",
+  "faq_page_title": "FAQ",
   "faq_page_subtitle": "Réponses concrètes, astuces de détection d'URL et fonctionnement détaillé des règles TimeFence.",
   "faq_search_placeholder": "Rechercher une question, option ou astuce...",
   "faq_clear_search": "Effacer",

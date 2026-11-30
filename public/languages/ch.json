@@ -702,7 +702,7 @@
   "keyword_modal_exclude_hint": "匹配例外时不计时也不拦截（例如：包含 \"web.telegram.org\"，并排除特定聊天 URL）。",
   "tooltip_rule_exclude_keywords": "任何匹配例外关键词的窗口、标签页或 URL 都会被始终忽略——即使同时也匹配主关键词，也不会计入计时器或触发拦截。",
   "nav_faq": "常见问题",
-  "faq_page_title": "常见问题与使用技巧",
+  "faq_page_title": "常见问题",
   "faq_page_subtitle": "实用解答、完整网址识别技巧以及 TimeFence 各项规则的运作说明。",
   "faq_search_placeholder": "搜索问题、设置或技巧...",
   "faq_clear_search": "清除",

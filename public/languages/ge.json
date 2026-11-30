@@ -702,7 +702,7 @@
   "keyword_modal_exclude_hint": "Zeit nie zählen und nicht blockieren, wenn eine Ausnahme zutrifft (z. B. \"web.telegram.org\" einschließen und eine bestimmte Chat-URL ausschließen).",
   "tooltip_rule_exclude_keywords": "Jedes Fenster, jeder Tab und jede URL mit einem Ausnahme-Schlüsselwort wird immer ignoriert — weder gezählt noch blockiert, selbst wenn auch ein Haupt-Schlüsselwort zutrifft.",
   "nav_faq": "FAQ",
-  "faq_page_title": "FAQ & Tipps",
+  "faq_page_title": "FAQ",
   "faq_page_subtitle": "Praktische Antworten, bessere Website-Erkennung und wichtige Details zur Funktionsweise von TimeFence.",
   "faq_search_placeholder": "Fragen, Einstellungen oder Tipps durchsuchen...",
   "faq_clear_search": "Leeren",

@@ -67,9 +67,6 @@ export const FaqView: React.FC<FaqViewProps> = ({ tClean }) => {
         <h1 className="text-[28px] font-bold text-[#182230] dark:text-[#F1F5F9] leading-tight">
           {tClean('faq_page_title')}
         </h1>
-        <p className="text-[14px] text-[#667085] dark:text-[#94A3B8] mt-1">
-          {tClean('faq_page_subtitle')}
-        </p>
       </div>
 
       {/* Search & Controls Toolbar */}

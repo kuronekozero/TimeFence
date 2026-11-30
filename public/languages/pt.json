@@ -702,7 +702,7 @@
   "keyword_modal_exclude_hint": "Nunca contar tempo nem bloquear quando uma exceção corresponder (ex.: incluir \"web.telegram.org\" e excluir a URL de um chat específico).",
   "tooltip_rule_exclude_keywords": "Qualquer janela, aba ou URL que corresponda a uma exceção é sempre ignorada: nunca conta no timer nem é bloqueada, mesmo que corresponda às palavras-chave principais.",
   "nav_faq": "FAQ",
-  "faq_page_title": "FAQ e dicas",
+  "faq_page_title": "FAQ",
   "faq_page_subtitle": "Respostas diretas, dicas para detectar URLs completas e detalhes de como as regras funcionam.",
   "faq_search_placeholder": "Pesquisar perguntas, opções ou dicas...",
   "faq_clear_search": "Limpar",

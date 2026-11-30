@@ -57,8 +57,7 @@ public sealed partial class FaqViewModel : ObservableObject
     private readonly LocalizationService _localization;
     private readonly List<FaqItemViewModel> _allItems;
 
-    [ObservableProperty] private string _pageTitleText = "FAQ & Tips";
-    [ObservableProperty] private string _pageSubtitleText = "Practical answers, browser setup tricks, and how TimeFence rules work under the hood.";
+    [ObservableProperty] private string _pageTitleText = "FAQ";
     [ObservableProperty] private string _searchPlaceholderText = "Search questions, settings, or tips...";
     [ObservableProperty] private string _clearSearchText = "Clear";
     [ObservableProperty] private string _expandAllText = "Expand all";
@@ -102,10 +101,7 @@ public sealed partial class FaqViewModel : ObservableObject
 
     public void RefreshLocalizedContent()
     {
-        PageTitleText = _localization.GetClean("faq_page_title", "FAQ & Tips");
-        PageSubtitleText = _localization.GetClean(
-            "faq_page_subtitle",
-            "Practical answers, browser setup tricks, and how TimeFence rules work under the hood.");
+        PageTitleText = _localization.GetClean("faq_page_title", "FAQ");
         SearchPlaceholderText = _localization.GetClean("faq_search_placeholder", "Search questions, settings, or tips...");
         ClearSearchText = _localization.GetClean("faq_clear_search", "Clear");
         ExpandAllText = _localization.GetClean("faq_expand_all", "Expand all");
@@ -119,9 +115,9 @@ public sealed partial class FaqViewModel : ObservableObject
 
         foreach (var item in _allItems)
         {
-            item.CategoryLabel = _localization.GetClean(item.CategoryKey, item.Category.ToString());
-            item.Question = _localization.GetClean(item.QuestionKey, item.QuestionKey);
-            item.Answer = _localization.GetClean(item.AnswerKey, item.AnswerKey);
+            item.CategoryLabel = _localization.GetClean(item.CategoryKey);
+            item.Question = _localization.GetClean(item.QuestionKey);
+            item.Answer = _localization.GetClean(item.AnswerKey);
         }
 
         ApplyFilter();

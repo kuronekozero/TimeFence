@@ -702,7 +702,7 @@
   "keyword_modal_exclude_hint": "Nunca cuentes tiempo ni bloquees cuando coincida una excepción (p. ej., incluir \"web.telegram.org\" y excluir la URL de un chat específico).",
   "tooltip_rule_exclude_keywords": "Cualquier ventana, pestaña o URL que coincida con una excepción se ignora siempre: nunca suma al temporizador ni se bloquea, aunque coincida con las palabras clave principales.",
   "nav_faq": "FAQ",
-  "faq_page_title": "Preguntas frecuentes y consejos",
+  "faq_page_title": "FAQ",
   "faq_page_subtitle": "Respuestas prácticas, trucos para detectar URLs completas y detalles clave sobre cómo funciona TimeFence.",
   "faq_search_placeholder": "Buscar preguntas, ajustes o consejos...",
   "faq_clear_search": "Limpiar",

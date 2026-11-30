@@ -702,7 +702,7 @@
   "keyword_modal_exclude_hint": "Never count time or block when an exception matches (e.g., include \"web.telegram.org\" and exclude a specific chat URL).",
   "tooltip_rule_exclude_keywords": "Any window, tab, or URL matching an exception keyword is always ignored—it will never count toward the timer or be blocked, even if it also matches your main keywords.",
   "nav_faq": "FAQ",
-  "faq_page_title": "FAQ & Tips",
+  "faq_page_title": "FAQ",
   "faq_page_subtitle": "Practical answers, browser setup tricks, and how TimeFence rules work under the hood.",
   "faq_search_placeholder": "Search questions, settings, or tips...",
   "faq_clear_search": "Clear",

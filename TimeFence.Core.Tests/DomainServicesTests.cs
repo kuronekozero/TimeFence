@@ -160,6 +160,8 @@ public sealed class DomainServicesTests
 
             var loc = new LocalizationService(tempDir);
             Assert.Equal("Dashboard", loc.GetClean("nav_dashboard", "Dashboard"));
+            Assert.Equal("About", loc.GetClean("nav_about"));
+            Assert.Equal("About", loc.GetClean("nav_about", "nav_about"));
 
             loc.SetLanguage("ru");
             Assert.Equal("Панель", loc.GetClean("nav_dashboard", "Dashboard"));
