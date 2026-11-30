@@ -278,12 +278,16 @@
 
                                                         <!-- Exception Keywords (Always Ignore) -->
                                                         <StackPanel Spacing="5" Padding="0,2,0,0">
-                                                            <TextBlock
-                                                                Text="{x:Bind ExcludeLabelText}"
-                                                                controls:QuickHoverTip.Text="{x:Bind ExcludeTooltipText}"
-                                                                FontSize="11"
-                                                                FontWeight="SemiBold"
-                                                                Foreground="{ThemeResource TextSecondaryBrush}" />
+                                                            <Border
+                                                                Background="Transparent"
+                                                                HorizontalAlignment="Left"
+                                                                controls:QuickHoverTip.Text="{x:Bind ExcludeTooltipText}">
+                                                                <TextBlock
+                                                                    Text="{x:Bind ExcludeLabelText}"
+                                                                    FontSize="11"
+                                                                    FontWeight="SemiBold"
+                                                                    Foreground="{ThemeResource TextSecondaryBrush}" />
+                                                            </Border>
                                                             <Grid ColumnSpacing="8">
                                                                 <Grid.ColumnDefinitions>
                                                                     <ColumnDefinition Width="*" />

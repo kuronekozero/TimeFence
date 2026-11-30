@@ -1336,25 +1336,25 @@ public sealed class DomainServicesTests
                     Date = "2026-11-30",
                     Apps =
                     {
-                        ["msedge.exe"] = new AppDailyStat { App = "msedge.exe", Seconds = 2400 }
+                        ["msedge.exe"] = new DailyAppStat { App = "msedge.exe", Seconds = 2400 }
                     },
                     Websites =
                     {
-                        ["msedge.exe|tg-allowed"] = new WebsiteDailyStat
+                        ["msedge.exe|tg-allowed"] = new DailyWebsiteStat
                         {
                             Browser = "msedge.exe",
                             Site = "web.telegram.org",
                             LastTitle = allowedTitle,
                             Seconds = 900
                         },
-                        ["msedge.exe|tg-other"] = new WebsiteDailyStat
+                        ["msedge.exe|tg-other"] = new DailyWebsiteStat
                         {
                             Browser = "msedge.exe",
                             Site = "web.telegram.org",
                             LastTitle = otherChatTitle,
                             Seconds = 420
                         },
-                        ["msedge.exe|github.com"] = new WebsiteDailyStat
+                        ["msedge.exe|github.com"] = new DailyWebsiteStat
                         {
                             Browser = "msedge.exe",
                             Site = "github.com",
@@ -1370,7 +1370,7 @@ public sealed class DomainServicesTests
             engine.CalculatePreviousUsageSeconds(
                 prevState,
                 today,
-                TimerTargetType.Application,
+                TimerTargetType.App,
                 "msedge.exe",
                 null,
                 tgIncludeWithChatException));
@@ -1406,10 +1406,7 @@ public sealed class DomainServicesTests
         var exportState = new PersistedAppState
         {
             Timers = { [timer.Id] = timer },
-            KeywordConfigs =
-            {
-                Timers = { [timer.Id] = tgIncludeWithChatException }
-            },
+            KeywordRulesByTimer = { [timer.Id] = tgIncludeWithChatException },
             Groups =
             {
                 ["grp-1"] = new AppGroup
@@ -1430,7 +1427,7 @@ public sealed class DomainServicesTests
         Assert.Null(err);
         Assert.NotNull(inspection);
         var (_, restored) = backup.ApplyImport(new AppSettings(), new PersistedAppState(), inspection!.Package, BackupSelection.All, BackupImportMode.Replace);
-        Assert.Contains("https://web.telegram.org/a/#612694173", restored.KeywordConfigs.Timers[timer.Id].ExcludeKeywords);
+        Assert.Contains("https://web.telegram.org/a/#612694173", restored.KeywordRulesByTimer[timer.Id].ExcludeKeywords);
         Assert.Contains("https://web.telegram.org/a/#612694173", restored.Groups["grp-1"].MemberKeywordRules["msedge.exe"].ExcludeKeywords);
         Assert.Contains("https://web.telegram.org/a/#612694173", restored.Schedules[0].AppKeywordRules["msedge.exe"].ExcludeKeywords);
     }

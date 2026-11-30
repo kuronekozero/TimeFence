@@ -322,12 +322,16 @@
 
                             <!-- Exception Keywords (Always Ignore) -->
                             <StackPanel Spacing="6" Padding="0,4,0,0">
-                                <TextBlock
-                                    Text="{x:Bind ViewModel.ExcludeLabelText, Mode=OneWay}"
-                                    controls:QuickHoverTip.Text="{x:Bind ViewModel.ExcludeTooltipText, Mode=OneWay}"
-                                    FontSize="12"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource TextSecondaryBrush}" />
+                                <Border
+                                    Background="Transparent"
+                                    HorizontalAlignment="Left"
+                                    controls:QuickHoverTip.Text="{x:Bind ViewModel.ExcludeTooltipText, Mode=OneWay}">
+                                    <TextBlock
+                                        Text="{x:Bind ViewModel.ExcludeLabelText, Mode=OneWay}"
+                                        FontSize="12"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource TextSecondaryBrush}" />
+                                </Border>
                                 <Grid ColumnSpacing="8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
