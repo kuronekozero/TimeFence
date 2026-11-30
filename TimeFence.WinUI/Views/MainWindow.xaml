@@ -188,6 +188,25 @@
                         </Button>
 
                         <Button
+                            x:Name="NavFaqButton"
+                            Tag="Faq"
+                            Click="NavButton_Click"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Height="40"
+                            Padding="0"
+                            CornerRadius="8"
+                            BorderThickness="0">
+                            <Grid HorizontalAlignment="Stretch" Width="224">
+                                <Border x:Name="IndicatorFaq" Width="3" Height="26" CornerRadius="2" Background="{ThemeResource BrandPrimaryBrush}" HorizontalAlignment="Left" Visibility="Collapsed" />
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="14,0,0,0" VerticalAlignment="Center">
+                                    <FontIcon x:Name="IconFaq" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Glyph="&#xE897;" FontSize="16" Width="22" Foreground="{ThemeResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="LabelFaq" Text="{x:Bind ViewModel.NavFaqLabel, Mode=OneWay}" FontSize="15" FontWeight="Medium" Foreground="{ThemeResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <Button
                             x:Name="NavAboutButton"
                             Tag="About"
                             Click="NavButton_Click"

@@ -4,6 +4,7 @@ export type AppView =
   | 'scheduler'
   | 'activities'
   | 'settings'
+  | 'faq'
   | 'about';
 
 export type LanguageCode = 'en' | 'ru' | 'es' | 'fr' | 'ge' | 'pt' | 'jp' | 'ch';

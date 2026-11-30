@@ -5,6 +5,7 @@ import { ActivitiesView } from './components/ActivitiesView';
 import { BackupTransferModal } from './components/BackupTransferModal';
 import { CustomDialogModal } from './components/CustomDialogModal';
 import { DashboardView } from './components/DashboardView';
+import { FaqView } from './components/FaqView';
 import { GroupEditorModal } from './components/GroupEditorModal';
 import { LogsFolderModal, type DiagnosticLogFileInfo } from './components/LogsFolderModal';
 import { PasswordModal } from './components/PasswordModal';
@@ -1939,47 +1940,47 @@ export default function App() {
           />
         )}
 
+        {currentView === 'faq' && <FaqView tClean={tClean} />}
+
         {currentView === 'about' && <AboutView tClean={tClean} />}
       </main>
 
-      {/* Time-Limit Warning Toast */}
+      {/* Compact Time-Limit Warning Toast */}
       {warningToasts.length > 0 && (
-        <div className="fixed bottom-5 right-5 z-40 space-y-3 w-[380px] max-w-[calc(100vw-2.5rem)]">
+        <div className="fixed bottom-4 right-4 z-40 space-y-2.5 w-[352px] max-w-[calc(100vw-2rem)]">
           {warningToasts.map((toast) => (
             <button
               key={toast.id}
               type="button"
+              title={tClean('warning_toast_dismiss')}
               onClick={() =>
                 setWarningToasts((prev) =>
                   prev.filter((item) => item.id !== toast.id)
                 )
               }
-              className="relative w-full text-left bg-white dark:bg-[#1E293B] border border-[#D0D5DD] dark:border-[#334155] rounded-[12px] shadow-2xl overflow-hidden cursor-pointer hover:border-[#98A2B3] transition-colors"
+              className="w-full text-left bg-white dark:bg-[#161F30] border border-[#D6DEE8] dark:border-[#2D3B52] hover:bg-[#F8FAFC] dark:hover:bg-[#1C273C] hover:border-[#B6C2D2] dark:hover:border-[#3E5272] rounded-[10px] shadow-lg dark:shadow-[0_12px_28px_rgba(2,6,23,0.55)] px-3.5 py-3 flex items-start gap-2.5 cursor-pointer transition-colors"
             >
-              <span className="absolute left-0 top-0 bottom-0 w-[7px] bg-[#B7791F]" />
-              <div className="pl-6 pr-5 pt-4 pb-3 flex items-start gap-3.5">
-                <div className="w-[34px] h-[34px] rounded-full bg-[#FFFAEB] dark:bg-[#451A03] text-[#B7791F] dark:text-[#FBBF24] text-[18px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-                  !
-                </div>
-                <div className="min-w-0">
-                  <div className="text-[17px] font-bold text-[#182230] dark:text-[#F1F5F9]">
-                    {tClean('warning_toast_title')}
-                  </div>
-                  <div className="text-[14px] font-medium text-[#344054] dark:text-[#E2E8F0] mt-1">
-                    {toast.message}
-                  </div>
-                  <div className="text-[12px] text-[#667085] dark:text-[#94A3B8] mt-1">
-                    {toast.subtitle}
-                  </div>
-                </div>
+              <div className="w-7 h-7 rounded-[8px] bg-[#FEF3C7] dark:bg-[#F59E0B]/20 text-[#D97706] dark:text-[#FBBF24] text-[14px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                !
               </div>
-              <div className="ml-6 mr-5 py-2.5 border-t border-[#E4E7EC] dark:border-[#334155] flex items-center justify-between text-[11px]">
-                <span className="font-medium text-[#98A2B3] dark:text-[#64748B]">
-                  {tClean('brand_name') || 'TimeFence'}
-                </span>
-                <span className="font-medium text-[#667085] dark:text-[#94A3B8]">
-                  {tClean('warning_toast_dismiss')}
-                </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13.5px] font-semibold text-[#182230] dark:text-[#F8FAFC] truncate">
+                    {tClean('warning_toast_title')}
+                  </span>
+                  <span className="flex items-center gap-1.5 shrink-0 text-[10.5px] font-medium text-[#94A3B8] dark:text-[#64748B]">
+                    <span>{tClean('brand_name') || 'TimeFence'}</span>
+                    <span aria-hidden="true" className="text-[#94A3B8] dark:text-[#94A3B8] font-semibold">
+                      ✕
+                    </span>
+                  </span>
+                </div>
+                <div className="text-[12.5px] font-medium text-[#344054] dark:text-[#E2E8F0] leading-[1.35] mt-0.5">
+                  {toast.message}
+                </div>
+                <div className="text-[11.5px] text-[#667085] dark:text-[#94A3B8] leading-[1.35] mt-0.5">
+                  {toast.subtitle}
+                </div>
               </div>
             </button>
           ))}

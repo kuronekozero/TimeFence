@@ -196,6 +196,7 @@ public partial class App : Application
         services.AddSingleton<SchedulerViewModel>();
         services.AddSingleton<ActivitiesViewModel>();
         services.AddSingleton<SettingsViewModel>();
+        services.AddSingleton<FaqViewModel>();
         services.AddSingleton<AboutViewModel>();
         services.AddTransient<ScheduleEditorViewModel>();
         services.AddTransient<ActiveLimitEditorViewModel>();
@@ -207,6 +208,7 @@ public partial class App : Application
         services.AddSingleton<SchedulerPage>();
         services.AddSingleton<ActivitiesPage>();
         services.AddSingleton<SettingsPage>();
+        services.AddSingleton<FaqPage>();
         services.AddSingleton<AboutPage>();
         services.AddTransient<ScheduleEditorDialog>();
         services.AddTransient<ActiveLimitEditorDialog>();

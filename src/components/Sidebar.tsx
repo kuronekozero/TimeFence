@@ -14,6 +14,7 @@ const NAV_ITEMS: { view: AppView; badge: string; label: string; key: string }[] 
   { view: 'scheduler', badge: 'S', label: 'Scheduler', key: 'nav_scheduler' },
   { view: 'activities', badge: 'A', label: 'Activities', key: 'nav_activities' },
   { view: 'settings', badge: '⚙', label: 'Settings', key: 'nav_settings' },
+  { view: 'faq', badge: '?', label: 'FAQ', key: 'nav_faq' },
   { view: 'about', badge: 'i', label: 'About', key: 'nav_about' },
 ];
 

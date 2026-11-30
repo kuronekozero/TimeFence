@@ -5,86 +5,90 @@
 
     <Border
         x:Name="ToastRootBorder"
-        Background="{ThemeResource SurfaceWhiteBrush}"
-        BorderBrush="{ThemeResource BorderDialogBrush}"
-        BorderThickness="1"
-        PointerPressed="RootGrid_PointerPressed">
-        <Grid>
+        Padding="14,12,14,12"
+        BorderThickness="0"
+        PointerPressed="RootGrid_PointerPressed"
+        PointerEntered="ToastRootBorder_PointerEntered"
+        PointerExited="ToastRootBorder_PointerExited">
+        <Grid ColumnSpacing="11" VerticalAlignment="Center">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="7" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- 7px Amber Left Accent Stripe -->
+            <!-- Compact Rounded Icon Chip -->
             <Border
+                x:Name="IconBadgeBorder"
                 Grid.Column="0"
-                Background="{ThemeResource WarningAmberBrush}" />
+                Width="28"
+                Height="28"
+                CornerRadius="8"
+                VerticalAlignment="Top"
+                Margin="0,1,0,0">
+                <TextBlock
+                    x:Name="IconGlyphText"
+                    Text="!"
+                    FontFamily="Segoe UI"
+                    FontSize="15"
+                    FontWeight="Bold"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center" />
+            </Border>
 
-            <!-- Notification Content -->
-            <Grid Grid.Column="1" Padding="20,18,22,16" RowSpacing="12">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
+            <!-- Message Stack -->
+            <StackPanel Grid.Column="1" Spacing="2">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="14" VerticalAlignment="Top">
-                    <Border
-                        Width="34"
-                        Height="34"
-                        CornerRadius="17"
-                        Background="{ThemeResource WarningBgBrush}"
-                        VerticalAlignment="Top">
-                        <TextBlock
-                            Text="!"
-                            FontSize="19"
-                            FontWeight="Bold"
-                            Foreground="{ThemeResource WarningAmberBrush}"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center" />
-                    </Border>
+                    <TextBlock
+                        x:Name="WarningTitleText"
+                        Grid.Column="0"
+                        Text="Time limit warning"
+                        FontFamily="Segoe UI"
+                        FontSize="13.5"
+                        FontWeight="SemiBold"
+                        TextTrimming="CharacterEllipsis"
+                        MaxLines="1"
+                        VerticalAlignment="Center" />
 
-                    <StackPanel Spacing="4">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <TextBlock
-                            x:Name="WarningTitleText"
-                            Text="Time limit warning"
-                            FontSize="18"
-                            FontWeight="Bold"
-                            Foreground="{ThemeResource TextPrimaryBrush}" />
-                        <TextBlock
-                            x:Name="WarningHeadlineText"
-                            Text="App will be blocked in 5 minutes."
-                            FontSize="15"
+                            x:Name="BrandCaptionText"
+                            Text="TimeFence"
+                            FontFamily="Segoe UI"
+                            FontSize="10.5"
                             FontWeight="Medium"
-                            Foreground="{ThemeResource TextSecondaryBrush}"
-                            TextWrapping="Wrap" />
+                            VerticalAlignment="Center" />
                         <TextBlock
-                            x:Name="WarningSubtitleText"
-                            Text="Save your session before the limit is reached."
-                            FontSize="12"
-                            Foreground="{ThemeResource TextMutedBrush}"
-                            TextWrapping="Wrap" />
+                            x:Name="DismissGlyphText"
+                            Text="✕"
+                            FontFamily="Segoe UI"
+                            FontSize="10.5"
+                            FontWeight="SemiBold"
+                            VerticalAlignment="Center" />
                     </StackPanel>
-                </StackPanel>
-
-                <Border Grid.Row="1" Height="1" Background="{ThemeResource BorderHairlineBrush}" />
-
-                <Grid Grid.Row="2">
-                    <TextBlock
-                        Text="TimeFence"
-                        FontSize="11"
-                        FontWeight="Medium"
-                        Foreground="{ThemeResource TextCaptionBrush}"
-                        HorizontalAlignment="Left" />
-                    <TextBlock
-                        x:Name="DismissHintText"
-                        Text="Click anywhere to dismiss"
-                        FontSize="12"
-                        FontWeight="Medium"
-                        Foreground="{ThemeResource TextMutedBrush}"
-                        HorizontalAlignment="Right" />
                 </Grid>
-            </Grid>
+
+                <TextBlock
+                    x:Name="WarningHeadlineText"
+                    Text="App will be blocked in 5 minutes."
+                    FontFamily="Segoe UI"
+                    FontSize="12.5"
+                    FontWeight="Medium"
+                    LineHeight="17"
+                    TextWrapping="Wrap" />
+
+                <TextBlock
+                    x:Name="WarningSubtitleText"
+                    Text="Save your session before the limit is reached."
+                    FontFamily="Segoe UI"
+                    FontSize="11.5"
+                    LineHeight="16"
+                    TextWrapping="Wrap" />
+            </StackPanel>
         </Grid>
     </Border>
 </Window>

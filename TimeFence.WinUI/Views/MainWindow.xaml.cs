@@ -453,6 +453,7 @@ public sealed partial class MainWindow : Window
                     AppPageKey.Scheduler => _services.GetRequiredService<SchedulerPage>(),
                     AppPageKey.Activities => _services.GetRequiredService<ActivitiesPage>(),
                     AppPageKey.Settings => _services.GetRequiredService<SettingsPage>(),
+                    AppPageKey.Faq => _services.GetRequiredService<FaqPage>(),
                     AppPageKey.About => _services.GetRequiredService<AboutPage>(),
                     _ => _services.GetRequiredService<DashboardPage>()
                 };
@@ -513,6 +514,7 @@ public sealed partial class MainWindow : Window
         Apply(AppPageKey.Scheduler, NavSchedulerButton, IndicatorScheduler, IconScheduler, LabelScheduler);
         Apply(AppPageKey.Activities, NavActivitiesButton, IndicatorActivities, IconActivities, LabelActivities);
         Apply(AppPageKey.Settings, NavSettingsButton, IndicatorSettings, IconSettings, LabelSettings);
+        Apply(AppPageKey.Faq, NavFaqButton, IndicatorFaq, IconFaq, LabelFaq);
         Apply(AppPageKey.About, NavAboutButton, IndicatorAbout, IconAbout, LabelAbout);
     }
 
@@ -619,7 +621,8 @@ public sealed partial class MainWindow : Window
                 _localization.GetClean("warning_toast_title", "Time limit warning"),
                 headline,
                 _localization.GetClean("warning_toast_subtitle", "Save your session before the limit is reached."),
-                _localization.GetClean("warning_toast_dismiss", "Click anywhere to dismiss"));
+                _localization.GetClean("warning_toast_dismiss", "Click anywhere to dismiss"),
+                _localization.GetClean("brand_name", "TimeFence"));
             toast.ShowWithoutStealingFocus();
         }
         catch (Exception ex)

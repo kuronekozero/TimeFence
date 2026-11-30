@@ -11,6 +11,7 @@ public enum AppPageKey
     Scheduler,
     Activities,
     Settings,
+    Faq,
     About
 }
 
@@ -38,6 +39,7 @@ public sealed partial class MainShellViewModel : ObservableObject
     [ObservableProperty] private string _navSchedulerLabel = "Scheduler";
     [ObservableProperty] private string _navActivitiesLabel = "Activities";
     [ObservableProperty] private string _navSettingsLabel = "Settings";
+    [ObservableProperty] private string _navFaqLabel = "FAQ";
     [ObservableProperty] private string _navAboutLabel = "About";
     [ObservableProperty] private string _protectionEyebrowLabel = "PROTECTION";
 
@@ -68,6 +70,7 @@ public sealed partial class MainShellViewModel : ObservableObject
         NavSchedulerLabel = _localization.GetClean("nav_scheduler", "Scheduler");
         NavActivitiesLabel = _localization.GetClean("nav_activities", "Activities");
         NavSettingsLabel = _localization.GetClean("nav_settings", "Settings");
+        NavFaqLabel = _localization.GetClean("nav_faq", "FAQ");
         NavAboutLabel = _localization.GetClean("nav_about", "About");
         ProtectionEyebrowLabel = _localization.GetClean("status_header", "PROTECTION");
     }

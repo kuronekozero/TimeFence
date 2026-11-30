@@ -1594,6 +1594,88 @@ describe('ruleEngine: groups, reverse mode, and selective v2 backup', async () =
       ['https://web.telegram.org/a/#612694173']
     );
   });
+
+  it('filters FAQ entries cleanly by category and search text, linkifies extension URLs, and keeps all 8 language FAQ keys synced without reverse-mode mentions', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { FAQ_ENTRIES, filterFaqEntries, splitTextWithUrls } = await import('./faq.ts');
+
+    const enJson = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'languages/en.json'), 'utf8')
+    ) as Record<string, string>;
+    const resolveEn = (k: string) => enJson[k] ?? k;
+
+    assert.equal(FAQ_ENTRIES.length, 14);
+    assert.equal(filterFaqEntries(FAQ_ENTRIES, 'all', '', resolveEn).length, 14);
+    assert.equal(filterFaqEntries(FAQ_ENTRIES, 'websites', '', resolveEn).length, 4);
+    assert.equal(filterFaqEntries(FAQ_ENTRIES, 'rules', '', resolveEn).length, 4);
+    assert.equal(filterFaqEntries(FAQ_ENTRIES, 'settings', '', resolveEn).length, 6);
+
+    const urlMatches = filterFaqEntries(FAQ_ENTRIES, 'all', 'add-url-to-window-title', resolveEn);
+    assert.equal(urlMatches.length, 1);
+    assert.equal(urlMatches[0].id, '1');
+
+    const urlSegments = splitTextWithUrls(enJson.faq_a_1);
+    const extractedUrls = urlSegments.filter((s) => s.type === 'url').map((s) => s.value);
+    assert.deepEqual(extractedUrls, [
+      'https://addons.mozilla.org/en-US/firefox/addon/add-url-to-window-title/',
+      'https://chromewebstore.google.com/detail/url-in-title/ignpacbgnbnkaiooknalneoeladjnfgb',
+    ]);
+
+    const excMatches = filterFaqEntries(FAQ_ENTRIES, 'websites', 'Exception keywords', resolveEn);
+    assert.equal(excMatches.length, 1);
+    assert.equal(excMatches[0].id, '2');
+
+    const offlineMatches = filterFaqEntries(FAQ_ENTRIES, 'settings', 'offline', resolveEn);
+    assert.equal(offlineMatches.length, 1);
+    assert.equal(offlineMatches[0].id, '8');
+
+    const watchdogMatches = filterFaqEntries(FAQ_ENTRIES, 'settings', 'Watchdog', resolveEn);
+    assert.equal(watchdogMatches.length, 1);
+    assert.equal(watchdogMatches[0].id, '10');
+
+    assert.equal(filterFaqEntries(FAQ_ENTRIES, 'rules', 'Watchdog', resolveEn).length, 0);
+
+    const uiKeys = [
+      'nav_faq',
+      'faq_page_title',
+      'faq_page_subtitle',
+      'faq_search_placeholder',
+      'faq_clear_search',
+      'faq_expand_all',
+      'faq_collapse_all',
+      'faq_cat_all',
+      'faq_cat_websites',
+      'faq_cat_rules',
+      'faq_cat_settings',
+      'faq_empty_title',
+      'faq_empty_reset',
+    ];
+    for (const lang of ['en', 'ru', 'es', 'fr', 'ge', 'pt', 'jp', 'ch']) {
+      const langData = JSON.parse(
+        fs.readFileSync(path.resolve(process.cwd(), `languages/${lang}.json`), 'utf8')
+      ) as Record<string, string>;
+      const pubData = JSON.parse(
+        fs.readFileSync(path.resolve(process.cwd(), `public/languages/${lang}.json`), 'utf8')
+      ) as Record<string, string>;
+      for (const k of uiKeys) {
+        assert.ok(langData[k]?.trim().length > 0, `Missing ${k} in ${lang}.json`);
+        assert.equal(langData[k], pubData[k]);
+      }
+      for (const entry of FAQ_ENTRIES) {
+        assert.ok(langData[entry.questionKey]?.trim().length > 0, `Missing ${entry.questionKey} in ${lang}.json`);
+        assert.ok(langData[entry.answerKey]?.trim().length > 0, `Missing ${entry.answerKey} in ${lang}.json`);
+        assert.equal(langData[entry.questionKey], pubData[entry.questionKey]);
+        assert.equal(langData[entry.answerKey], pubData[entry.answerKey]);
+        assert.equal(
+          /612694173|reverse mode|reverse matching|allow-only|emergency pause|for example|for instance|such as|chrome \/ edge/i.test(
+            `${langData[entry.questionKey]} ${langData[entry.answerKey]}`
+          ),
+          false
+        );
+      }
+    }
+  });
 });
 
 
