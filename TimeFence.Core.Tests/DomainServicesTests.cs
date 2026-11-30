@@ -1156,5 +1156,102 @@ public sealed class DomainServicesTests
         Assert.True(restoredRule!.Enabled);
         Assert.Contains("youtube.com", restoredRule.Keywords);
     }
+
+    [Fact]
+    public void DailyReset_TriggersAtConfiguredSameDayBoundary_EvenAfterMidnightResetOrRestart()
+    {
+        // 1. Fresh install at 01:00 with reset set to 04:00 -> must NOT block 04:00 reset on same day
+        var stateFresh = new PersistedAppState();
+        var settings0400 = new AppSettings { DailyResetEnabled = true, DailyResetHour = 4, DailyResetMinute = 0 };
+
+        Assert.Equal(
+            DailyResetEvaluationResult.BaselineInitialized,
+            RuleEngineService.EvaluateAndApplyDailyReset(stateFresh, settings0400, new DateTime(2026, 11, 30, 1, 0, 0)));
+
+        stateFresh.Timers["t1"] = new AppTimer { Id = "t1", AppName = "Steam.exe", LimitSeconds = 1800, UsageOffsetSeconds = 120 };
+        stateFresh.TimerUsage["t1"] = new TimerUsageState { TotalSeconds = 900, LastUpdate = new DateTimeOffset(new DateTime(2026, 11, 30, 2, 30, 0)) };
+        stateFresh.AppUsage["Steam.exe"] = new AppUsageRecord { TotalSeconds = 900, LastUsed = new DateTimeOffset(new DateTime(2026, 11, 30, 2, 30, 0)) };
+        stateFresh.ScheduleLimitUsage["s1:steam.exe"] = new TimerUsageState { TotalSeconds = 300, LastUpdate = new DateTimeOffset(new DateTime(2026, 11, 30, 2, 30, 0)) };
+        stateFresh.BlockedForToday["t1"] = "2026-11-30";
+
+        // At 03:59 -> still before 04:00 boundary -> keeps usage
+        Assert.Equal(
+            DailyResetEvaluationResult.NoAction,
+            RuleEngineService.EvaluateAndApplyDailyReset(stateFresh, settings0400, new DateTime(2026, 11, 30, 3, 59, 59)));
+        Assert.Equal(900, stateFresh.TimerUsage["t1"].TotalSeconds);
+
+        // At 04:00:00 -> resets all counters including UsageOffsetSeconds, ScheduleLimitUsage, BlockedForToday
+        Assert.Equal(
+            DailyResetEvaluationResult.ResetApplied,
+            RuleEngineService.EvaluateAndApplyDailyReset(stateFresh, settings0400, new DateTime(2026, 11, 30, 4, 0, 0)));
+        Assert.Equal(0, stateFresh.TimerUsage["t1"].TotalSeconds);
+        Assert.Equal(0, stateFresh.Timers["t1"].UsageOffsetSeconds);
+        Assert.Equal(0, stateFresh.AppUsage["Steam.exe"].TotalSeconds);
+        Assert.Empty(stateFresh.ScheduleLimitUsage);
+        Assert.Empty(stateFresh.BlockedForToday);
+
+        // 2. App already reset at 00:05; user tests changing reset time to 12:50 at 12:48 -> waits for 12:49, resets at 12:50 (and catches up on restart at 13:05)
+        var settings0000 = new AppSettings { DailyResetEnabled = true, DailyResetHour = 0, DailyResetMinute = 0 };
+        var settings1250 = new AppSettings { DailyResetEnabled = true, DailyResetHour = 12, DailyResetMinute = 50 };
+        var stateMidday = new PersistedAppState
+        {
+            LastDailyResetDate = "2026-11-30",
+            LastDailyResetAtUtc = new DateTimeOffset(new DateTime(2026, 11, 30, 0, 5, 0)).ToUniversalTime(),
+            TimerUsage = { ["t1"] = new TimerUsageState { TotalSeconds = 600, LastUpdate = new DateTimeOffset(new DateTime(2026, 11, 30, 12, 40, 0)) } }
+        };
+
+        Assert.False(RuleEngineService.AdjustDailyResetBaselineOnSettingsChanged(
+            stateMidday, settings0000, settings1250, new DateTime(2026, 11, 30, 12, 48, 0)));
+        Assert.Equal(
+            DailyResetEvaluationResult.NoAction,
+            RuleEngineService.EvaluateAndApplyDailyReset(stateMidday, settings1250, new DateTime(2026, 11, 30, 12, 49, 0)));
+        Assert.Equal(600, stateMidday.TimerUsage["t1"].TotalSeconds);
+
+        // Simulate restart missed 12:50 and reopened at 13:05 -> still resets!
+        Assert.Equal(
+            DailyResetEvaluationResult.ResetApplied,
+            RuleEngineService.EvaluateAndApplyDailyReset(stateMidday, settings1250, new DateTime(2026, 11, 30, 13, 5, 0)));
+        Assert.Equal(0, stateMidday.TimerUsage["t1"].TotalSeconds);
+
+        // 3. Legacy state migration: old version stamped LastDailyResetDate = today with null LastDailyResetAtUtc
+        var legacyStuck = new PersistedAppState
+        {
+            LastDailyResetDate = "2026-11-30",
+            LastDailyResetAtUtc = null,
+            TimerUsage = { ["t1"] = new TimerUsageState { TotalSeconds = 420 } }
+        };
+        Assert.Equal(
+            DailyResetEvaluationResult.ResetApplied,
+            RuleEngineService.EvaluateAndApplyDailyReset(legacyStuck, settings0400, new DateTime(2026, 11, 30, 13, 5, 0)));
+        Assert.Equal(0, legacyStuck.TimerUsage["t1"].TotalSeconds);
+        Assert.NotNull(legacyStuck.LastDailyResetAtUtc);
+
+        // 4. Changing 00:00 -> 04:00 in the evening (22:00) must NOT wipe tonight's timers immediately, then resets next morning at 04:00
+        var stateEvening = new PersistedAppState
+        {
+            LastDailyResetDate = "2026-11-30",
+            LastDailyResetAtUtc = new DateTimeOffset(new DateTime(2026, 11, 30, 0, 5, 0)).ToUniversalTime(),
+            TimerUsage = { ["t1"] = new TimerUsageState { TotalSeconds = 1200 } }
+        };
+        Assert.True(RuleEngineService.AdjustDailyResetBaselineOnSettingsChanged(
+            stateEvening, settings0000, settings0400, new DateTime(2026, 11, 30, 22, 0, 0)));
+        Assert.Equal(
+            DailyResetEvaluationResult.NoAction,
+            RuleEngineService.EvaluateAndApplyDailyReset(stateEvening, settings0400, new DateTime(2026, 11, 30, 22, 0, 1)));
+        Assert.Equal(1200, stateEvening.TimerUsage["t1"].TotalSeconds);
+
+        Assert.Equal(
+            DailyResetEvaluationResult.ResetApplied,
+            RuleEngineService.EvaluateAndApplyDailyReset(stateEvening, settings0400, new DateTime(2026, 12, 1, 4, 0, 0)));
+        Assert.Equal(0, stateEvening.TimerUsage["t1"].TotalSeconds);
+
+        // 5. DailyResetEnabled = false never resets
+        stateEvening.TimerUsage["t1"].TotalSeconds = 500;
+        var disabledSettings = new AppSettings { DailyResetEnabled = false, DailyResetHour = 4, DailyResetMinute = 0 };
+        Assert.Equal(
+            DailyResetEvaluationResult.NoAction,
+            RuleEngineService.EvaluateAndApplyDailyReset(stateEvening, disabledSettings, new DateTime(2026, 12, 2, 12, 0, 0)));
+        Assert.Equal(500, stateEvening.TimerUsage["t1"].TotalSeconds);
+    }
 }
 

@@ -187,4 +187,5 @@ public sealed class PersistedAppState
     public List<ScheduleBlock> Schedules { get; set; } = new();
     public Dictionary<string, DailyUsageSnapshot> DailyHistory { get; set; } = new(StringComparer.Ordinal);
     public string? LastDailyResetDate { get; set; }
+    public DateTimeOffset? LastDailyResetAtUtc { get; set; }
 }

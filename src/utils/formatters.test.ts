@@ -1203,6 +1203,143 @@ describe('ruleEngine: groups, reverse mode, and selective v2 backup', async () =
       true
     );
   });
+
+  it('triggers daily reset cleanly at same-day configured times, on restart catch-up, and after legacy date-only stamps', async () => {
+    const {
+      computeDailyResetBaselineOnSettingsChange,
+      evaluateDailyResetCheck,
+    } = await import('./ruleEngine.ts');
+
+    // 1. Fresh run at 01:00 -> daily reset configured to 04:00 -> must NOT block 04:00 reset on same day
+    const stateFresh = createFallbackInitialState();
+    stateFresh.settings.daily_reset_enabled = true;
+    stateFresh.settings.daily_reset_hour = 4;
+    stateFresh.settings.daily_reset_minute = 0;
+
+    let baseline = { lastResetAtIso: null as string | null, lastResetDate: null as string | null };
+    const t0100 = new Date('2026-11-30T01:00:00');
+    for (const u of Object.values(stateFresh.timerUsage)) {
+      u.last_update = t0100.getTime() / 1000;
+    }
+    for (const a of Object.values(stateFresh.appUsage)) {
+      a.last_used = t0100.getTime() / 1000;
+    }
+    const initEval = evaluateDailyResetCheck({
+      state: stateFresh,
+      baseline,
+      nowDate: t0100,
+    });
+    assert.equal(initEval.outcome, 'baseline_initialized');
+    baseline = initEval.nextBaseline;
+
+    // Simulate active timer usage + offset + blockedForToday
+    const firstTimerId = Object.keys(stateFresh.timers)[0];
+    stateFresh.timers[firstTimerId].usage_offset = 120;
+    stateFresh.timerUsage[firstTimerId] = { total_seconds: 900, last_update: new Date('2026-11-30T02:30:00').getTime() / 1000 };
+    stateFresh.blockedForToday[firstTimerId] = '2026-11-30';
+    stateFresh.scheduleLimitUsage = { 's1:steam.exe': { date: '2026-11-30', seconds_used: 300 } };
+
+    // At 03:59 -> before 04:00 boundary -> no reset
+    const check0359 = evaluateDailyResetCheck({
+      state: stateFresh,
+      baseline,
+      nowDate: new Date('2026-11-30T03:59:59'),
+    });
+    assert.equal(check0359.outcome, 'no_action');
+
+    // At 04:00 -> triggers full reset
+    const check0400 = evaluateDailyResetCheck({
+      state: stateFresh,
+      baseline,
+      nowDate: new Date('2026-11-30T04:00:00'),
+    });
+    assert.equal(check0400.outcome, 'reset_applied');
+    assert.ok(check0400.nextState);
+    assert.equal(check0400.nextState!.timerUsage[firstTimerId].total_seconds, 0);
+    assert.equal(check0400.nextState!.timers[firstTimerId].usage_offset, 0);
+    assert.deepEqual(check0400.nextState!.blockedForToday, {});
+    assert.deepEqual(check0400.nextState!.scheduleLimitUsage, {});
+    baseline = check0400.nextBaseline;
+
+    // 2. App already reset at 00:05; user sets reset time to 12:50 at 12:48 -> waits at 12:49, resets at 12:50 & catches up on restart at 13:05
+    const stateMidday = createFallbackInitialState();
+    stateMidday.settings.daily_reset_enabled = true;
+    stateMidday.settings.daily_reset_hour = 0;
+    stateMidday.settings.daily_reset_minute = 0;
+    let middayBaseline = {
+      lastResetAtIso: new Date('2026-11-30T00:05:00').toISOString(),
+      lastResetDate: '2026-11-30',
+    };
+    const next1250Settings = { ...stateMidday.settings, daily_reset_hour: 12, daily_reset_minute: 50 };
+    const adj1248 = computeDailyResetBaselineOnSettingsChange({
+      baseline: middayBaseline,
+      previousSettings: stateMidday.settings,
+      nextSettings: next1250Settings,
+      nowDate: new Date('2026-11-30T12:48:00'),
+    });
+    assert.equal(adj1248.adjusted, false);
+    stateMidday.settings = next1250Settings;
+
+    assert.equal(
+      evaluateDailyResetCheck({
+        state: stateMidday,
+        baseline: adj1248.nextBaseline,
+        nowDate: new Date('2026-11-30T12:49:00'),
+      }).outcome,
+      'no_action'
+    );
+
+    const catchup1305 = evaluateDailyResetCheck({
+      state: stateMidday,
+      baseline: adj1248.nextBaseline,
+      nowDate: new Date('2026-11-30T13:05:00'),
+    });
+    assert.equal(catchup1305.outcome, 'reset_applied');
+    assert.equal(catchup1305.nextState!.timerUsage[firstTimerId].total_seconds, 0);
+
+    // 3. Legacy date-only recovery ("2026-11-30" with null timestamp) catches up missed 04:00 reset
+    const legacyCatchup = evaluateDailyResetCheck({
+      state: stateFresh,
+      baseline: { lastResetAtIso: null, lastResetDate: '2026-11-30' },
+      nowDate: new Date('2026-11-30T13:05:00'),
+    });
+    assert.equal(legacyCatchup.outcome, 'reset_applied');
+
+    // 4. Changing 00:00 -> 04:00 in the evening (22:00) anchors baseline so tonight's timers aren't wiped, then resets tomorrow at 04:00
+    const eveningState = createFallbackInitialState();
+    eveningState.settings.daily_reset_enabled = true;
+    eveningState.settings.daily_reset_hour = 0;
+    eveningState.settings.daily_reset_minute = 0;
+    const eveningAdj = computeDailyResetBaselineOnSettingsChange({
+      baseline: {
+        lastResetAtIso: new Date('2026-11-30T00:05:00').toISOString(),
+        lastResetDate: '2026-11-30',
+      },
+      previousSettings: eveningState.settings,
+      nextSettings: { ...eveningState.settings, daily_reset_hour: 4, daily_reset_minute: 0 },
+      nowDate: new Date('2026-11-30T22:00:00'),
+    });
+    assert.equal(eveningAdj.adjusted, true);
+    eveningState.settings.daily_reset_hour = 4;
+    eveningState.settings.daily_reset_minute = 0;
+
+    assert.equal(
+      evaluateDailyResetCheck({
+        state: eveningState,
+        baseline: eveningAdj.nextBaseline,
+        nowDate: new Date('2026-11-30T22:00:01'),
+      }).outcome,
+      'no_action'
+    );
+    assert.equal(
+      evaluateDailyResetCheck({
+        state: eveningState,
+        baseline: eveningAdj.nextBaseline,
+        nowDate: new Date('2026-12-01T04:00:00'),
+      }).outcome,
+      'reset_applied'
+    );
+  });
 });
 
 

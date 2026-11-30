@@ -54,7 +54,9 @@ import {
   applySelectiveBackupImport,
   buildSelectiveBackupPackage,
   calculatePreviousUsageSeconds,
+  computeDailyResetBaselineOnSettingsChange,
   doesScheduleFullBlockMatchProcess,
+  evaluateDailyResetCheck,
   evaluateEnforcement,
   getTimerTargetLabel,
   hasActiveKeywordFilter,
@@ -63,9 +65,36 @@ import {
   removeGroupCleanly,
   resolveScheduleTargetRules,
   shouldIncrementTimerOnTick,
+  type DailyResetBaseline,
 } from './utils/ruleEngine';
 
 const STORAGE_KEY = 'timefence_state_v1';
+const LAST_RESET_DATE_STORAGE_KEY = 'timefence_last_reset_v1';
+const LAST_RESET_AT_STORAGE_KEY = 'timefence_last_reset_at_v1';
+
+function loadDailyResetBaseline(): DailyResetBaseline {
+  try {
+    return {
+      lastResetAtIso: localStorage.getItem(LAST_RESET_AT_STORAGE_KEY),
+      lastResetDate: localStorage.getItem(LAST_RESET_DATE_STORAGE_KEY),
+    };
+  } catch {
+    return { lastResetAtIso: null, lastResetDate: null };
+  }
+}
+
+function saveDailyResetBaseline(baseline: DailyResetBaseline) {
+  try {
+    if (baseline.lastResetAtIso) {
+      localStorage.setItem(LAST_RESET_AT_STORAGE_KEY, baseline.lastResetAtIso);
+    }
+    if (baseline.lastResetDate) {
+      localStorage.setItem(LAST_RESET_DATE_STORAGE_KEY, baseline.lastResetDate);
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 function loadLocalState(): AppStatePayload | null {
   try {
@@ -123,19 +152,7 @@ export default function App() {
   const sessionStartRef = useRef<string>(
     new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
   );
-  const lastDailyResetDateRef = useRef<string>(
-    (() => {
-      const today = getTodayIsoDate();
-      try {
-        const stored = localStorage.getItem('timefence_last_reset_v1');
-        if (stored) return stored;
-        localStorage.setItem('timefence_last_reset_v1', today);
-        return today;
-      } catch {
-        return today;
-      }
-    })()
-  );
+  const lastDailyResetBaselineRef = useRef<DailyResetBaseline>(loadDailyResetBaseline());
   const notifiedThresholdsRef = useRef<Set<string>>(new Set());
   const delayGraceUntilRef = useRef<Record<string, number>>({});
   const lastSoundPlayedMsRef = useRef<number>(0);
@@ -337,51 +354,33 @@ export default function App() {
       }
 
       // Check Daily Reset
-      if (state.settings.daily_reset_enabled) {
-        const resetTarget = new Date(nowDate);
-        resetTarget.setHours(
-          state.settings.daily_reset_hour,
-          state.settings.daily_reset_minute,
-          0,
-          0
-        );
-        const needsResetToday =
-          lastDailyResetDateRef.current < todayIso && nowDate >= resetTarget;
-        if (needsResetToday) {
-          lastDailyResetDateRef.current = todayIso;
-          try {
-            localStorage.setItem('timefence_last_reset_v1', todayIso);
-          } catch {
-            // ignore storage failure
-          }
-          notifiedThresholdsRef.current.clear();
-          delayGraceUntilRef.current = {};
-          setState((prev) => {
-            const nextAppUsage = { ...prev.appUsage };
-            for (const k of Object.keys(nextAppUsage)) {
-              nextAppUsage[k] = { ...nextAppUsage[k], total_seconds: 0 };
-            }
-            const nextTimerUsage: typeof prev.timerUsage = {};
-            const nowSec = nowMs / 1000;
-            for (const k of Object.keys(prev.timerUsage)) {
-              nextTimerUsage[k] = { total_seconds: 0, last_update: nowSec };
-            }
-            const nextTimers = { ...prev.timers };
-            for (const k of Object.keys(nextTimers)) {
-              nextTimers[k] = { ...nextTimers[k], usage_offset: 0 };
-            }
-            return {
-              ...prev,
-              appUsage: nextAppUsage,
-              timerUsage: nextTimerUsage,
-              timers: nextTimers,
-              blockedForToday: {},
-              scheduleLimitUsage: {},
-            };
+      const resetCheck = evaluateDailyResetCheck({
+        state,
+        baseline: lastDailyResetBaselineRef.current,
+        nowDate,
+      });
+      if (resetCheck.outcome === 'baseline_initialized') {
+        lastDailyResetBaselineRef.current = resetCheck.nextBaseline;
+        saveDailyResetBaseline(resetCheck.nextBaseline);
+      } else if (resetCheck.outcome === 'reset_applied' && resetCheck.nextState) {
+        lastDailyResetBaselineRef.current = resetCheck.nextBaseline;
+        saveDailyResetBaseline(resetCheck.nextBaseline);
+        notifiedThresholdsRef.current.clear();
+        delayGraceUntilRef.current = {};
+        const resetAtNow = resetCheck.nextState;
+        setState((prev) => {
+          const resetNow = evaluateDailyResetCheck({
+            state: prev,
+            baseline: {
+              lastResetAtIso: null,
+              lastResetDate: '1970-01-01',
+            },
+            nowDate,
           });
-          appendActivityLog('Daily usage timers reset automatically.', 'system');
-          return;
-        }
+          return resetNow.nextState || resetAtNow;
+        });
+        appendActivityLog('Daily usage timers reset automatically.', 'system');
+        return;
       }
 
       const runningApps = Object.keys(simulatedProcesses);
@@ -1576,14 +1575,35 @@ export default function App() {
     importMode: BackupImportMode
   ) => {
     if (!backupModalState.inspection) return;
-    setState((prev) =>
-      applySelectiveBackupImport(
-        prev,
-        backupModalState.inspection!.packageData,
-        selection,
-        importMode
-      )
+    const pkgData = backupModalState.inspection.packageData;
+    const nowDate = new Date();
+    const importedState = applySelectiveBackupImport(
+      state,
+      pkgData,
+      selection,
+      importMode
     );
+    const baselineAdjustment = computeDailyResetBaselineOnSettingsChange({
+      baseline: lastDailyResetBaselineRef.current,
+      previousSettings: state.settings,
+      nextSettings: importedState.settings,
+      nowDate,
+    });
+    const resetCheck = evaluateDailyResetCheck({
+      state: importedState,
+      baseline: baselineAdjustment.nextBaseline,
+      nowDate,
+    });
+    lastDailyResetBaselineRef.current = resetCheck.nextBaseline;
+    saveDailyResetBaseline(resetCheck.nextBaseline);
+    if (resetCheck.outcome === 'reset_applied') {
+      notifiedThresholdsRef.current.clear();
+      delayGraceUntilRef.current = {};
+    }
+    setState(resetCheck.nextState || importedState);
+    if (resetCheck.outcome === 'reset_applied') {
+      appendActivityLog('Daily usage timers reset automatically.', 'system');
+    }
     appendActivityLog(
       `Imported TimeFence configuration backup (${importMode}).`,
       'settings'
@@ -1795,10 +1815,49 @@ export default function App() {
           <SettingsView
             settings={state.settings}
             onSaveSettings={(newSettings: Partial<AppSettings>) => {
-              setState((prev) => ({
-                ...prev,
-                settings: { ...prev.settings, ...newSettings },
-              }));
+              const nowDate = new Date();
+              const mergedSettings = { ...state.settings, ...newSettings };
+              const baselineAdjustment = computeDailyResetBaselineOnSettingsChange({
+                baseline: lastDailyResetBaselineRef.current,
+                previousSettings: state.settings,
+                nextSettings: mergedSettings,
+                nowDate,
+              });
+              const resetCheck = evaluateDailyResetCheck({
+                state: { ...state, settings: mergedSettings },
+                baseline: baselineAdjustment.nextBaseline,
+                nowDate,
+              });
+              lastDailyResetBaselineRef.current = resetCheck.nextBaseline;
+              saveDailyResetBaseline(resetCheck.nextBaseline);
+
+              if (resetCheck.outcome === 'reset_applied') {
+                notifiedThresholdsRef.current.clear();
+                delayGraceUntilRef.current = {};
+              }
+
+              setState((prev) => {
+                const updatedPrev: AppStatePayload = {
+                  ...prev,
+                  settings: { ...prev.settings, ...newSettings },
+                };
+                if (resetCheck.outcome === 'reset_applied') {
+                  const reevaluated = evaluateDailyResetCheck({
+                    state: updatedPrev,
+                    baseline: {
+                      lastResetAtIso: null,
+                      lastResetDate: '1970-01-01',
+                    },
+                    nowDate,
+                  });
+                  return reevaluated.nextState || updatedPrev;
+                }
+                return updatedPrev;
+              });
+
+              if (resetCheck.outcome === 'reset_applied') {
+                appendActivityLog('Daily usage timers reset automatically.', 'system');
+              }
               appendActivityLog('Application settings updated.', 'settings');
             }}
             onToggleDarkMode={(enabled) => {

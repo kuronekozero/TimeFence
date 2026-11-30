@@ -362,7 +362,8 @@ public sealed class ConfigBackupService
             BackgroundConfigsByTimer = currentState.BackgroundConfigsByTimer.ToDictionary(k => k.Key, k => new BackgroundDetectionConfig { Enabled = k.Value.Enabled }),
             Schedules = currentState.Schedules.Select(CloneSchedule).ToList(),
             DailyHistory = currentState.DailyHistory.ToDictionary(k => k.Key, k => CloneSnapshot(k.Value), StringComparer.Ordinal),
-            LastDailyResetDate = currentState.LastDailyResetDate ?? DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd")
+            LastDailyResetDate = currentState.LastDailyResetDate,
+            LastDailyResetAtUtc = currentState.LastDailyResetAtUtc
         };
 
         // Ensure referenced groups exist if user selects timers or schedules that rely on groups present in the backup

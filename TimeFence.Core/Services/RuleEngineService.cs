@@ -1,3 +1,4 @@
+using System.Globalization;
 using TimeFence.Core.Models;
 
 namespace TimeFence.Core.Services;
@@ -14,6 +15,13 @@ public sealed record ActiveWindowSnapshotLite(
 public sealed record EnforcementDecision(
     HashSet<string> CloseWholeProcessApps,
     Dictionary<string, HashSet<nint>> CloseSpecificWindowsByApp);
+
+public enum DailyResetEvaluationResult
+{
+    NoAction,
+    BaselineInitialized,
+    ResetApplied
+}
 
 public sealed class RuleEngineService
 {
@@ -488,5 +496,217 @@ public sealed class RuleEngineService
         }
 
         return true;
+    }
+
+    public static DateTime GetMostRecentScheduledResetBoundary(
+        DateTime localNow,
+        int resetHour,
+        int resetMinute)
+    {
+        var resetTime = new TimeOnly(
+            Math.Clamp(resetHour, 0, 23),
+            Math.Clamp(resetMinute, 0, 59));
+        var todayBoundary = DateOnly.FromDateTime(localNow).ToDateTime(resetTime);
+        return localNow >= todayBoundary
+            ? todayBoundary
+            : DateOnly.FromDateTime(localNow).AddDays(-1).ToDateTime(resetTime);
+    }
+
+    public static bool AdjustDailyResetBaselineOnSettingsChanged(
+        PersistedAppState state,
+        AppSettings previous,
+        AppSettings updated,
+        DateTime localNow)
+    {
+        if (!updated.DailyResetEnabled)
+        {
+            return false;
+        }
+
+        var scheduleChanged =
+            !previous.DailyResetEnabled ||
+            previous.DailyResetHour != updated.DailyResetHour ||
+            previous.DailyResetMinute != updated.DailyResetMinute;
+
+        if (!scheduleChanged)
+        {
+            return false;
+        }
+
+        var today = DateOnly.FromDateTime(localNow);
+        var resetTime = new TimeOnly(
+            Math.Clamp(updated.DailyResetHour, 0, 23),
+            Math.Clamp(updated.DailyResetMinute, 0, 59));
+        var todayBoundary = today.ToDateTime(resetTime);
+
+        if (localNow >= todayBoundary.AddMinutes(1))
+        {
+            state.LastDailyResetAtUtc = ToLocalDateTimeOffset(localNow).ToUniversalTime();
+            state.LastDailyResetDate = today.ToString("yyyy-MM-dd");
+            return true;
+        }
+
+        return false;
+    }
+
+    public static DailyResetEvaluationResult EvaluateAndApplyDailyReset(
+        PersistedAppState state,
+        AppSettings settings,
+        DateTime localNow)
+    {
+        if (!settings.DailyResetEnabled)
+        {
+            return DailyResetEvaluationResult.NoAction;
+        }
+
+        var today = DateOnly.FromDateTime(localNow);
+        var todayStr = today.ToString("yyyy-MM-dd");
+        var localNowOffset = ToLocalDateTimeOffset(localNow);
+        var localNowUtc = localNowOffset.ToUniversalTime();
+        var mostRecentBoundaryLocal = GetMostRecentScheduledResetBoundary(
+            localNow,
+            settings.DailyResetHour,
+            settings.DailyResetMinute);
+        var mostRecentBoundaryUtc = ToLocalDateTimeOffset(mostRecentBoundaryLocal).ToUniversalTime();
+
+        DateTimeOffset effectiveLastResetUtc;
+        var migratedLegacy = false;
+
+        if (state.LastDailyResetAtUtc is { } storedAtUtc)
+        {
+            effectiveLastResetUtc = storedAtUtc.ToUniversalTime();
+        }
+        else if (!string.IsNullOrWhiteSpace(state.LastDailyResetDate) &&
+                 DateOnly.TryParseExact(
+                     state.LastDailyResetDate.Trim(),
+                     "yyyy-MM-dd",
+                     CultureInfo.InvariantCulture,
+                     DateTimeStyles.None,
+                     out var legacyDate))
+        {
+            migratedLegacy = true;
+            if (legacyDate >= today)
+            {
+                // Older builds stored only LastDailyResetDate = today on startup/midnight,
+                // which blocked same-day reset times like 04:00 or 12:50. Anchor legacy
+                // same-day stamps to 00:00 local time so missed/upcoming reset times trigger.
+                effectiveLastResetUtc = ToLocalDateTimeOffset(today.ToDateTime(TimeOnly.MinValue)).ToUniversalTime();
+            }
+            else
+            {
+                var resetTime = new TimeOnly(
+                    Math.Clamp(settings.DailyResetHour, 0, 23),
+                    Math.Clamp(settings.DailyResetMinute, 0, 59));
+                effectiveLastResetUtc = ToLocalDateTimeOffset(legacyDate.ToDateTime(resetTime)).ToUniversalTime();
+            }
+        }
+        else
+        {
+            if (HasUsageFromBeforeBoundary(state, today, mostRecentBoundaryUtc))
+            {
+                effectiveLastResetUtc = DateTimeOffset.MinValue;
+            }
+            else
+            {
+                state.LastDailyResetAtUtc = localNowUtc;
+                state.LastDailyResetDate = todayStr;
+                return DailyResetEvaluationResult.BaselineInitialized;
+            }
+        }
+
+        if (effectiveLastResetUtc < mostRecentBoundaryUtc)
+        {
+            foreach (var usage in state.TimerUsage.Values)
+            {
+                usage.TotalSeconds = 0;
+                usage.LastUpdate = localNowUtc;
+            }
+
+            foreach (var timer in state.Timers.Values)
+            {
+                timer.UsageOffsetSeconds = 0;
+            }
+
+            foreach (var appRec in state.AppUsage.Values)
+            {
+                appRec.TotalSeconds = 0;
+            }
+
+            state.ScheduleLimitUsage.Clear();
+            state.BlockedForToday.Clear();
+            state.LastDailyResetAtUtc = localNowUtc;
+            state.LastDailyResetDate = todayStr;
+            return DailyResetEvaluationResult.ResetApplied;
+        }
+
+        if (migratedLegacy && state.LastDailyResetAtUtc is null)
+        {
+            state.LastDailyResetAtUtc = effectiveLastResetUtc;
+        }
+
+        return DailyResetEvaluationResult.NoAction;
+    }
+
+    private static bool HasUsageFromBeforeBoundary(
+        PersistedAppState state,
+        DateOnly today,
+        DateTimeOffset boundaryUtc)
+    {
+        if (state.TimerUsage.Values.Any(u => u.TotalSeconds > 0 && u.LastUpdate.ToUniversalTime() < boundaryUtc))
+        {
+            return true;
+        }
+
+        if (state.ScheduleLimitUsage.Values.Any(u => u.TotalSeconds > 0 && u.LastUpdate.ToUniversalTime() < boundaryUtc))
+        {
+            return true;
+        }
+
+        if (state.AppUsage.Values.Any(u => u.TotalSeconds > 0 && u.LastUsed.ToUniversalTime() < boundaryUtc))
+        {
+            return true;
+        }
+
+        foreach (var blockValue in state.BlockedForToday.Values)
+        {
+            if (string.IsNullOrWhiteSpace(blockValue)) continue;
+
+            if (DateOnly.TryParseExact(
+                    blockValue.Trim(),
+                    "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out var blockDate))
+            {
+                if (blockDate < today)
+                {
+                    return true;
+                }
+                continue;
+            }
+
+            if (DateTimeOffset.TryParse(
+                    blockValue.Trim(),
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeLocal,
+                    out var blockDto) &&
+                blockDto.ToUniversalTime() < boundaryUtc)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static DateTimeOffset ToLocalDateTimeOffset(DateTime localTime)
+    {
+        if (localTime.Kind == DateTimeKind.Utc)
+        {
+            return new DateTimeOffset(localTime, TimeSpan.Zero).ToLocalTime();
+        }
+
+        var unspecified = DateTime.SpecifyKind(localTime, DateTimeKind.Unspecified);
+        return new DateTimeOffset(unspecified, TimeZoneInfo.Local.GetUtcOffset(unspecified));
     }
 }

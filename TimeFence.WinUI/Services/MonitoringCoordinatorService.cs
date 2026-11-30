@@ -44,7 +44,6 @@ public sealed class MonitoringCoordinatorService : IDisposable
     private PeriodicTimer? _monitorTimer;
     private CancellationTokenSource? _cts;
     private MediaPlayer? _soundPlayer;
-    private DateOnly _lastDailyResetDate;
     private DateTimeOffset _lastPersistUtc = DateTimeOffset.UtcNow;
     private DateTimeOffset _lastSoundPlayedUtc = DateTimeOffset.MinValue;
     private DateTimeOffset _lastLoopErrorLogUtc = DateTimeOffset.MinValue;
@@ -105,19 +104,19 @@ public sealed class MonitoringCoordinatorService : IDisposable
         Settings = _cryptoSettings.LoadSettings();
         _delayManager.Configure(Settings.DelayEnabled, Settings.DelayDurationSeconds);
 
-        var today = DateOnly.FromDateTime(DateTime.Now);
-        if (!string.IsNullOrWhiteSpace(State.LastDailyResetDate) &&
-            DateOnly.TryParse(State.LastDailyResetDate, out var parsedResetDate))
+        var initOutcome = RuleEngineService.EvaluateAndApplyDailyReset(State, Settings, DateTime.Now);
+        if (initOutcome == DailyResetEvaluationResult.ResetApplied)
         {
-            _lastDailyResetDate = parsedResetDate;
+            _delayManager.ClearAll();
+            _notificationTracker.ResetAll();
+            _lastScheduleLogUtc.Clear();
+            _stateRepository.SaveState(State);
+            AppendLog("Daily usage counters reset", ActivityStatusKind.System);
         }
-        else
+        else if (initOutcome == DailyResetEvaluationResult.BaselineInitialized)
         {
-            _lastDailyResetDate = today;
-            State.LastDailyResetDate = today.ToString("yyyy-MM-dd");
+            _stateRepository.SaveState(State);
         }
-
-        CheckDailyReset(DateTime.Now);
     }
 
     public void InitializeAndStart(DispatcherQueue dispatcherQueue)
@@ -150,15 +149,29 @@ public sealed class MonitoringCoordinatorService : IDisposable
     {
         var watchdogAttempted = false;
         var watchdogConnected = false;
+        var didReset = false;
 
         lock (_stateLock)
         {
+            var previousSettings = Settings;
             var previousWatchdog = Settings.WatchdogEnabled;
             Settings = updated;
             _cryptoSettings.SaveSettings(Settings);
             _delayManager.Configure(Settings.DelayEnabled, Settings.DelayDurationSeconds);
             _startupRegistry.SetEnabled(Settings.StartWithWindows);
             _themeService.SetDarkMode(Settings.DarkModeEnabled);
+
+            var now = DateTime.Now;
+            var baselineAdjusted = RuleEngineService.AdjustDailyResetBaselineOnSettingsChanged(
+                State,
+                previousSettings,
+                Settings,
+                now);
+            didReset = ApplyDailyResetIfDueLocked(now, forceSaveOnBaselineInit: false);
+            if (baselineAdjusted && !didReset)
+            {
+                _stateRepository.SaveState(State);
+            }
 
             if (Settings.WatchdogEnabled && (!previousWatchdog || !_watchdogClient.IsRunning))
             {
@@ -169,6 +182,11 @@ public sealed class MonitoringCoordinatorService : IDisposable
             {
                 _watchdogClient.StopCleanly();
             }
+        }
+
+        if (didReset)
+        {
+            AppendLog("Daily usage counters reset", ActivityStatusKind.System);
         }
 
         if (watchdogAttempted)
@@ -241,8 +259,10 @@ public sealed class MonitoringCoordinatorService : IDisposable
             return false;
         }
 
+        var didResetOnImport = false;
         lock (_stateLock)
         {
+            var previousSettings = Settings;
             var (nextSettings, nextState) = _backupService.ApplyImport(Settings, State, package, selection, mode);
             Settings = nextSettings;
             State = nextState;
@@ -250,7 +270,17 @@ public sealed class MonitoringCoordinatorService : IDisposable
             _delayManager.ClearAll();
             _delayManager.Configure(Settings.DelayEnabled, Settings.DelayDurationSeconds);
             _notificationTracker.ResetAll();
+            _lastScheduleLogUtc.Clear();
             _startupRegistry.SetEnabled(Settings.StartWithWindows);
+
+            var now = DateTime.Now;
+            RuleEngineService.AdjustDailyResetBaselineOnSettingsChanged(
+                State,
+                previousSettings,
+                Settings,
+                now);
+            didResetOnImport = RuleEngineService.EvaluateAndApplyDailyReset(State, Settings, now) ==
+                               DailyResetEvaluationResult.ResetApplied;
 
             if (Settings.WatchdogEnabled && !_watchdogClient.IsRunning)
             {
@@ -267,6 +297,10 @@ public sealed class MonitoringCoordinatorService : IDisposable
 
         _localization.SetLanguage(Settings.Language);
         _themeService.SetDarkMode(Settings.DarkModeEnabled);
+        if (didResetOnImport)
+        {
+            AppendLog("Daily usage counters reset", ActivityStatusKind.System);
+        }
         AppendLog("Configuration imported from backup", ActivityStatusKind.Settings);
         RaiseStateUpdated();
         return true;
@@ -1267,42 +1301,36 @@ public sealed class MonitoringCoordinatorService : IDisposable
 
     private void CheckDailyReset(DateTime localNow)
     {
-        if (!Settings.DailyResetEnabled) return;
-
-        var today = DateOnly.FromDateTime(localNow);
-        if (today <= _lastDailyResetDate) return;
-
-        var resetTimeToday = new TimeOnly(
-            Math.Clamp(Settings.DailyResetHour, 0, 23),
-            Math.Clamp(Settings.DailyResetMinute, 0, 59));
-
-        var missedFullDay = _lastDailyResetDate < today.AddDays(-1);
-        if (missedFullDay || TimeOnly.FromDateTime(localNow) >= resetTimeToday)
+        bool didReset;
+        lock (_stateLock)
         {
-            lock (_stateLock)
-            {
-                foreach (var key in State.TimerUsage.Keys.ToList())
-                {
-                    State.TimerUsage[key].TotalSeconds = 0;
-                    State.TimerUsage[key].LastUpdate = DateTimeOffset.UtcNow;
-                }
+            didReset = ApplyDailyResetIfDueLocked(localNow, forceSaveOnBaselineInit: false);
+        }
 
-                foreach (var key in State.AppUsage.Keys.ToList())
-                {
-                    State.AppUsage[key].TotalSeconds = 0;
-                }
-
-                State.ScheduleLimitUsage.Clear();
-                State.BlockedForToday.Clear();
-                _delayManager.ClearAll();
-                _notificationTracker.ResetAll();
-                _lastDailyResetDate = today;
-                State.LastDailyResetDate = today.ToString("yyyy-MM-dd");
-                _stateRepository.SaveState(State);
-            }
-
+        if (didReset)
+        {
             AppendLog("Daily usage counters reset", ActivityStatusKind.System);
         }
+    }
+
+    private bool ApplyDailyResetIfDueLocked(DateTime localNow, bool forceSaveOnBaselineInit)
+    {
+        var outcome = RuleEngineService.EvaluateAndApplyDailyReset(State, Settings, localNow);
+        if (outcome == DailyResetEvaluationResult.ResetApplied)
+        {
+            _delayManager.ClearAll();
+            _notificationTracker.ResetAll();
+            _lastScheduleLogUtc.Clear();
+            _stateRepository.SaveState(State);
+            return true;
+        }
+
+        if (outcome == DailyResetEvaluationResult.BaselineInitialized && forceSaveOnBaselineInit)
+        {
+            _stateRepository.SaveState(State);
+        }
+
+        return false;
     }
 
     private void TriggerWarningFeedback(TimeLimitWarningArgs args)

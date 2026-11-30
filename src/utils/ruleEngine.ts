@@ -1149,3 +1149,217 @@ export function applySelectiveBackupImport(
 
   return next;
 }
+
+export interface DailyResetBaseline {
+  lastResetAtIso: string | null;
+  lastResetDate: string | null;
+}
+
+export type DailyResetEvaluationOutcome =
+  | 'no_action'
+  | 'baseline_initialized'
+  | 'reset_applied';
+
+export function getMostRecentDailyResetBoundary(
+  localNow: Date,
+  resetHour: number,
+  resetMinute: number
+): Date {
+  const clampedH = Math.max(0, Math.min(23, Math.floor(Number.isFinite(resetHour) ? resetHour : 0)));
+  const clampedM = Math.max(0, Math.min(59, Math.floor(Number.isFinite(resetMinute) ? resetMinute : 0)));
+  const todayBoundary = new Date(localNow);
+  todayBoundary.setHours(clampedH, clampedM, 0, 0);
+  if (localNow.getTime() >= todayBoundary.getTime()) {
+    return todayBoundary;
+  }
+  const yesterdayBoundary = new Date(todayBoundary);
+  yesterdayBoundary.setDate(yesterdayBoundary.getDate() - 1);
+  return yesterdayBoundary;
+}
+
+export function applyDailyResetToState(
+  state: AppStatePayload,
+  nowDate: Date
+): AppStatePayload {
+  const nowSec = nowDate.getTime() / 1000;
+  const nextAppUsage = { ...state.appUsage };
+  for (const k of Object.keys(nextAppUsage)) {
+    nextAppUsage[k] = { ...nextAppUsage[k], total_seconds: 0 };
+  }
+
+  const nextTimerUsage: typeof state.timerUsage = {};
+  for (const k of Object.keys(state.timerUsage)) {
+    nextTimerUsage[k] = { total_seconds: 0, last_update: nowSec };
+  }
+
+  const nextTimers = { ...state.timers };
+  for (const k of Object.keys(nextTimers)) {
+    nextTimers[k] = { ...nextTimers[k], usage_offset: 0 };
+  }
+
+  return {
+    ...state,
+    appUsage: nextAppUsage,
+    timerUsage: nextTimerUsage,
+    timers: nextTimers,
+    blockedForToday: {},
+    scheduleLimitUsage: {},
+  };
+}
+
+function hasUsageFromBeforeBoundary(
+  state: AppStatePayload,
+  todayIso: string,
+  boundaryMs: number
+): boolean {
+  for (const usage of Object.values(state.timerUsage || {})) {
+    if ((usage?.total_seconds || 0) > 0 && (usage.last_update || 0) * 1000 < boundaryMs) {
+      return true;
+    }
+  }
+  for (const appRec of Object.values(state.appUsage || {})) {
+    if ((appRec?.total_seconds || 0) > 0 && (appRec.last_used || 0) * 1000 < boundaryMs) {
+      return true;
+    }
+  }
+  for (const schedUsage of Object.values(state.scheduleLimitUsage || {})) {
+    if ((schedUsage?.seconds_used || 0) > 0 && schedUsage.date && schedUsage.date < todayIso) {
+      return true;
+    }
+  }
+  for (const blockDate of Object.values(state.blockedForToday || {})) {
+    if (blockDate && blockDate < todayIso) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function computeDailyResetBaselineOnSettingsChange(params: {
+  baseline: DailyResetBaseline;
+  previousSettings: AppStatePayload['settings'];
+  nextSettings: AppStatePayload['settings'];
+  nowDate: Date;
+}): { adjusted: boolean; nextBaseline: DailyResetBaseline } {
+  const { baseline, previousSettings, nextSettings, nowDate } = params;
+  if (!nextSettings.daily_reset_enabled) {
+    return { adjusted: false, nextBaseline: baseline };
+  }
+
+  const scheduleChanged =
+    !previousSettings.daily_reset_enabled ||
+    previousSettings.daily_reset_hour !== nextSettings.daily_reset_hour ||
+    previousSettings.daily_reset_minute !== nextSettings.daily_reset_minute;
+
+  if (!scheduleChanged) {
+    return { adjusted: false, nextBaseline: baseline };
+  }
+
+  const clampedH = Math.max(0, Math.min(23, Math.floor(nextSettings.daily_reset_hour || 0)));
+  const clampedM = Math.max(0, Math.min(59, Math.floor(nextSettings.daily_reset_minute || 0)));
+  const todayBoundaryPlusOneMin = new Date(nowDate);
+  todayBoundaryPlusOneMin.setHours(clampedH, clampedM, 0, 0);
+  todayBoundaryPlusOneMin.setMinutes(todayBoundaryPlusOneMin.getMinutes() + 1);
+
+  if (nowDate.getTime() >= todayBoundaryPlusOneMin.getTime()) {
+    return {
+      adjusted: true,
+      nextBaseline: {
+        lastResetAtIso: nowDate.toISOString(),
+        lastResetDate: formatIsoDate(nowDate),
+      },
+    };
+  }
+
+  return { adjusted: false, nextBaseline: baseline };
+}
+
+export function evaluateDailyResetCheck(params: {
+  state: AppStatePayload;
+  baseline: DailyResetBaseline;
+  nowDate: Date;
+}): {
+  outcome: DailyResetEvaluationOutcome;
+  nextBaseline: DailyResetBaseline;
+  nextState?: AppStatePayload;
+} {
+  const { state, baseline, nowDate } = params;
+  if (!state.settings.daily_reset_enabled) {
+    return { outcome: 'no_action', nextBaseline: baseline };
+  }
+
+  const todayIso = formatIsoDate(nowDate);
+  const mostRecentBoundary = getMostRecentDailyResetBoundary(
+    nowDate,
+    state.settings.daily_reset_hour,
+    state.settings.daily_reset_minute
+  );
+  const boundaryMs = mostRecentBoundary.getTime();
+
+  let effectiveLastResetMs: number | null = null;
+  let migratedLegacy = false;
+
+  if (baseline.lastResetAtIso) {
+    const parsedMs = Date.parse(baseline.lastResetAtIso);
+    if (!Number.isNaN(parsedMs)) {
+      effectiveLastResetMs = parsedMs;
+    }
+  }
+
+  if (
+    effectiveLastResetMs === null &&
+    baseline.lastResetDate &&
+    /^\d{4}-\d{2}-\d{2}$/.test(baseline.lastResetDate.trim())
+  ) {
+    migratedLegacy = true;
+    const [yStr, mStr, dStr] = baseline.lastResetDate.trim().split('-');
+    const y = Number(yStr);
+    const m = Number(mStr);
+    const d = Number(dStr);
+
+    if (baseline.lastResetDate.trim() >= todayIso) {
+      effectiveLastResetMs = new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+    } else {
+      const clampedH = Math.max(0, Math.min(23, Math.floor(state.settings.daily_reset_hour || 0)));
+      const clampedM = Math.max(0, Math.min(59, Math.floor(state.settings.daily_reset_minute || 0)));
+      effectiveLastResetMs = new Date(y, m - 1, d, clampedH, clampedM, 0, 0).getTime();
+    }
+  }
+
+  if (effectiveLastResetMs === null) {
+    if (hasUsageFromBeforeBoundary(state, todayIso, boundaryMs)) {
+      effectiveLastResetMs = 0;
+    } else {
+      return {
+        outcome: 'baseline_initialized',
+        nextBaseline: {
+          lastResetAtIso: nowDate.toISOString(),
+          lastResetDate: todayIso,
+        },
+      };
+    }
+  }
+
+  if (effectiveLastResetMs < boundaryMs) {
+    return {
+      outcome: 'reset_applied',
+      nextBaseline: {
+        lastResetAtIso: nowDate.toISOString(),
+        lastResetDate: todayIso,
+      },
+      nextState: applyDailyResetToState(state, nowDate),
+    };
+  }
+
+  if (migratedLegacy && !baseline.lastResetAtIso) {
+    return {
+      outcome: 'baseline_initialized',
+      nextBaseline: {
+        lastResetAtIso: new Date(effectiveLastResetMs).toISOString(),
+        lastResetDate: baseline.lastResetDate || todayIso,
+      },
+    };
+  }
+
+  return { outcome: 'no_action', nextBaseline: baseline };
+}
