@@ -247,8 +247,7 @@ public sealed class RuleEngineService
             todayAppSeconds = Math.Max(0, appRec.TotalSeconds);
         }
 
-        var hasActiveKeywords = keywordRule is { Enabled: true } &&
-                                keywordRule.Keywords.Any(k => !string.IsNullOrWhiteSpace(k));
+        var hasActiveKeywords = ScheduleEvaluatorService.HasActiveKeywords(keywordRule);
         if (!hasActiveKeywords)
         {
             return todayAppSeconds;
@@ -266,7 +265,14 @@ public sealed class RuleEngineService
             ReverseMatching = false,
             CaseSensitive = keywordRule!.CaseSensitive,
             BlockMode = keywordRule.BlockMode,
-            Keywords = keywordRule.Keywords
+            Keywords = keywordRule.ReverseMatching
+                ? (keywordRule.Keywords ?? new List<string>())
+                    .Concat(keywordRule.ExcludeKeywords ?? new List<string>())
+                    .ToList()
+                : (keywordRule.Keywords ?? new List<string>()),
+            ExcludeKeywords = keywordRule.ReverseMatching
+                ? new List<string>()
+                : (keywordRule.ExcludeKeywords ?? new List<string>())
         };
 
         double matchingSiteSeconds = 0;

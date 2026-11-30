@@ -1253,5 +1253,187 @@ public sealed class DomainServicesTests
             RuleEngineService.EvaluateAndApplyDailyReset(stateEvening, disabledSettings, new DateTime(2026, 12, 2, 12, 0, 0)));
         Assert.Equal(500, stateEvening.TimerUsage["t1"].TotalSeconds);
     }
+
+    [Fact]
+    public void ExcludeKeywords_IgnoresAllowedUrlsWithoutTriggeringOnUnrelatedSites_AndPersistsAcrossRulesAndBackup()
+    {
+        var matcher = new KeywordMatcherService();
+        var evaluator = new ScheduleEvaluatorService();
+        var engine = new RuleEngineService(matcher, evaluator);
+        var backup = new ConfigBackupService();
+
+        // Exact user scenario: include "web.telegram.org", exclude specific chat URL "https://web.telegram.org/a/#612694173"
+        var tgIncludeWithChatException = new KeywordRuleConfig
+        {
+            Enabled = true,
+            ReverseMatching = false,
+            CaseSensitive = false,
+            BlockMode = KeywordBlockMode.KeywordOnly,
+            Keywords = new List<string> { "web.telegram.org" },
+            ExcludeKeywords = new List<string> { "https://web.telegram.org/a/#612694173" }
+        };
+
+        // 1. Allowed Telegram chat -> must NOT track and must NOT block
+        const string allowedTitle = "Telegram - https://web.telegram.org/a/#612694173 - Microsoft Edge";
+        Assert.False(matcher.ShouldTrackTimer(tgIncludeWithChatException, allowedTitle));
+        Assert.False(matcher.ShouldBlockApplicationNow(tgIncludeWithChatException, allowedTitle));
+
+        // 2. Other Telegram chat -> MUST track and block
+        const string otherChatTitle = "Telegram - https://web.telegram.org/a/#999888777 - Microsoft Edge";
+        Assert.True(matcher.ShouldTrackTimer(tgIncludeWithChatException, otherChatTitle));
+        Assert.True(matcher.ShouldBlockApplicationNow(tgIncludeWithChatException, otherChatTitle));
+
+        // 3. Unrelated website (GitHub, YouTube) -> must NOT track and must NOT block
+        const string githubTitle = "GitHub - https://github.com/user/repo - Microsoft Edge";
+        Assert.False(matcher.ShouldTrackTimer(tgIncludeWithChatException, githubTitle));
+        Assert.False(matcher.ShouldBlockApplicationNow(tgIncludeWithChatException, githubTitle));
+
+        // 4. Background tab isolation: allowed chat open + GitHub open -> false; allowed chat + other Telegram chat open -> true
+        var timer = new AppTimer { Id = "t-tg-exc", AppName = "msedge.exe", LimitSeconds = 600 };
+        var bgOn = new BackgroundDetectionConfig { Enabled = true };
+        var fgGithubAllowedTabs = new ActiveWindowSnapshotLite(
+            "msedge.exe",
+            101,
+            githubTitle,
+            1001,
+            "https://github.com/user/repo",
+            new[] { "https://web.telegram.org/a/#612694173", "https://github.com/user/repo" });
+        Assert.False(engine.ShouldIncrementTimerOnTick(
+            timer, null, tgIncludeWithChatException, bgOn, fgGithubAllowedTabs, new[] { fgGithubAllowedTabs }, false, new HashSet<string>()));
+
+        var fgGithubOtherTgTab = new ActiveWindowSnapshotLite(
+            "msedge.exe",
+            101,
+            githubTitle,
+            1001,
+            "https://github.com/user/repo",
+            new[] { "https://web.telegram.org/a/#612694173", "https://web.telegram.org/a/#999888777" });
+        Assert.True(engine.ShouldIncrementTimerOnTick(
+            timer, null, tgIncludeWithChatException, bgOn, fgGithubOtherTgTab, new[] { fgGithubOtherTgTab }, false, new HashSet<string>()));
+
+        // 5. Exclude-only rule (empty Keywords, non-empty ExcludeKeywords) -> tracks/blocks everything except excluded keyword
+        var excludeOnlyRule = new KeywordRuleConfig
+        {
+            Enabled = true,
+            ReverseMatching = false,
+            BlockMode = KeywordBlockMode.KeywordOnly,
+            Keywords = new List<string>(),
+            ExcludeKeywords = new List<string> { "https://web.telegram.org/a/#612694173" }
+        };
+        Assert.True(ScheduleEvaluatorService.HasActiveKeywords(excludeOnlyRule));
+        Assert.False(matcher.ShouldTrackTimer(excludeOnlyRule, allowedTitle));
+        Assert.True(matcher.ShouldTrackTimer(excludeOnlyRule, otherChatTitle));
+        Assert.True(matcher.ShouldTrackTimer(excludeOnlyRule, githubTitle));
+
+        // 6. Include previous usage skips excluded URLs and counts only non-excluded matching Telegram sites
+        var today = new DateOnly(2026, 11, 30);
+        var prevState = new PersistedAppState
+        {
+            DailyHistory =
+            {
+                ["2026-11-30"] = new DailyUsageSnapshot
+                {
+                    Date = "2026-11-30",
+                    Apps =
+                    {
+                        ["msedge.exe"] = new AppDailyStat { App = "msedge.exe", Seconds = 2400 }
+                    },
+                    Websites =
+                    {
+                        ["msedge.exe|tg-allowed"] = new WebsiteDailyStat
+                        {
+                            Browser = "msedge.exe",
+                            Site = "web.telegram.org",
+                            LastTitle = allowedTitle,
+                            Seconds = 900
+                        },
+                        ["msedge.exe|tg-other"] = new WebsiteDailyStat
+                        {
+                            Browser = "msedge.exe",
+                            Site = "web.telegram.org",
+                            LastTitle = otherChatTitle,
+                            Seconds = 420
+                        },
+                        ["msedge.exe|github.com"] = new WebsiteDailyStat
+                        {
+                            Browser = "msedge.exe",
+                            Site = "github.com",
+                            LastTitle = githubTitle,
+                            Seconds = 1080
+                        }
+                    }
+                }
+            }
+        };
+        Assert.Equal(
+            420,
+            engine.CalculatePreviousUsageSeconds(
+                prevState,
+                today,
+                TimerTargetType.Application,
+                "msedge.exe",
+                null,
+                tgIncludeWithChatException));
+
+        // 7. Schedule evaluation respects ExcludeKeywords on per-app schedule rules
+        var sched = new ScheduleBlock
+        {
+            Id = "sched-exc",
+            AppNames = new List<string> { "msedge.exe" },
+            AppKeywordRules = new Dictionary<string, KeywordRuleConfig>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["msedge.exe"] = tgIncludeWithChatException
+            },
+            Date = today,
+            StartTime = new TimeOnly(9, 0),
+            EndTime = new TimeOnly(18, 0),
+            RuleMode = ScheduleRuleMode.FullBlock
+        };
+        var schedState = new PersistedAppState { Schedules = { sched } };
+        var duringSched = new DateTime(2026, 11, 30, 12, 0, 0);
+
+        var allowedWin = new ActiveWindowSnapshotLite("msedge.exe", 10, allowedTitle, 201);
+        var dAllowed = engine.EvaluateEnforcement(schedState, duringSched, new[] { allowedWin }, new HashSet<string>());
+        Assert.False(dAllowed.CloseSpecificWindowsByApp.ContainsKey("msedge.exe"));
+        Assert.DoesNotContain("msedge.exe", dAllowed.CloseWholeProcessApps);
+
+        var otherTgWin = new ActiveWindowSnapshotLite("msedge.exe", 10, otherChatTitle, 202);
+        var dOtherTg = engine.EvaluateEnforcement(schedState, duringSched, new[] { otherTgWin }, new HashSet<string>());
+        Assert.True(dOtherTg.CloseSpecificWindowsByApp.TryGetValue("msedge.exe", out var closedHandles));
+        Assert.Contains((nint)202, closedHandles);
+
+        // 8. Backup export/import preserves ExcludeKeywords in timers, groups, and schedules
+        var exportState = new PersistedAppState
+        {
+            Timers = { [timer.Id] = timer },
+            KeywordConfigs =
+            {
+                Timers = { [timer.Id] = tgIncludeWithChatException }
+            },
+            Groups =
+            {
+                ["grp-1"] = new AppGroup
+                {
+                    Id = "grp-1",
+                    Name = "Browsers",
+                    AppNames = new List<string> { "msedge.exe" },
+                    MemberKeywordRules = new Dictionary<string, KeywordRuleConfig>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["msedge.exe"] = tgIncludeWithChatException
+                    }
+                }
+            },
+            Schedules = { sched }
+        };
+        var json = backup.ExportJson(new AppSettings(), exportState, BackupSelection.All);
+        Assert.True(backup.TryInspectJson(json, out var inspection, out var err));
+        Assert.Null(err);
+        Assert.NotNull(inspection);
+        var (_, restored) = backup.ApplyImport(new AppSettings(), new PersistedAppState(), inspection!.Package, BackupSelection.All, BackupImportMode.Replace);
+        Assert.Contains("https://web.telegram.org/a/#612694173", restored.KeywordConfigs.Timers[timer.Id].ExcludeKeywords);
+        Assert.Contains("https://web.telegram.org/a/#612694173", restored.Groups["grp-1"].MemberKeywordRules["msedge.exe"].ExcludeKeywords);
+        Assert.Contains("https://web.telegram.org/a/#612694173", restored.Schedules[0].AppKeywordRules["msedge.exe"].ExcludeKeywords);
+    }
 }
+
 

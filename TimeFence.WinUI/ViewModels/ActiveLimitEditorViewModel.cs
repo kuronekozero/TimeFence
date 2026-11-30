@@ -64,6 +64,7 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
     [ObservableProperty] private bool _blockEntireApp = true;
     [ObservableProperty] private bool _backgroundDetectionEnabled;
     [ObservableProperty] private string _keywordInput = string.Empty;
+    [ObservableProperty] private string _excludeKeywordInput = string.Empty;
     [ObservableProperty] private string? _duplicateNotice;
     [ObservableProperty] private string? _validationError;
 
@@ -90,6 +91,11 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
     [ObservableProperty] private string _reverseMatchingText = "Reverse matching (allow only listed keywords)";
     [ObservableProperty] private string _keywordPlaceholderText = "Add keyword or domain…";
     [ObservableProperty] private string _addKeywordButtonText = "Add";
+    [ObservableProperty] private string _excludeLabelText = "Exception keywords (always ignore)";
+    [ObservableProperty] private string _excludePlaceholderText = "Add excluded keyword or URL…";
+    [ObservableProperty] private string _addExcludeButtonText = "Add exception";
+    [ObservableProperty] private string _excludeHintText = "Never count time or block when an exception matches (e.g., include \"web.telegram.org\" and exclude a specific chat URL).";
+    [ObservableProperty] private string _excludeTooltipText = "Any window, tab, or URL matching an exception keyword is always ignored—it will never count toward the timer or be blocked, even if it also matches your main keywords.";
     [ObservableProperty] private string _backgroundDetectText = "Enable background activity detection";
     [ObservableProperty] private string _caseSensitiveText = "Case-sensitive matching";
     [ObservableProperty] private string _blockEntireAppText = "Block the entire application";
@@ -107,6 +113,7 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
     public ObservableCollection<string> AvailableApps { get; } = new();
     public ObservableCollection<GroupChoiceItem> AvailableGroups { get; } = new();
     public ObservableCollection<string> Keywords { get; } = new();
+    public ObservableCollection<string> ExcludeKeywords { get; } = new();
     public ObservableCollection<string> ScheduleModeOptions { get; } = new();
     public ObservableCollection<DayToggleViewModel> ActiveWeekDays { get; } = new()
     {
@@ -179,7 +186,7 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
                     "Filtering is disabled. Timer runs whenever this target is focused.");
             }
 
-            if (EnableKeywordFiltering && Keywords.Count == 0)
+            if (EnableKeywordFiltering && Keywords.Count == 0 && ExcludeKeywords.Count == 0)
             {
                 return BackgroundDetectionEnabled
                     ? _localization.GetClean("background_detection_preview_enabled", "No keywords configured · Timer counts in background")
@@ -194,12 +201,17 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
                 var blockText = BlockEntireApp
                     ? _localization.GetClean("keyword_preview_blocks_entire_app", "blocks entire app")
                     : _localization.GetClean("keyword_preview_blocks_keywords_only", "blocks only matching windows");
-                return _localization.FormatClean(
+                var basePreview = _localization.FormatClean(
                     "keyword_preview_active",
                     "Timer runs when {keyword_count} keyword(s) are detected ({case_text}). When timer expires, {block_text}.",
                     ("keyword_count", Keywords.Count),
                     ("case_text", caseText),
                     ("block_text", blockText));
+                if (ExcludeKeywords.Count > 0)
+                {
+                    basePreview = $"{basePreview} ({ExcludeKeywords.Count} exception(s) always ignored)";
+                }
+                return basePreview;
             }
 
             return _localization.GetClean("background_detection_preview_enabled", "Background activity detection is enabled.");
@@ -270,6 +282,11 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
         ReverseMatchingText = _localization.GetClean("keyword_modal_reverse", "Reverse matching (allow only listed keywords)");
         KeywordPlaceholderText = _localization.GetClean("keyword_modal_placeholder", "Add a keyword…");
         AddKeywordButtonText = _localization.GetClean("keyword_modal_add", "Add keyword");
+        ExcludeLabelText = _localization.GetClean("keyword_modal_exclude_label", "Exception keywords (always ignore)");
+        ExcludePlaceholderText = _localization.GetClean("keyword_modal_exclude_placeholder", "Add excluded keyword or URL…");
+        AddExcludeButtonText = _localization.GetClean("keyword_modal_exclude_add", "Add exception");
+        ExcludeHintText = _localization.GetClean("keyword_modal_exclude_hint", "Never count time or block when an exception matches (e.g., include \"web.telegram.org\" and exclude a specific chat URL).");
+        ExcludeTooltipText = _localization.GetClean("tooltip_rule_exclude_keywords", "Any window, tab, or URL matching an exception keyword is always ignored—it will never count toward the timer or be blocked, even if it also matches your main keywords.");
         BackgroundDetectText = _localization.GetClean("keyword_modal_bg_detect", "Enable background activity detection");
         CaseSensitiveText = _localization.GetClean("keyword_modal_case_sensitive", "Case-sensitive matching");
         BlockEntireAppText = _localization.GetClean("keyword_modal_block_all", "Block the entire application");
@@ -322,6 +339,7 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
         ValidationError = null;
         DuplicateNotice = null;
         KeywordInput = string.Empty;
+        ExcludeKeywordInput = string.Empty;
         IncludePreviousUsage = includePreviousUsageDefault;
 
         LoadCollections(apps, groups, preselectedApp);
@@ -352,6 +370,7 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
             BlockEntireApp = false; // KeywordOnly so browser stays usable for other sites
             BackgroundDetectionEnabled = false;
             Keywords.Clear();
+            ExcludeKeywords.Clear();
             Keywords.Add(cleanSite);
             if (baseName.Length >= 3 && !string.Equals(baseName, cleanSite, StringComparison.OrdinalIgnoreCase))
             {
@@ -369,6 +388,7 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
             BlockEntireApp = true;
             BackgroundDetectionEnabled = false;
             Keywords.Clear();
+            ExcludeKeywords.Clear();
         }
 
         ScheduleModeIndex = 0;
@@ -399,6 +419,7 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
         ValidationError = null;
         DuplicateNotice = null;
         KeywordInput = string.Empty;
+        ExcludeKeywordInput = string.Empty;
         IncludePreviousUsage = false;
 
         LoadCollections(apps, groups, timer.TargetType == TimerTargetType.App ? timer.AppName : null);
@@ -455,6 +476,15 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
             foreach (var kw in kwRule.Keywords)
             {
                 if (!string.IsNullOrWhiteSpace(kw)) Keywords.Add(kw);
+            }
+        }
+
+        ExcludeKeywords.Clear();
+        if (kwRule?.ExcludeKeywords is not null)
+        {
+            foreach (var kw in kwRule.ExcludeKeywords)
+            {
+                if (!string.IsNullOrWhiteSpace(kw)) ExcludeKeywords.Add(kw);
             }
         }
 
@@ -519,7 +549,8 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
         var trimmed = KeywordInput.Trim();
         if (string.IsNullOrEmpty(trimmed)) return;
 
-        if (Keywords.Any(k => string.Equals(k, trimmed, StringComparison.OrdinalIgnoreCase)))
+        var comparison = CaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        if (Keywords.Any(k => string.Equals(k, trimmed, comparison)))
         {
             DuplicateNotice = _localization.FormatClean(
                 "keyword_dialog_duplicate_keyword_message",
@@ -530,6 +561,7 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
 
         Keywords.Add(trimmed);
         KeywordInput = string.Empty;
+        EnableKeywordFiltering = true;
         OnPropertyChanged(nameof(PreviewText));
     }
 
@@ -537,6 +569,37 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
     public void RemoveKeyword(string keyword)
     {
         Keywords.Remove(keyword);
+        DuplicateNotice = null;
+        OnPropertyChanged(nameof(PreviewText));
+    }
+
+    [RelayCommand]
+    public void AddExcludeKeyword()
+    {
+        DuplicateNotice = null;
+        var trimmed = ExcludeKeywordInput.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return;
+
+        var comparison = CaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        if (ExcludeKeywords.Any(k => string.Equals(k, trimmed, comparison)))
+        {
+            DuplicateNotice = _localization.FormatClean(
+                "keyword_dialog_duplicate_keyword_message",
+                "The keyword '{keyword}' is already in the list.",
+                ("keyword", trimmed));
+            return;
+        }
+
+        ExcludeKeywords.Add(trimmed);
+        ExcludeKeywordInput = string.Empty;
+        EnableKeywordFiltering = true;
+        OnPropertyChanged(nameof(PreviewText));
+    }
+
+    [RelayCommand]
+    public void RemoveExcludeKeyword(string keyword)
+    {
+        ExcludeKeywords.Remove(keyword);
         DuplicateNotice = null;
         OnPropertyChanged(nameof(PreviewText));
     }
@@ -643,7 +706,8 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
                 ReverseMatching = false,
                 CaseSensitive = false,
                 BlockMode = KeywordBlockMode.FullApp,
-                Keywords = new List<string>()
+                Keywords = new List<string>(),
+                ExcludeKeywords = new List<string>()
             }
             : new KeywordRuleConfig
             {
@@ -651,7 +715,8 @@ public sealed partial class ActiveLimitEditorViewModel : ObservableObject
                 ReverseMatching = ReverseMatching,
                 CaseSensitive = CaseSensitive,
                 BlockMode = BlockEntireApp ? KeywordBlockMode.FullApp : KeywordBlockMode.KeywordOnly,
-                Keywords = Keywords.ToList()
+                Keywords = Keywords.ToList(),
+                ExcludeKeywords = ExcludeKeywords.ToList()
             };
 
         request = new ActiveLimitSaveRequest(

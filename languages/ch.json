@@ -695,5 +695,10 @@
   "bug_report_email_opened_msg": "已打开邮件草稿！请从文件资源管理器中将选中的 {file} 拖入附件后发送。",
   "bug_report_mailapp_fallback_msg": "未检测到默认桌面邮件客户端。已在资源管理器中选中 {file} 并复制正文，可尝试“在 Gmail 中打开”或手动添加附件。",
   "bug_report_browser_error_msg": "无法自动打开 Gmail。请从资源管理器附上 {file} 并发送至 {email}（正文已复制）。",
-  "bug_report_build_error": "无法创建错误报告压缩包，请手动打开日志文件夹查看。"
+  "bug_report_build_error": "无法创建错误报告压缩包，请手动打开日志文件夹查看。",
+  "keyword_modal_exclude_label": "例外关键词（始终忽略）",
+  "keyword_modal_exclude_placeholder": "添加排除的关键词或 URL…",
+  "keyword_modal_exclude_add": "添加例外",
+  "keyword_modal_exclude_hint": "匹配例外时不计时也不拦截（例如：包含 \"web.telegram.org\"，并排除特定聊天 URL）。",
+  "tooltip_rule_exclude_keywords": "任何匹配例外关键词的窗口、标签页或 URL 都会被始终忽略——即使同时也匹配主关键词，也不会计入计时器或触发拦截。"
 }

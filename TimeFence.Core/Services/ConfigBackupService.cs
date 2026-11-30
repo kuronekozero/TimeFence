@@ -211,6 +211,11 @@ public sealed class ConfigBackupService
                                 .Where(k => !string.IsNullOrWhiteSpace(k))
                                 .Select(k => k.Trim())
                                 .Distinct(StringComparer.OrdinalIgnoreCase)
+                                .ToList(),
+                            ExcludeKeywords = (rule.ExcludeKeywords ?? new List<string>())
+                                .Where(k => !string.IsNullOrWhiteSpace(k))
+                                .Select(k => k.Trim())
+                                .Distinct(StringComparer.OrdinalIgnoreCase)
                                 .ToList()
                         };
                     }
@@ -258,6 +263,11 @@ public sealed class ConfigBackupService
                     .Select(k => k.Trim())
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList();
+                kw.ExcludeKeywords = (kw.ExcludeKeywords ?? new List<string>())
+                    .Where(k => !string.IsNullOrWhiteSpace(k))
+                    .Select(k => k.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
             }
 
             var validSchedules = new List<ScheduleBlock>();
@@ -291,6 +301,11 @@ public sealed class ConfigBackupService
                             CaseSensitive = rule.CaseSensitive,
                             BlockMode = rule.BlockMode,
                             Keywords = (rule.Keywords ?? new List<string>())
+                                .Where(k => !string.IsNullOrWhiteSpace(k))
+                                .Select(k => k.Trim())
+                                .Distinct(StringComparer.OrdinalIgnoreCase)
+                                .ToList(),
+                            ExcludeKeywords = (rule.ExcludeKeywords ?? new List<string>())
                                 .Where(k => !string.IsNullOrWhiteSpace(k))
                                 .Select(k => k.Trim())
                                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -612,7 +627,8 @@ public sealed class ConfigBackupService
         ReverseMatching = k.ReverseMatching,
         CaseSensitive = k.CaseSensitive,
         BlockMode = k.BlockMode,
-        Keywords = new List<string>(k.Keywords ?? new List<string>())
+        Keywords = new List<string>(k.Keywords ?? new List<string>()),
+        ExcludeKeywords = new List<string>(k.ExcludeKeywords ?? new List<string>())
     };
 
     private static ScheduleBlock CloneSchedule(ScheduleBlock s) => new()

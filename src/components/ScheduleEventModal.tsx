@@ -58,6 +58,7 @@ const DAY_KEYS = [
 const DEFAULT_APP_RULE: KeywordConfig = {
   enabled: false,
   keywords: [],
+  exclude_keywords: [],
   case_sensitive: false,
   block_mode: 'full_app',
   reverse_keywords: false,
@@ -73,13 +74,14 @@ function findAppRule(
       return {
         enabled: Boolean(rule.enabled),
         keywords: [...(rule.keywords || [])],
+        exclude_keywords: [...(rule.exclude_keywords || [])],
         case_sensitive: Boolean(rule.case_sensitive),
         block_mode: rule.block_mode || 'full_app',
         reverse_keywords: Boolean(rule.reverse_keywords),
       };
     }
   }
-  return { ...DEFAULT_APP_RULE, keywords: [] };
+  return { ...DEFAULT_APP_RULE, keywords: [], exclude_keywords: [] };
 }
 
 export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
@@ -102,6 +104,9 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
   >({});
   const [expandedApp, setExpandedApp] = useState<string | null>(null);
   const [keywordInputs, setKeywordInputs] = useState<Record<string, string>>({});
+  const [excludeKeywordInputs, setExcludeKeywordInputs] = useState<
+    Record<string, string>
+  >({});
   const [duplicateNotices, setDuplicateNotices] = useState<Record<string, string>>(
     {}
   );
@@ -142,6 +147,7 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
     setCustomExe('');
     setExpandedApp(null);
     setKeywordInputs({});
+    setExcludeKeywordInputs({});
     setDuplicateNotices({});
 
     if (existingSchedule) {
@@ -153,7 +159,11 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
       const initialRules: Record<string, KeywordConfig> = {};
       for (const app of initialApps) {
         const rule = findAppRule(existingSchedule.app_keyword_rules || {}, app);
-        if (rule.enabled || rule.keywords.length > 0) {
+        if (
+          rule.enabled ||
+          rule.keywords.length > 0 ||
+          (rule.exclude_keywords?.length || 0) > 0
+        ) {
           initialRules[app] = rule;
         }
       }
@@ -287,6 +297,38 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
     setKeywordInputs((prev) => ({ ...prev, [appName]: '' }));
   };
 
+  const handleAddAppExcludeKeyword = (appName: string) => {
+    const raw = (excludeKeywordInputs[appName] || '').trim();
+    setDuplicateNotices((prev) => {
+      const next = { ...prev };
+      delete next[appName];
+      return next;
+    });
+    if (!raw) return;
+
+    const rule = findAppRule(appKeywordRules, appName);
+    const existingExcludes = rule.exclude_keywords || [];
+    const duplicate = existingExcludes.some((k) =>
+      rule.case_sensitive ? k === raw : k.toLowerCase() === raw.toLowerCase()
+    );
+    if (duplicate) {
+      setDuplicateNotices((prev) => ({
+        ...prev,
+        [appName]: tClean('keyword_dialog_duplicate_keyword_message', {
+          keyword: raw,
+        }),
+      }));
+      return;
+    }
+
+    updateAppRule(appName, (cur) => ({
+      ...cur,
+      enabled: true,
+      exclude_keywords: [...(cur.exclude_keywords || []), raw],
+    }));
+    setExcludeKeywordInputs((prev) => ({ ...prev, [appName]: '' }));
+  };
+
   const handleBrowseFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -394,7 +436,11 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
     const cleanedRules: Record<string, KeywordConfig> = {};
     for (const app of validApps) {
       const rule = findAppRule(appKeywordRules, app);
-      if (rule.enabled || rule.keywords.length > 0) {
+      if (
+        rule.enabled ||
+        rule.keywords.length > 0 ||
+        (rule.exclude_keywords?.length || 0) > 0
+      ) {
         cleanedRules[app] = rule;
       }
     }
@@ -541,7 +587,7 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
 
                 {/* Selected Apps with Expandable Keyword Filtering */}
                 {selectedApps.length > 0 && (
-                  <div className="space-y-2 max-h-[260px] overflow-y-auto pr-0.5 pt-0.5">
+                  <div className="space-y-2 max-h-[420px] overflow-y-auto pr-0.5 pt-0.5">
                     {selectedApps.map((appName) => {
                       const rule = findAppRule(appKeywordRules, appName);
                       const isExpanded =
@@ -550,6 +596,10 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                       const activeKwCount =
                         rule.enabled && rule.keywords.length > 0
                           ? rule.keywords.length
+                          : 0;
+                      const activeExcCount =
+                        rule.enabled && (rule.exclude_keywords?.length || 0) > 0
+                          ? rule.exclude_keywords!.length
                           : 0;
                       const dupNotice = duplicateNotices[appName];
 
@@ -563,11 +613,18 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                               <span className="text-[13px] font-semibold text-[#182230] dark:text-[#F1F5F9] truncate">
                                 {appName}
                               </span>
-                              {activeKwCount > 0 && (
+                              {(activeKwCount > 0 || activeExcCount > 0) && (
                                 <span className="px-2 py-0.5 rounded-full bg-[#ECFDF3] dark:bg-[#064E3B] text-[#16865C] dark:text-[#34D399] text-[11px] font-semibold shrink-0">
-                                  {tClean('group_member_rule_summary', {
-                                    count: activeKwCount,
-                                  })}
+                                  {[
+                                    activeKwCount > 0
+                                      ? tClean('group_member_rule_summary', {
+                                          count: activeKwCount,
+                                        })
+                                      : '',
+                                    activeExcCount > 0 ? `${activeExcCount} exc` : '',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
                                 </span>
                               )}
                             </div>
@@ -682,6 +739,73 @@ export const ScheduleEventModal: React.FC<ScheduleEventModalProps> = ({
                                   ))}
                                 </div>
                               )}
+
+                              {/* Exception Keywords (Always Ignore) */}
+                              <div className="space-y-1.5 pt-1 border-t border-[#E4E7EC] dark:border-[#334155]">
+                                <div
+                                  className="text-[11px] font-semibold text-[#344054] dark:text-[#CBD5E1]"
+                                  title={tClean('tooltip_rule_exclude_keywords')}
+                                >
+                                  {tClean('keyword_modal_exclude_label')}
+                                </div>
+                                <div className="flex gap-2">
+                                  <input
+                                    type="text"
+                                    aria-label={`${appName} exception keyword input`}
+                                    value={excludeKeywordInputs[appName] || ''}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setExcludeKeywordInputs((prev) => ({
+                                        ...prev,
+                                        [appName]: val,
+                                      }));
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        handleAddAppExcludeKeyword(appName);
+                                      }
+                                    }}
+                                    placeholder={tClean('keyword_modal_exclude_placeholder')}
+                                    className="flex-1 h-8 px-2.5 rounded-[7px] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] text-[12px] text-[#182230] dark:text-[#F1F5F9] focus:outline-none focus:border-[#2563EB]"
+                                  />
+                                  <button
+                                    type="button"
+                                    aria-label={`Add exception keyword for ${appName}`}
+                                    onClick={() => handleAddAppExcludeKeyword(appName)}
+                                    className="px-3 h-8 rounded-[7px] bg-white dark:bg-[#1E293B] border border-[#BFD3FF] dark:border-[#3B82F6]/50 hover:bg-[#EFF6FF] dark:hover:bg-[#1E3A8A]/40 text-[#2563EB] dark:text-[#93C5FD] text-[12px] font-semibold shrink-0 cursor-pointer"
+                                  >
+                                    {tClean('keyword_modal_exclude_add')}
+                                  </button>
+                                </div>
+                                {(rule.exclude_keywords?.length || 0) > 0 && (
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {(rule.exclude_keywords || []).map((kw, idx) => (
+                                      <span
+                                        key={`exc-${kw}-${idx}`}
+                                        className="inline-flex items-center gap-1.5 px-2.5 h-6 rounded-full bg-[#FFFAEB] dark:bg-[#451A03]/70 border border-[#F59E0B]/60 dark:border-[#D97706] text-[11px] font-medium text-[#B45309] dark:text-[#FDE68A]"
+                                      >
+                                        <span>{kw}</span>
+                                        <button
+                                          type="button"
+                                          aria-label={`Remove excluded keyword ${kw} from ${appName}`}
+                                          onClick={() =>
+                                            updateAppRule(appName, (cur) => ({
+                                              ...cur,
+                                              exclude_keywords: (
+                                                cur.exclude_keywords || []
+                                              ).filter((_, i) => i !== idx),
+                                            }))
+                                          }
+                                          className="text-[#B45309] dark:text-[#FDE68A] hover:text-[#D92D20] cursor-pointer"
+                                        >
+                                          ×
+                                        </button>
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
 
                               <div className="flex flex-wrap items-center gap-4 text-[11px]">
                                 <label className="inline-flex items-center gap-1.5 cursor-pointer">

@@ -695,5 +695,10 @@
   "bug_report_email_opened_msg": "Rascunho aberto! Anexe o arquivo destacado ({file}) do Explorador e envie.",
   "bug_report_mailapp_fallback_msg": "Nenhum app de e-mail padrão encontrado. {file} foi destacado no Explorador e o texto foi copiado. Tente 'Abrir no Gmail'.",
   "bug_report_browser_error_msg": "Não foi possível abrir o Gmail automaticamente. Anexe {file} do Explorador e envie para {email} (texto copiado).",
-  "bug_report_build_error": "Não foi possível criar o pacote de erro. Verifique a pasta de logs manualmente."
+  "bug_report_build_error": "Não foi possível criar o pacote de erro. Verifique a pasta de logs manualmente.",
+  "keyword_modal_exclude_label": "Palavras-chave de exceção (sempre ignorar)",
+  "keyword_modal_exclude_placeholder": "Adicionar palavra-chave ou URL excluída…",
+  "keyword_modal_exclude_add": "Adicionar exceção",
+  "keyword_modal_exclude_hint": "Nunca contar tempo nem bloquear quando uma exceção corresponder (ex.: incluir \"web.telegram.org\" e excluir a URL de um chat específico).",
+  "tooltip_rule_exclude_keywords": "Qualquer janela, aba ou URL que corresponda a uma exceção é sempre ignorada: nunca conta no timer nem é bloqueada, mesmo que corresponda às palavras-chave principais."
 }

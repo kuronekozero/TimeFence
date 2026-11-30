@@ -67,8 +67,8 @@ public sealed partial class ScheduleEvaluatorService
 
     public static bool HasActiveKeywords(KeywordRuleConfig? rule) =>
         rule is { Enabled: true } &&
-        rule.Keywords is not null &&
-        rule.Keywords.Any(k => !string.IsNullOrWhiteSpace(k));
+        ((rule.Keywords is not null && rule.Keywords.Any(k => !string.IsNullOrWhiteSpace(k))) ||
+         (rule.ExcludeKeywords is not null && rule.ExcludeKeywords.Any(k => !string.IsNullOrWhiteSpace(k))));
 
     public IReadOnlyList<ScheduleBlock> CreateRecurringBlocks(
         IEnumerable<string> appNames,
@@ -140,6 +140,11 @@ public sealed partial class ScheduleEvaluatorService
                 CaseSensitive = rule.CaseSensitive,
                 BlockMode = rule.BlockMode,
                 Keywords = (rule.Keywords ?? new List<string>())
+                    .Where(k => !string.IsNullOrWhiteSpace(k))
+                    .Select(k => k.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList(),
+                ExcludeKeywords = (rule.ExcludeKeywords ?? new List<string>())
                     .Where(k => !string.IsNullOrWhiteSpace(k))
                     .Select(k => k.Trim())
                     .Distinct(StringComparer.OrdinalIgnoreCase)

@@ -120,6 +120,31 @@ public sealed partial class ScheduleEditorDialog : ContentDialog
         }
     }
 
+    private void AppExcludeKeywordBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter && sender is TextBox { Tag: ScheduleAppItemViewModel item })
+        {
+            item.AddExcludeKeyword(item.ExcludeKeywordInput);
+            e.Handled = true;
+        }
+    }
+
+    private void AddAppExcludeKeywordButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: ScheduleAppItemViewModel item })
+        {
+            item.AddExcludeKeyword(item.ExcludeKeywordInput);
+        }
+    }
+
+    private void RemoveAppExcludeKeywordChip_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: ScheduleKeywordChipViewModel chip })
+        {
+            chip.Owner.RemoveExcludeKeyword(chip);
+        }
+    }
+
     private void RemoveGroupChip_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button btn && btn.Tag is string groupId)

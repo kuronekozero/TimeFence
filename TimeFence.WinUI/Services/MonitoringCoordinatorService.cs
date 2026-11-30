@@ -341,7 +341,8 @@ public sealed class MonitoringCoordinatorService : IDisposable
                             ReverseMatching = k.Value.ReverseMatching,
                             CaseSensitive = k.Value.CaseSensitive,
                             BlockMode = k.Value.BlockMode,
-                            Keywords = new List<string>(k.Value.Keywords ?? new List<string>())
+                            Keywords = new List<string>(k.Value.Keywords ?? new List<string>()),
+                            ExcludeKeywords = new List<string>(k.Value.ExcludeKeywords ?? new List<string>())
                         },
                         StringComparer.OrdinalIgnoreCase),
                     ColorHex = g.ColorHex,
@@ -382,6 +383,11 @@ public sealed class MonitoringCoordinatorService : IDisposable
                     CaseSensitive = rule.CaseSensitive,
                     BlockMode = rule.BlockMode,
                     Keywords = (rule.Keywords ?? new List<string>())
+                        .Where(k => !string.IsNullOrWhiteSpace(k))
+                        .Select(k => k.Trim())
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList(),
+                    ExcludeKeywords = (rule.ExcludeKeywords ?? new List<string>())
                         .Where(k => !string.IsNullOrWhiteSpace(k))
                         .Select(k => k.Trim())
                         .Distinct(StringComparer.OrdinalIgnoreCase)

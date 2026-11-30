@@ -695,5 +695,10 @@
   "bug_report_email_opened_msg": "Brouillon ouvert ! Joignez le fichier sélectionné ({file}) depuis l'Explorateur puis envoyez.",
   "bug_report_mailapp_fallback_msg": "Aucune messagerie par défaut détectée. {file} est sélectionné dans l'Explorateur et le texte est copié. Essayez « Ouvrir dans Gmail ».",
   "bug_report_browser_error_msg": "Impossible d'ouvrir Gmail automatiquement. Joignez {file} depuis l'Explorateur et envoyez à {email} (texte copié).",
-  "bug_report_build_error": "Impossible de créer l'archive du rapport. Veuillez vérifier le dossier des journaux manuellement."
+  "bug_report_build_error": "Impossible de créer l'archive du rapport. Veuillez vérifier le dossier des journaux manuellement.",
+  "keyword_modal_exclude_label": "Mots-clés d’exception (toujours ignorer)",
+  "keyword_modal_exclude_placeholder": "Ajouter un mot-clé ou une URL exclue…",
+  "keyword_modal_exclude_add": "Ajouter exception",
+  "keyword_modal_exclude_hint": "Ne jamais compter le temps ni bloquer lorsqu’une exception correspond (ex. : inclure \"web.telegram.org\" et exclure l’URL d’un chat précis).",
+  "tooltip_rule_exclude_keywords": "Toute fenêtre, onglet ou URL correspondant à une exception est toujours ignoré : le minuteur ne tourne pas et l’application n’est pas bloquée, même si un mot-clé principal correspond."
 }

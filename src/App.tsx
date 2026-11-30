@@ -849,6 +849,7 @@ export default function App() {
         ? {
             enabled: false,
             keywords: [],
+            exclude_keywords: [],
             case_sensitive: false,
             block_mode: 'full_app',
             reverse_keywords: false,
@@ -1050,6 +1051,7 @@ export default function App() {
       reverseMode: false,
       keywordConfig: {
         keywords: [],
+        exclude_keywords: [],
         case_sensitive: false,
         block_mode: 'full_app',
         enabled: false,
@@ -1152,10 +1154,18 @@ export default function App() {
         const match = Object.entries(payload.memberRules).find(
           ([k]) => normalizeAppKey(k) === norm
         )?.[1];
-        if (match && (match.enabled || (match.keywords && match.keywords.length > 0))) {
+        if (
+          match &&
+          (match.enabled ||
+            (match.keywords && match.keywords.length > 0) ||
+            (match.exclude_keywords && match.exclude_keywords.length > 0))
+        ) {
           cleanedMemberRules[appName] = {
             enabled: Boolean(match.enabled),
             keywords: (match.keywords || [])
+              .map((k) => k.trim())
+              .filter(Boolean),
+            exclude_keywords: (match.exclude_keywords || [])
               .map((k) => k.trim())
               .filter(Boolean),
             case_sensitive: Boolean(match.case_sensitive),
@@ -1287,11 +1297,19 @@ export default function App() {
         const match = Object.entries(payload.appKeywordRules).find(
           ([k]) => normalizeAppKey(k) === norm
         )?.[1];
-        if (match && (match.enabled || (match.keywords && match.keywords.length > 0))) {
+        if (
+          match &&
+          (match.enabled ||
+            (match.keywords && match.keywords.length > 0) ||
+            (match.exclude_keywords && match.exclude_keywords.length > 0))
+        ) {
           result[appName] = {
             enabled: Boolean(match.enabled),
             keywords: Array.from(
               new Set((match.keywords || []).map((k) => k.trim()).filter(Boolean))
+            ),
+            exclude_keywords: Array.from(
+              new Set((match.exclude_keywords || []).map((k) => k.trim()).filter(Boolean))
             ),
             case_sensitive: Boolean(match.case_sensitive),
             block_mode: match.block_mode || 'full_app',

@@ -36,6 +36,7 @@ public sealed partial class ScheduleAppItemViewModel : ObservableObject
     public string AppName { get; }
     public string BlockModeGroupName { get; }
     public ObservableCollection<ScheduleKeywordChipViewModel> Keywords { get; } = new();
+    public ObservableCollection<ScheduleKeywordChipViewModel> ExcludeKeywords { get; } = new();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasActiveKeywordRule))]
@@ -51,12 +52,17 @@ public sealed partial class ScheduleAppItemViewModel : ObservableObject
 
     [ObservableProperty] private bool _isExpanded;
     [ObservableProperty] private string _keywordInput = string.Empty;
+    [ObservableProperty] private string _excludeKeywordInput = string.Empty;
     [ObservableProperty] private string? _duplicateNotice;
 
     public string KeywordsButtonText { get; }
     public string EnableFilteringText { get; }
     public string KeywordPlaceholderText { get; }
     public string AddKeywordButtonText { get; }
+    public string ExcludeLabelText { get; }
+    public string ExcludePlaceholderText { get; }
+    public string AddExcludeButtonText { get; }
+    public string ExcludeTooltipText { get; }
     public string ReverseMatchingText { get; }
     public string CaseSensitiveText { get; }
     public string BlockEntireAppText { get; }
@@ -78,12 +84,23 @@ public sealed partial class ScheduleAppItemViewModel : ObservableObject
         }
     }
 
-    public bool HasActiveKeywordRule => EnableKeywordFiltering && Keywords.Count > 0;
+    public bool HasActiveKeywordRule => EnableKeywordFiltering && (Keywords.Count > 0 || ExcludeKeywords.Count > 0);
 
-    public string SummaryCountText => _localization.FormatClean(
-        "group_member_rule_summary",
-        "{count} kw",
-        ("count", Keywords.Count));
+    public string SummaryCountText
+    {
+        get
+        {
+            var kwPart = Keywords.Count > 0
+                ? _localization.FormatClean("group_member_rule_summary", "{count} kw", ("count", Keywords.Count))
+                : string.Empty;
+            var excPart = ExcludeKeywords.Count > 0 ? $"{ExcludeKeywords.Count} exc" : string.Empty;
+            if (!string.IsNullOrEmpty(kwPart) && !string.IsNullOrEmpty(excPart))
+            {
+                return $"{kwPart} · {excPart}";
+            }
+            return !string.IsNullOrEmpty(kwPart) ? kwPart : excPart;
+        }
+    }
 
     public ScheduleAppItemViewModel(
         string appName,
@@ -98,6 +115,10 @@ public sealed partial class ScheduleAppItemViewModel : ObservableObject
         EnableFilteringText = localization.GetClean("keyword_modal_enable", "Enable keyword filtering");
         KeywordPlaceholderText = localization.GetClean("keyword_modal_placeholder", "Add keyword or website...");
         AddKeywordButtonText = localization.GetClean("keyword_modal_add", "Add");
+        ExcludeLabelText = localization.GetClean("keyword_modal_exclude_label", "Exception keywords (always ignore)");
+        ExcludePlaceholderText = localization.GetClean("keyword_modal_exclude_placeholder", "Add excluded keyword or URL…");
+        AddExcludeButtonText = localization.GetClean("keyword_modal_exclude_add", "Add exception");
+        ExcludeTooltipText = localization.GetClean("tooltip_rule_exclude_keywords", "Any window, tab, or URL matching an exception keyword is always ignored—it will never count toward the timer or be blocked, even if it also matches your main keywords.");
         ReverseMatchingText = localization.GetClean("keyword_modal_reverse", "Reverse matching (allow only listed keywords)");
         CaseSensitiveText = localization.GetClean("keyword_modal_case_sensitive", "Case-sensitive matching");
         BlockEntireAppText = localization.GetClean("keyword_modal_block_all", "Block the entire application");
@@ -120,6 +141,16 @@ public sealed partial class ScheduleAppItemViewModel : ObservableObject
                     if (!string.IsNullOrWhiteSpace(kw))
                     {
                         Keywords.Add(new ScheduleKeywordChipViewModel(kw.Trim(), this));
+                    }
+                }
+            }
+            if (initialRule.ExcludeKeywords is not null)
+            {
+                foreach (var kw in initialRule.ExcludeKeywords)
+                {
+                    if (!string.IsNullOrWhiteSpace(kw))
+                    {
+                        ExcludeKeywords.Add(new ScheduleKeywordChipViewModel(kw.Trim(), this));
                     }
                 }
             }
@@ -155,6 +186,35 @@ public sealed partial class ScheduleAppItemViewModel : ObservableObject
         RefreshSummary();
     }
 
+    public void AddExcludeKeyword(string raw)
+    {
+        DuplicateNotice = null;
+        var trimmed = raw.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return;
+
+        var comparison = CaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        if (ExcludeKeywords.Any(k => string.Equals(k.Keyword, trimmed, comparison)))
+        {
+            DuplicateNotice = _localization.FormatClean(
+                "keyword_dialog_duplicate_keyword_message",
+                "The keyword '{keyword}' is already in the list.",
+                ("keyword", trimmed));
+            return;
+        }
+
+        ExcludeKeywords.Add(new ScheduleKeywordChipViewModel(trimmed, this));
+        ExcludeKeywordInput = string.Empty;
+        EnableKeywordFiltering = true;
+        RefreshSummary();
+    }
+
+    public void RemoveExcludeKeyword(ScheduleKeywordChipViewModel chip)
+    {
+        ExcludeKeywords.Remove(chip);
+        DuplicateNotice = null;
+        RefreshSummary();
+    }
+
     public void RefreshSummary()
     {
         OnPropertyChanged(nameof(HasActiveKeywordRule));
@@ -167,7 +227,8 @@ public sealed partial class ScheduleAppItemViewModel : ObservableObject
         ReverseMatching = ReverseMatching,
         CaseSensitive = CaseSensitive,
         BlockMode = BlockEntireApp ? KeywordBlockMode.FullApp : KeywordBlockMode.KeywordOnly,
-        Keywords = Keywords.Select(k => k.Keyword).ToList()
+        Keywords = Keywords.Select(k => k.Keyword).ToList(),
+        ExcludeKeywords = ExcludeKeywords.Select(k => k.Keyword).ToList()
     };
 }
 
@@ -567,7 +628,7 @@ public sealed partial class ScheduleEditorViewModel : ObservableObject
         var appKeywordRules = new Dictionary<string, KeywordRuleConfig>(StringComparer.OrdinalIgnoreCase);
         foreach (var appItem in SelectedApps)
         {
-            if (appItem.EnableKeywordFiltering || appItem.Keywords.Count > 0)
+            if (appItem.EnableKeywordFiltering || appItem.Keywords.Count > 0 || appItem.ExcludeKeywords.Count > 0)
             {
                 appKeywordRules[appItem.AppName] = appItem.ToKeywordRuleConfig();
             }

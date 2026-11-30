@@ -654,12 +654,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           memberRule?.enabled && memberRule.keywords.length > 0
                             ? memberRule.keywords.length
                             : 0;
+                        const memberExcCount =
+                          memberRule?.enabled && (memberRule.exclude_keywords?.length || 0) > 0
+                            ? memberRule.exclude_keywords!.length
+                            : 0;
+                        const memberSuffixParts = [
+                          memberKwCount > 0 ? `${memberKwCount} kw` : '',
+                          memberExcCount > 0 ? `${memberExcCount} exc` : '',
+                        ].filter(Boolean);
                         return (
                           <span
                             key={member}
                             className="px-2.5 h-6 inline-flex items-center rounded-full bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-[#334155] text-[12px] font-medium text-[#344054] dark:text-[#CBD5E1]"
                           >
-                            {memberKwCount > 0 ? `${member} · ${memberKwCount} kw` : member}
+                            {memberSuffixParts.length > 0
+                              ? `${member} · ${memberSuffixParts.join(' · ')}`
+                              : member}
                           </span>
                         );
                       })}
@@ -714,7 +724,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               kwConfig?.enabled && kwConfig.keywords.length > 0
                 ? kwConfig.keywords.map((k) => k.trim()).filter(Boolean)
                 : [];
+            const activeExcludes =
+              kwConfig?.enabled && (kwConfig.exclude_keywords?.length || 0) > 0
+                ? kwConfig.exclude_keywords!.map((k) => k.trim()).filter(Boolean)
+                : [];
             const kwCount = activeKeywords.length;
+            const excCount = activeExcludes.length;
             const isGroup = timer.target_type === 'group';
             const isReverse = Boolean(timer.reverse_mode);
             const targetTitle = getTimerTargetLabel(timer, groups);
@@ -788,6 +803,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <div className="text-[12px] text-[#667085] dark:text-[#94A3B8] truncate">
                         {scheduleText}
                         {kwCount > 0 ? ` · ${kwCount} kw` : ''}
+                        {excCount > 0 ? ` · ${excCount} exc` : ''}
                         {bgConfig?.enabled ? ' · BG' : ''}
                       </div>
                     </div>
@@ -800,12 +816,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         {formatBudgetDuration(usageSec)} /{' '}
                         {formatBudgetDuration(limitSec)}
                       </span>
-                      {activeKeywords.length > 0 && (
+                      {(activeKeywords.length > 0 || activeExcludes.length > 0) && (
                         <span
-                          title={activeKeywords.join(', ')}
+                          title={[
+                            activeKeywords.length > 0 ? activeKeywords.join(', ') : '',
+                            activeExcludes.length > 0
+                              ? `except: ${activeExcludes.join(', ')}`
+                              : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' | ')}
                           className="min-w-0 truncate text-right text-[12px] font-medium text-[#667085] dark:text-[#94A3B8]"
                         >
-                          {activeKeywords.join(', ')}
+                          {[
+                            activeKeywords.join(', '),
+                            activeExcludes.length > 0
+                              ? `except: ${activeExcludes.join(', ')}`
+                              : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </span>
                       )}
                     </div>

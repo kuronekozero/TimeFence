@@ -1340,6 +1340,261 @@ describe('ruleEngine: groups, reverse mode, and selective v2 backup', async () =
       'reset_applied'
     );
   });
+
+  it('supports exclude_keywords for include-site + specific URL exceptions without blocking unrelated websites', async () => {
+    const {
+      applySelectiveBackupImport,
+      buildSelectiveBackupPackage,
+      calculatePreviousUsageSeconds,
+      evaluateEnforcement,
+      shouldIncrementTimerOnTick,
+    } = await import('./ruleEngine.ts');
+
+    const tgRule: KeywordConfig = {
+      enabled: true,
+      keywords: ['web.telegram.org'],
+      exclude_keywords: ['https://web.telegram.org/a/#612694173'],
+      case_sensitive: false,
+      block_mode: 'keyword_only',
+      reverse_keywords: false,
+    };
+
+    const allowedTitle = 'Telegram - https://web.telegram.org/a/#612694173 - Microsoft Edge';
+    const otherTgTitle = 'Telegram - https://web.telegram.org/a/#999888777 - Microsoft Edge';
+    const githubTitle = 'GitHub - https://github.com/user/repo - Microsoft Edge';
+
+    // 1. Direct keyword & blocking checks
+    assert.equal(matchesKeywords(tgRule, allowedTitle), false);
+    assert.equal(shouldTimerBlockAppNow(tgRule, allowedTitle), false);
+    assert.equal(matchesKeywords(tgRule, otherTgTitle), true);
+    assert.equal(shouldTimerBlockAppNow(tgRule, otherTgTitle), true);
+    assert.equal(matchesKeywords(tgRule, githubTitle), false);
+    assert.equal(shouldTimerBlockAppNow(tgRule, githubTitle), false);
+
+    // Display name includes exc count
+    assert.ok(buildTimerDisplayName('Edge', tgRule, { enabled: false }, false).includes('exc:1'));
+
+    // 2. Additional open tabs keep per-tab isolation
+    assert.equal(
+      matchesKeywords(tgRule, githubTitle, undefined, [
+        'https://web.telegram.org/a/#612694173',
+        'https://github.com/user/repo',
+      ]),
+      false
+    );
+    assert.equal(
+      matchesKeywords(tgRule, githubTitle, undefined, [
+        'https://web.telegram.org/a/#612694173',
+        'https://web.telegram.org/a/#999888777',
+      ]),
+      true
+    );
+
+    // 3. Exclude-only rule (empty keywords, populated exclude_keywords) tracks/blocks everything except exception URL
+    const excludeOnly: KeywordConfig = {
+      enabled: true,
+      keywords: [],
+      exclude_keywords: ['https://web.telegram.org/a/#612694173'],
+      case_sensitive: false,
+      block_mode: 'keyword_only',
+      reverse_keywords: false,
+    };
+    assert.equal(matchesKeywords(excludeOnly, allowedTitle), false);
+    assert.equal(matchesKeywords(excludeOnly, otherTgTitle), true);
+    assert.equal(matchesKeywords(excludeOnly, githubTitle), true);
+
+    // 4. Reverse + exclude_keywords suppresses both
+    const revWithExc: KeywordConfig = {
+      enabled: true,
+      keywords: ['docs.python.org'],
+      exclude_keywords: ['https://web.telegram.org/a/#612694173'],
+      case_sensitive: false,
+      block_mode: 'keyword_only',
+      reverse_keywords: true,
+    };
+    assert.equal(matchesKeywords(revWithExc, 'Python - https://docs.python.org'), false);
+    assert.equal(matchesKeywords(revWithExc, allowedTitle), false);
+    assert.equal(matchesKeywords(revWithExc, 'YouTube - https://youtube.com'), true);
+
+    // 5. Tick simulation & schedule enforcement
+    const state = createFallbackInitialState();
+    const timerId = 'timer-tg-exc';
+    state.timers = {
+      [timerId]: {
+        id: timerId,
+        app: 'msedge.exe',
+        limit: 600,
+        usage_offset: 0,
+        name: buildTimerDisplayName('Edge', tgRule, { enabled: false }, false),
+        schedule_type: 'every_day',
+        active_days: [0, 1, 2, 3, 4, 5, 6],
+        target_type: 'app',
+      },
+    };
+    state.keywordConfigs = { apps: {}, timers: { [timerId]: tgRule } };
+    state.backgroundConfigs = { apps: {}, timers: { [timerId]: { enabled: false } } };
+
+    assert.equal(
+      shouldIncrementTimerOnTick(
+        state.timers[timerId],
+        {
+          'msedge.exe': {
+            app: 'msedge.exe',
+            windowTitle: allowedTitle,
+            isForeground: true,
+          },
+        },
+        state.groups,
+        tgRule,
+        { enabled: false }
+      ),
+      false
+    );
+    assert.equal(
+      shouldIncrementTimerOnTick(
+        state.timers[timerId],
+        {
+          'msedge.exe': {
+            app: 'msedge.exe',
+            windowTitle: otherTgTitle,
+            isForeground: true,
+          },
+        },
+        state.groups,
+        tgRule,
+        { enabled: false }
+      ),
+      true
+    );
+
+    const todayIso = '2026-11-30';
+    state.schedules = [
+      {
+        id: 'sched-tg-exc',
+        app_names: ['msedge.exe'],
+        app_keyword_rules: { 'msedge.exe': tgRule },
+        date: todayIso,
+        start_time: '09:00',
+        end_time: '18:00',
+        is_recurring: false,
+        rule_mode: 'full_block',
+      },
+    ];
+    const allowedEnforcement = evaluateEnforcement({
+      runningProcesses: {
+        'msedge.exe': {
+          app: 'msedge.exe',
+          windowTitle: allowedTitle,
+          isForeground: true,
+        },
+      },
+      state,
+      nowDate: new Date('2026-11-30T12:00:00'),
+      todayIso,
+      currentTimeStr: '12:00',
+    });
+    assert.equal(allowedEnforcement.blockedApps.has('msedge.exe'), false);
+
+    const otherEnforcement = evaluateEnforcement({
+      runningProcesses: {
+        'msedge.exe': {
+          app: 'msedge.exe',
+          windowTitle: otherTgTitle,
+          isForeground: true,
+        },
+      },
+      state,
+      nowDate: new Date('2026-11-30T12:00:00'),
+      todayIso,
+      currentTimeStr: '12:00',
+    });
+    assert.equal(otherEnforcement.blockedApps.has('msedge.exe'), true);
+
+    // 6. Include previous usage filters out allowed URL and unrelated websites
+    state.dailyHistory = {
+      [todayIso]: {
+        date: todayIso,
+        total_seconds: 2400,
+        hourly_seconds: Array(24).fill(0),
+        apps: {
+          'msedge.exe': { app: 'msedge.exe', category: 'browser', seconds: 2400 },
+        },
+        websites: {
+          'msedge.exe|tg-allowed': {
+            browser: 'msedge.exe',
+            site: 'web.telegram.org',
+            last_title: allowedTitle,
+            seconds: 900,
+          },
+          'msedge.exe|tg-other': {
+            browser: 'msedge.exe',
+            site: 'web.telegram.org',
+            last_title: otherTgTitle,
+            seconds: 420,
+          },
+          'msedge.exe|github.com': {
+            browser: 'msedge.exe',
+            site: 'github.com',
+            last_title: githubTitle,
+            seconds: 1080,
+          },
+        },
+      },
+    };
+    assert.equal(
+      calculatePreviousUsageSeconds({
+        state,
+        todayIso,
+        targetType: 'app',
+        appName: 'msedge.exe',
+        keywordConfig: tgRule,
+      }),
+      420
+    );
+
+    // 7. Backup export/import preserves exclude_keywords cleanly
+    state.groups = {
+      grp1: {
+        id: 'grp1',
+        name: 'Browsers',
+        color: '#2563EB',
+        app_names: ['msedge.exe'],
+        member_rules: { 'msedge.exe': tgRule },
+      },
+    };
+    const pkg = buildSelectiveBackupPackage(state, {
+      includeSettings: true,
+      includeTimers: true,
+      includeGroups: true,
+      includeRules: true,
+      includeSchedules: true,
+      includeHistory: true,
+    });
+    const restored = applySelectiveBackupImport(
+      createFallbackInitialState(),
+      pkg,
+      {
+        includeSettings: true,
+        includeTimers: true,
+        includeGroups: true,
+        includeRules: true,
+        includeSchedules: true,
+        includeHistory: true,
+      },
+      'replace'
+    );
+    assert.deepEqual(restored.keywordConfigs.timers[timerId].exclude_keywords, [
+      'https://web.telegram.org/a/#612694173',
+    ]);
+    assert.deepEqual(restored.groups?.grp1.member_rules?.['msedge.exe'].exclude_keywords, [
+      'https://web.telegram.org/a/#612694173',
+    ]);
+    assert.deepEqual(
+      restored.schedules[0].app_keyword_rules?.['msedge.exe'].exclude_keywords,
+      ['https://web.telegram.org/a/#612694173']
+    );
+  });
 });
+
 
 

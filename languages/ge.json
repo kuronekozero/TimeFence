@@ -695,5 +695,10 @@
   "bug_report_email_opened_msg": "E-Mail-Entwurf geöffnet! Hänge die markierte Datei ({file}) aus dem Explorer an und klicke auf Senden.",
   "bug_report_mailapp_fallback_msg": "Keine Standard-E-Mail-App gefunden. {file} wurde im Explorer markiert und der Text kopiert. Nutze „In Gmail öffnen“ oder hänge die Datei manuell an.",
   "bug_report_browser_error_msg": "Gmail konnte nicht automatisch geöffnet werden. Hänge {file} aus dem Explorer an eine Mail an {email} an (Text kopiert).",
-  "bug_report_build_error": "Fehlerbericht-Paket konnte nicht erstellt werden. Bitte prüfe den Log-Ordner manuell."
+  "bug_report_build_error": "Fehlerbericht-Paket konnte nicht erstellt werden. Bitte prüfe den Log-Ordner manuell.",
+  "keyword_modal_exclude_label": "Ausnahme-Schlüsselwörter (immer ignorieren)",
+  "keyword_modal_exclude_placeholder": "Ausgeschlossenes Schlüsselwort oder URL…",
+  "keyword_modal_exclude_add": "Ausnahme hinzufügen",
+  "keyword_modal_exclude_hint": "Zeit nie zählen und nicht blockieren, wenn eine Ausnahme zutrifft (z. B. \"web.telegram.org\" einschließen und eine bestimmte Chat-URL ausschließen).",
+  "tooltip_rule_exclude_keywords": "Jedes Fenster, jeder Tab und jede URL mit einem Ausnahme-Schlüsselwort wird immer ignoriert — weder gezählt noch blockiert, selbst wenn auch ein Haupt-Schlüsselwort zutrifft."
 }

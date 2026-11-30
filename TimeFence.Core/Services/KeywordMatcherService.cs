@@ -23,7 +23,12 @@ public sealed class KeywordMatcherService
         string? activeUrl = null,
         IEnumerable<string>? additionalTargets = null)
     {
-        if (config is null || !config.Enabled || config.Keywords.Count == 0)
+        var includeList = config?.Keywords?.Where(k => !string.IsNullOrWhiteSpace(k)).ToList();
+        var excludeList = config?.ExcludeKeywords?.Where(k => !string.IsNullOrWhiteSpace(k)).ToList();
+        var hasInclude = includeList is { Count: > 0 };
+        var hasExclude = excludeList is { Count: > 0 };
+
+        if (config is null || !config.Enabled || (!hasInclude && !hasExclude))
         {
             return true;
         }
@@ -32,31 +37,108 @@ public sealed class KeywordMatcherService
             ? StringComparison.Ordinal
             : StringComparison.OrdinalIgnoreCase;
 
+        if (!config.ReverseMatching)
+        {
+            if (SingleTargetMatches(windowTitle, activeUrl, includeList, excludeList, comparison, reverseMatching: false))
+            {
+                return true;
+            }
+
+            if (additionalTargets is not null)
+            {
+                foreach (var target in additionalTargets)
+                {
+                    if (string.IsNullOrEmpty(target)) continue;
+                    if (SingleTargetMatches(target, activeUrl: null, includeList, excludeList, comparison, reverseMatching: false))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        // Reverse matching: allow if ANY window/tab contains an include keyword or an exception keyword.
+        if (hasInclude)
+        {
+            if (MatchesAnyVariantInTarget(includeList!, windowTitle, activeUrl, comparison))
+            {
+                return false;
+            }
+            if (additionalTargets is not null)
+            {
+                foreach (var target in additionalTargets)
+                {
+                    if (!string.IsNullOrEmpty(target) &&
+                        MatchesAnyVariantInTarget(includeList!, target, activeUrl: null, comparison))
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        if (hasExclude)
+        {
+            if (MatchesAnyVariantInTarget(excludeList!, windowTitle, activeUrl, comparison))
+            {
+                return false;
+            }
+            if (additionalTargets is not null)
+            {
+                foreach (var target in additionalTargets)
+                {
+                    if (!string.IsNullOrEmpty(target) &&
+                        MatchesAnyVariantInTarget(excludeList!, target, activeUrl: null, comparison))
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private static bool SingleTargetMatches(
+        string? windowTitle,
+        string? activeUrl,
+        IReadOnlyList<string>? includeList,
+        IReadOnlyList<string>? excludeList,
+        StringComparison comparison,
+        bool reverseMatching)
+    {
+        var hasInclude = includeList is { Count: > 0 };
+        var hasExclude = excludeList is { Count: > 0 };
+
+        var includeMatched = !hasInclude || MatchesAnyVariantInTarget(includeList!, windowTitle, activeUrl, comparison);
+        var baseMatch = reverseMatching ? (hasInclude ? !includeMatched : true) : includeMatched;
+        if (!baseMatch)
+        {
+            return false;
+        }
+
+        if (hasExclude && MatchesAnyVariantInTarget(excludeList!, windowTitle, activeUrl, comparison))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool MatchesAnyVariantInTarget(
+        IReadOnlyList<string> rawKeywords,
+        string? windowTitle,
+        string? activeUrl,
+        StringComparison comparison)
+    {
         var normalizedDomain = UsageStatisticsService.NormalizeDomainFromUrl(activeUrl);
         var fallbackWindowSite = string.IsNullOrWhiteSpace(activeUrl) && !string.IsNullOrWhiteSpace(windowTitle)
             ? UsageStatisticsService.ExtractWebsiteFromTitle("msedge.exe", windowTitle)
             : null;
 
-        List<string>? additionalList = null;
-        List<string>? additionalSites = null;
-        if (additionalTargets is not null)
-        {
-            foreach (var target in additionalTargets)
-            {
-                if (string.IsNullOrEmpty(target)) continue;
-                additionalList ??= new List<string>();
-                additionalList.Add(target);
-
-                var site = UsageStatisticsService.ExtractWebsiteFromTitle("msedge.exe", target);
-                if (!string.IsNullOrEmpty(site))
-                {
-                    additionalSites ??= new List<string>();
-                    additionalSites.Add(site);
-                }
-            }
-        }
-
-        var hasMatch = config.Keywords.Any(rawKw =>
+        return rawKeywords.Any(rawKw =>
         {
             if (string.IsNullOrWhiteSpace(rawKw)) return false;
 
@@ -81,34 +163,10 @@ public sealed class KeywordMatcherService
                 {
                     return true;
                 }
-
-                if (additionalList is not null)
-                {
-                    foreach (var target in additionalList)
-                    {
-                        if (target.Contains(kw, comparison))
-                        {
-                            return true;
-                        }
-                    }
-                }
-
-                if (additionalSites is not null)
-                {
-                    foreach (var site in additionalSites)
-                    {
-                        if (site.Contains(kw, comparison))
-                        {
-                            return true;
-                        }
-                    }
-                }
             }
 
             return false;
         });
-
-        return config.ReverseMatching ? !hasMatch : hasMatch;
     }
 
     private static IEnumerable<string> GetKeywordMatchVariants(string rawKeyword)
@@ -175,12 +233,12 @@ public sealed class KeywordMatcherService
         string? activeUrl = null,
         IEnumerable<string>? additionalTargets = null)
     {
-        if (config is null || !config.Enabled || config.Keywords.Count == 0)
+        if (!ScheduleEvaluatorService.HasActiveKeywords(config))
         {
             return true;
         }
 
-        if (config.BlockMode == KeywordBlockMode.FullApp)
+        if (config!.BlockMode == KeywordBlockMode.FullApp)
         {
             return true;
         }
@@ -200,12 +258,21 @@ public sealed class KeywordMatcherService
             tags.Add("BG");
         }
 
-        if (keywordConfig?.Enabled == true && keywordConfig.Keywords.Count > 0)
+        if (keywordConfig?.Enabled == true)
         {
-            var first = keywordConfig.Keywords[0];
-            if (first.Length > 12) first = first[..12];
-            var extra = keywordConfig.Keywords.Count - 1;
-            tags.Add(extra > 0 ? $"kw:{first}+{extra}" : $"kw:{first}");
+            var includeCount = keywordConfig.Keywords?.Count ?? 0;
+            var excludeCount = keywordConfig.ExcludeKeywords?.Count ?? 0;
+            if (includeCount > 0)
+            {
+                var first = keywordConfig.Keywords![0];
+                if (first.Length > 12) first = first[..12];
+                var extra = includeCount - 1;
+                tags.Add(extra > 0 ? $"kw:{first}+{extra}" : $"kw:{first}");
+            }
+            if (excludeCount > 0)
+            {
+                tags.Add($"exc:{excludeCount}");
+            }
         }
 
         return tags.Count > 0

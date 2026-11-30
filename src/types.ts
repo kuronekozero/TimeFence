@@ -85,6 +85,7 @@ export interface DailyUsageSnapshot {
 
 export interface KeywordConfig {
   keywords: string[];
+  exclude_keywords?: string[];
   case_sensitive: boolean;
   block_mode: 'full_app' | 'keyword_only';
   enabled: boolean;

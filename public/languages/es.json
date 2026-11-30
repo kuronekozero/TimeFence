@@ -695,5 +695,10 @@
   "bug_report_email_opened_msg": "¡Borrador abierto! Adjunta el archivo seleccionado ({file}) desde el Explorador y pulsa enviar.",
   "bug_report_mailapp_fallback_msg": "No se detectó una app de correo predeterminada. {file} quedó seleccionado en el Explorador y el texto se copió al portapapeles. Prueba 'Abrir en Gmail'.",
   "bug_report_browser_error_msg": "No se pudo abrir Gmail automáticamente. Adjunta {file} desde el Explorador y envíalo a {email} (texto copiado).",
-  "bug_report_build_error": "No se pudo crear el paquete de error. Revisa la carpeta de registros manualmente."
+  "bug_report_build_error": "No se pudo crear el paquete de error. Revisa la carpeta de registros manualmente.",
+  "keyword_modal_exclude_label": "Palabras clave de excepción (ignorar siempre)",
+  "keyword_modal_exclude_placeholder": "Añadir palabra clave o URL excluida…",
+  "keyword_modal_exclude_add": "Añadir excepción",
+  "keyword_modal_exclude_hint": "Nunca cuentes tiempo ni bloquees cuando coincida una excepción (p. ej., incluir \"web.telegram.org\" y excluir la URL de un chat específico).",
+  "tooltip_rule_exclude_keywords": "Cualquier ventana, pestaña o URL que coincida con una excepción se ignora siempre: nunca suma al temporizador ni se bloquea, aunque coincida con las palabras clave principales."
 }

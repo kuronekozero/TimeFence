@@ -181,16 +181,11 @@ function getKeywordMatchVariants(rawKeyword: string): string[] {
   return Array.from(variants);
 }
 
-export function matchesKeywords(
-  config: KeywordConfig | undefined,
+function buildTargetCandidates(
   windowTitle: string | null | undefined,
-  activeUrl?: string | null,
-  additionalTargets?: readonly string[]
-): boolean {
-  if (!config || !config.enabled || config.keywords.length === 0) {
-    return true;
-  }
-
+  activeUrl: string | null | undefined,
+  caseSensitive: boolean
+): string[] {
   const normalizedDomain = normalizeDomainFromUrl(activeUrl);
   const candidates: string[] = [];
   if (windowTitle) {
@@ -202,31 +197,137 @@ export function matchesKeywords(
   }
   if (activeUrl) candidates.push(activeUrl);
   if (normalizedDomain) candidates.push(normalizedDomain);
-  if (additionalTargets) {
-    for (const target of additionalTargets) {
-      if (target) {
-        candidates.push(target);
-        const inferredTargetSite = extractWebsiteFromTitle('msedge.exe', target);
-        if (inferredTargetSite) candidates.push(inferredTargetSite);
-      }
-    }
-  }
 
-  const normalizedCandidates = config.case_sensitive
-    ? candidates
-    : candidates.map((c) => c.toLowerCase());
+  return caseSensitive ? candidates : candidates.map((c) => c.toLowerCase());
+}
 
-  const hasMatch = config.keywords.some((rawKw) =>
+function matchesAnyVariantInTarget(
+  rawKeywords: readonly string[],
+  windowTitle: string | null | undefined,
+  activeUrl: string | null | undefined,
+  caseSensitive: boolean
+): boolean {
+  if (rawKeywords.length === 0) return false;
+  const normalizedCandidates = buildTargetCandidates(windowTitle, activeUrl, caseSensitive);
+  if (normalizedCandidates.length === 0) return false;
+
+  return rawKeywords.some((rawKw) =>
     getKeywordMatchVariants(rawKw).some((variant) => {
-      const needle = config.case_sensitive ? variant : variant.toLowerCase();
+      const needle = caseSensitive ? variant : variant.toLowerCase();
       return (
         needle.length > 0 &&
         normalizedCandidates.some((haystack) => haystack.includes(needle))
       );
     })
   );
+}
 
-  return config.reverse_keywords ? !hasMatch : hasMatch;
+function singleTargetMatches(
+  windowTitle: string | null | undefined,
+  activeUrl: string | null | undefined,
+  includeList: readonly string[],
+  excludeList: readonly string[],
+  caseSensitive: boolean,
+  reverseKeywords: boolean
+): boolean {
+  const hasInclude = includeList.length > 0;
+  const hasExclude = excludeList.length > 0;
+
+  const includeMatched =
+    !hasInclude ||
+    matchesAnyVariantInTarget(includeList, windowTitle, activeUrl, caseSensitive);
+  const baseMatch = reverseKeywords ? (hasInclude ? !includeMatched : true) : includeMatched;
+  if (!baseMatch) return false;
+
+  if (
+    hasExclude &&
+    matchesAnyVariantInTarget(excludeList, windowTitle, activeUrl, caseSensitive)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function matchesKeywords(
+  config: KeywordConfig | undefined,
+  windowTitle: string | null | undefined,
+  activeUrl?: string | null,
+  additionalTargets?: readonly string[]
+): boolean {
+  const includeList = (config?.keywords || []).filter((k) => k.trim().length > 0);
+  const excludeList = (config?.exclude_keywords || []).filter((k) => k.trim().length > 0);
+  const hasInclude = includeList.length > 0;
+  const hasExclude = excludeList.length > 0;
+
+  if (!config || !config.enabled || (!hasInclude && !hasExclude)) {
+    return true;
+  }
+
+  const caseSensitive = Boolean(config.case_sensitive);
+
+  if (!config.reverse_keywords) {
+    if (
+      singleTargetMatches(
+        windowTitle,
+        activeUrl,
+        includeList,
+        excludeList,
+        caseSensitive,
+        false
+      )
+    ) {
+      return true;
+    }
+
+    if (additionalTargets) {
+      for (const target of additionalTargets) {
+        if (
+          target &&
+          singleTargetMatches(
+            target,
+            undefined,
+            includeList,
+            excludeList,
+            caseSensitive,
+            false
+          )
+        ) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  // Reverse matching: any matching include keyword OR exception keyword in foreground or open tabs suppresses tracking/blocking
+  if (hasInclude) {
+    if (matchesAnyVariantInTarget(includeList, windowTitle, activeUrl, caseSensitive)) {
+      return false;
+    }
+    if (additionalTargets) {
+      for (const target of additionalTargets) {
+        if (target && matchesAnyVariantInTarget(includeList, target, undefined, caseSensitive)) {
+          return false;
+        }
+      }
+    }
+  }
+
+  if (hasExclude) {
+    if (matchesAnyVariantInTarget(excludeList, windowTitle, activeUrl, caseSensitive)) {
+      return false;
+    }
+    if (additionalTargets) {
+      for (const target of additionalTargets) {
+        if (target && matchesAnyVariantInTarget(excludeList, target, undefined, caseSensitive)) {
+          return false;
+        }
+      }
+    }
+  }
+
+  return true;
 }
 
 export function shouldTimerBlockAppNow(
@@ -235,7 +336,9 @@ export function shouldTimerBlockAppNow(
   activeUrl?: string | null,
   additionalTargets?: readonly string[]
 ): boolean {
-  if (!config || !config.enabled || config.keywords.length === 0) {
+  const hasInclude = Boolean(config?.keywords?.some((k) => k.trim().length > 0));
+  const hasExclude = Boolean(config?.exclude_keywords?.some((k) => k.trim().length > 0));
+  if (!config || !config.enabled || (!hasInclude && !hasExclude)) {
     return true;
   }
   if (config.block_mode === 'full_app') {
@@ -257,10 +360,17 @@ export function buildTimerDisplayName(
   if (bgConfig?.enabled) {
     parts.push('BG');
   }
-  if (kwConfig?.enabled && kwConfig.keywords.length > 0) {
-    const first = kwConfig.keywords[0].slice(0, 12);
-    const extra = kwConfig.keywords.length - 1;
-    parts.push(extra > 0 ? `kw:${first}+${extra}` : `kw:${first}`);
+  if (kwConfig?.enabled) {
+    const cleanKeywords = (kwConfig.keywords || []).map((k) => k.trim()).filter(Boolean);
+    const cleanExcludes = (kwConfig.exclude_keywords || []).map((k) => k.trim()).filter(Boolean);
+    if (cleanKeywords.length > 0) {
+      const first = cleanKeywords[0].slice(0, 12);
+      const extra = cleanKeywords.length - 1;
+      parts.push(extra > 0 ? `kw:${first}+${extra}` : `kw:${first}`);
+    }
+    if (cleanExcludes.length > 0) {
+      parts.push(`exc:${cleanExcludes.length}`);
+    }
   }
   if (parts.length > 0) {
     return `${app} tracker [${parts.join(', ')}]`;

@@ -330,7 +330,8 @@ public sealed partial class DashboardViewModel : ObservableObject
                     ReverseMatching = kvp.Value.ReverseMatching,
                     CaseSensitive = kvp.Value.CaseSensitive,
                     BlockMode = kvp.Value.BlockMode,
-                    Keywords = new List<string>(kvp.Value.Keywords ?? new List<string>())
+                    Keywords = new List<string>(kvp.Value.Keywords ?? new List<string>()),
+                    ExcludeKeywords = new List<string>(kvp.Value.ExcludeKeywords ?? new List<string>())
                 }),
             BackgroundEnabled = state.BackgroundConfigsByTimer.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.Enabled)
         });

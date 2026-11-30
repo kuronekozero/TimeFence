@@ -26,6 +26,7 @@ interface GroupEditorModalProps {
 const DEFAULT_MEMBER_RULE: KeywordConfig = {
   enabled: false,
   keywords: [],
+  exclude_keywords: [],
   case_sensitive: false,
   block_mode: 'full_app',
   reverse_keywords: false,
@@ -41,13 +42,14 @@ function findMemberRule(
       return {
         enabled: Boolean(rule.enabled),
         keywords: [...(rule.keywords || [])],
+        exclude_keywords: [...(rule.exclude_keywords || [])],
         case_sensitive: Boolean(rule.case_sensitive),
         block_mode: rule.block_mode || 'full_app',
         reverse_keywords: Boolean(rule.reverse_keywords),
       };
     }
   }
-  return { ...DEFAULT_MEMBER_RULE, keywords: [] };
+  return { ...DEFAULT_MEMBER_RULE, keywords: [], exclude_keywords: [] };
 }
 
 export const GroupEditorModal: React.FC<GroupEditorModalProps> = ({
@@ -65,6 +67,7 @@ export const GroupEditorModal: React.FC<GroupEditorModalProps> = ({
   const [memberRules, setMemberRules] = useState<Record<string, KeywordConfig>>({});
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
   const [keywordInputs, setKeywordInputs] = useState<Record<string, string>>({});
+  const [excludeKeywordInputs, setExcludeKeywordInputs] = useState<Record<string, string>>({});
   const [selectedApp, setSelectedApp] = useState('');
   const [customExe, setCustomExe] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -77,7 +80,11 @@ export const GroupEditorModal: React.FC<GroupEditorModalProps> = ({
       const initialRules: Record<string, KeywordConfig> = {};
       for (const member of existingGroup.app_names) {
         const rule = findMemberRule(existingGroup.member_rules || {}, member);
-        if (rule.enabled || rule.keywords.length > 0) {
+        if (
+          rule.enabled ||
+          rule.keywords.length > 0 ||
+          (rule.exclude_keywords?.length || 0) > 0
+        ) {
           initialRules[member] = rule;
         }
       }
@@ -89,6 +96,7 @@ export const GroupEditorModal: React.FC<GroupEditorModalProps> = ({
     }
     setExpandedMember(null);
     setKeywordInputs({});
+    setExcludeKeywordInputs({});
     setSelectedApp(trackedApps[0] || '');
     setCustomExe('');
   }, [isOpen, existingGroup, trackedApps]);
@@ -165,6 +173,30 @@ export const GroupEditorModal: React.FC<GroupEditorModalProps> = ({
     setKeywordInputs((prev) => ({ ...prev, [memberApp]: '' }));
   };
 
+  const handleAddMemberExcludeKeyword = (memberApp: string) => {
+    const raw = (excludeKeywordInputs[memberApp] || '').trim();
+    if (!raw) return;
+    const rule = findMemberRule(memberRules, memberApp);
+    const currentExcludes = rule.exclude_keywords || [];
+    const duplicate = currentExcludes.some((k) =>
+      rule.case_sensitive ? k === raw : k.toLowerCase() === raw.toLowerCase()
+    );
+    if (duplicate) {
+      onShowAlert(
+        tClean('keyword_dialog_duplicate_keyword_title'),
+        tClean('keyword_dialog_duplicate_keyword_message', { keyword: raw }),
+        'warning'
+      );
+      return;
+    }
+    updateMemberRule(memberApp, (cur) => ({
+      ...cur,
+      enabled: true,
+      exclude_keywords: [...(cur.exclude_keywords || []), raw],
+    }));
+    setExcludeKeywordInputs((prev) => ({ ...prev, [memberApp]: '' }));
+  };
+
   const handleBrowse = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -188,7 +220,11 @@ export const GroupEditorModal: React.FC<GroupEditorModalProps> = ({
     const cleanedRules: Record<string, KeywordConfig> = {};
     for (const member of members) {
       const rule = findMemberRule(memberRules, member);
-      if (rule.enabled || rule.keywords.length > 0) {
+      if (
+        rule.enabled ||
+        rule.keywords.length > 0 ||
+        (rule.exclude_keywords?.length || 0) > 0
+      ) {
         cleanedRules[member] = rule;
       }
     }
@@ -332,6 +368,10 @@ export const GroupEditorModal: React.FC<GroupEditorModalProps> = ({
                       rule.enabled && rule.keywords.length > 0
                         ? rule.keywords.length
                         : 0;
+                    const activeExcCount =
+                      rule.enabled && (rule.exclude_keywords?.length || 0) > 0
+                        ? rule.exclude_keywords!.length
+                        : 0;
 
                     return (
                       <div
@@ -343,11 +383,18 @@ export const GroupEditorModal: React.FC<GroupEditorModalProps> = ({
                             <span className="text-[13px] font-semibold text-[#182230] dark:text-[#F1F5F9] truncate">
                               {m}
                             </span>
-                            {activeKwCount > 0 && (
+                            {(activeKwCount > 0 || activeExcCount > 0) && (
                               <span className="px-2 py-0.5 rounded-full bg-[#ECFDF3] dark:bg-[#064E3B] text-[#16865C] dark:text-[#34D399] text-[11px] font-semibold shrink-0">
-                                {tClean('group_member_rule_summary', {
-                                  count: activeKwCount,
-                                })}
+                                {[
+                                  activeKwCount > 0
+                                    ? tClean('group_member_rule_summary', {
+                                        count: activeKwCount,
+                                      })
+                                    : '',
+                                  activeExcCount > 0 ? `${activeExcCount} exc` : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
                               </span>
                             )}
                           </div>
@@ -453,6 +500,72 @@ export const GroupEditorModal: React.FC<GroupEditorModalProps> = ({
                                 ))}
                               </div>
                             )}
+
+                            {/* Exception Keywords (Always Ignore) */}
+                            <div className="space-y-1.5 pt-1 border-t border-[#E4E7EC] dark:border-[#334155]">
+                              <div
+                                className="text-[11px] font-semibold text-[#344054] dark:text-[#CBD5E1]"
+                                title={tClean('tooltip_rule_exclude_keywords')}
+                              >
+                                {tClean('keyword_modal_exclude_label')}
+                              </div>
+                              <div className="flex gap-2">
+                                <input
+                                  type="text"
+                                  aria-label={`${m} exception keyword input`}
+                                  value={excludeKeywordInputs[m] || ''}
+                                  onChange={(e) =>
+                                    setExcludeKeywordInputs((prev) => ({
+                                      ...prev,
+                                      [m]: e.target.value,
+                                    }))
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      handleAddMemberExcludeKeyword(m);
+                                    }
+                                  }}
+                                  placeholder={tClean('keyword_modal_exclude_placeholder')}
+                                  className="flex-1 h-8 px-2.5 rounded-[7px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[12px] text-[#182230] dark:text-[#F1F5F9] focus:outline-none focus:border-[#2563EB]"
+                                />
+                                <button
+                                  type="button"
+                                  aria-label={`Add exception keyword for ${m}`}
+                                  onClick={() => handleAddMemberExcludeKeyword(m)}
+                                  className="px-3 h-8 rounded-[7px] bg-white dark:bg-[#1E293B] border border-[#BFD3FF] dark:border-[#3B82F6]/50 hover:bg-[#EFF6FF] dark:hover:bg-[#1E3A8A]/40 text-[#2563EB] dark:text-[#93C5FD] text-[12px] font-semibold shrink-0 cursor-pointer"
+                                >
+                                  {tClean('keyword_modal_exclude_add')}
+                                </button>
+                              </div>
+                              {(rule.exclude_keywords?.length || 0) > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {(rule.exclude_keywords || []).map((kw, idx) => (
+                                    <span
+                                      key={`exc-${kw}-${idx}`}
+                                      className="inline-flex items-center gap-1.5 px-2.5 h-6 rounded-full bg-[#FFFAEB] dark:bg-[#451A03]/70 border border-[#F59E0B]/60 dark:border-[#D97706] text-[11px] font-medium text-[#B45309] dark:text-[#FDE68A]"
+                                    >
+                                      <span>{kw}</span>
+                                      <button
+                                        type="button"
+                                        aria-label={`Remove excluded keyword ${kw} from ${m}`}
+                                        onClick={() =>
+                                          updateMemberRule(m, (cur) => ({
+                                            ...cur,
+                                            exclude_keywords: (cur.exclude_keywords || []).filter(
+                                              (_, i) => i !== idx
+                                            ),
+                                          }))
+                                        }
+                                        className="text-[#B45309] dark:text-[#FDE68A] hover:text-[#D92D20] cursor-pointer"
+                                      >
+                                        ×
+                                      </button>
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
 
                             <div className="flex flex-wrap items-center gap-4 text-[11px]">
                               <label className="inline-flex items-center gap-1.5 cursor-pointer">

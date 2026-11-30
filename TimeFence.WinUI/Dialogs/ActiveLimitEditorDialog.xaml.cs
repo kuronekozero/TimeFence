@@ -102,6 +102,23 @@ public sealed partial class ActiveLimitEditorDialog : ContentDialog
         }
     }
 
+    private void ExcludeKeywordBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter)
+        {
+            ViewModel.AddExcludeKeyword();
+            e.Handled = true;
+        }
+    }
+
+    private void RemoveExcludeKeywordChip_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is string kw)
+        {
+            ViewModel.RemoveExcludeKeyword(kw);
+        }
+    }
+
     private void CancelButton_Click(object sender, RoutedEventArgs e)
     {
         Saved = false;

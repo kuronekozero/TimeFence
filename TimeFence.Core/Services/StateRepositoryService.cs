@@ -49,6 +49,7 @@ public sealed class StateRepositoryService
                         foreach (var kw in g.MemberKeywordRules.Values)
                         {
                             kw.Keywords ??= new();
+                            kw.ExcludeKeywords ??= new();
                         }
                     }
                     loaded.TimerUsage ??= new();
@@ -58,6 +59,11 @@ public sealed class StateRepositoryService
                         StringComparer.OrdinalIgnoreCase);
                     loaded.BlockedForToday ??= new();
                     loaded.KeywordRulesByTimer ??= new();
+                    foreach (var kw in loaded.KeywordRulesByTimer.Values)
+                    {
+                        kw.Keywords ??= new();
+                        kw.ExcludeKeywords ??= new();
+                    }
                     loaded.BackgroundConfigsByTimer ??= new();
                     loaded.Schedules ??= new();
                     loaded.DailyHistory = new Dictionary<string, DailyUsageSnapshot>(
@@ -90,6 +96,7 @@ public sealed class StateRepositoryService
                         foreach (var kw in s.AppKeywordRules.Values)
                         {
                             kw.Keywords ??= new();
+                            kw.ExcludeKeywords ??= new();
                         }
                     }
                     return loaded;

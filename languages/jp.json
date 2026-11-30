@@ -695,5 +695,10 @@
   "bug_report_email_opened_msg": "メール作成画面を開きました！エクスプローラーで選択中のファイル（{file}）を添付して送信してください。",
   "bug_report_mailapp_fallback_msg": "既定のメールアプリが見つからなかったため、{file} をエクスプローラーで選択し本文をコピーしました。「Gmail で開く」などをお試しください。",
   "bug_report_browser_error_msg": "Gmail を自動で開けませんでした。エクスプローラーから {file} を添付し {email} までお送りください（本文コピー済み）。",
-  "bug_report_build_error": "バグ報告パッケージを作成できませんでした。ログフォルダを手動でご確認ください。"
+  "bug_report_build_error": "バグ報告パッケージを作成できませんでした。ログフォルダを手動でご確認ください。",
+  "keyword_modal_exclude_label": "除外キーワード（常に無視）",
+  "keyword_modal_exclude_placeholder": "除外するキーワードまたは URL を追加…",
+  "keyword_modal_exclude_add": "除外を追加",
+  "keyword_modal_exclude_hint": "除外に一致する場合は計測・ブロックしません（例：\"web.telegram.org\" を対象にし、特定のチャット URL を除外）。",
+  "tooltip_rule_exclude_keywords": "除外キーワードに一致するウィンドウ、タブ、URL は常に無視され、メインのキーワードに一致していてもタイマー計測やブロックは行われません。"
 }

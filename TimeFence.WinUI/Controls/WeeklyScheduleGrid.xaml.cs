@@ -92,7 +92,7 @@ public sealed partial class WeeklyScheduleGrid : UserControl
             ? string.Empty
             : string.Join(";", groups.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => $"{k.Key}={k.Value.Name}:{k.Value.MemberKeywordRules.Count(r => ScheduleEvaluatorService.HasActiveKeywords(r.Value))}"));
         var blockSig = string.Join(";", blocks.Select(b =>
-            $"{b.Id}|{b.Date:yyyy-MM-dd}|{b.StartTime:HH:mm}|{b.EndTime:HH:mm}|{b.ColorHex}|{(int)b.RuleMode}|{b.TimeLimitSeconds}|{string.Join(",", b.GroupIds)}|{string.Join(",", b.AppNames)}|{string.Join(",", (b.AppKeywordRules ?? new()).OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase).Select(kv => $"{kv.Key}:{kv.Value.Enabled}:{kv.Value.ReverseMatching}:{kv.Value.Keywords.Count}"))}"));
+            $"{b.Id}|{b.Date:yyyy-MM-dd}|{b.StartTime:HH:mm}|{b.EndTime:HH:mm}|{b.ColorHex}|{(int)b.RuleMode}|{b.TimeLimitSeconds}|{string.Join(",", b.GroupIds)}|{string.Join(",", b.AppNames)}|{string.Join(",", (b.AppKeywordRules ?? new()).OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase).Select(kv => $"{kv.Key}:{kv.Value.Enabled}:{kv.Value.ReverseMatching}:{kv.Value.Keywords.Count}:{kv.Value.ExcludeKeywords.Count}"))}"));
         return $"{weekStartMonday:yyyy-MM-dd}|{today:yyyy-MM-dd}|{isDarkMode}|{limitBadgeLabel}|{string.Join(",", dayCodes)}|{groupNames}|{blockSig}";
     }
 

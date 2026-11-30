@@ -93,6 +93,8 @@ export const ActiveLimitModal: React.FC<ActiveLimitModalProps> = ({
   const [kwReverse, setKwReverse] = useState(false);
   const [keywords, setKeywords] = useState<string[]>([]);
   const [newKeyword, setNewKeyword] = useState('');
+  const [excludeKeywords, setExcludeKeywords] = useState<string[]>([]);
+  const [newExcludeKeyword, setNewExcludeKeyword] = useState('');
   const [kwCaseSensitive, setKwCaseSensitive] = useState(false);
   const [kwBlockMode, setKwBlockMode] = useState<'full_app' | 'keyword_only'>('full_app');
   const [bgEnabled, setBgEnabled] = useState(false);
@@ -126,6 +128,8 @@ export const ActiveLimitModal: React.FC<ActiveLimitModalProps> = ({
     setKwReverse(Boolean(kw?.reverse_keywords));
     setKeywords(kw?.keywords ? [...kw.keywords] : []);
     setNewKeyword('');
+    setExcludeKeywords(kw?.exclude_keywords ? [...kw.exclude_keywords] : []);
+    setNewExcludeKeyword('');
     setKwCaseSensitive(Boolean(kw?.case_sensitive));
     setKwBlockMode(kw?.block_mode || 'full_app');
     setBgEnabled(Boolean(draft.initialBackgroundConfig?.enabled));
@@ -192,6 +196,25 @@ export const ActiveLimitModal: React.FC<ActiveLimitModalProps> = ({
     setNewKeyword('');
   };
 
+  const handleAddExcludeKeyword = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const trimmed = newExcludeKeyword.trim();
+    if (!trimmed) return;
+    const exists = excludeKeywords.some((k) =>
+      kwCaseSensitive ? k === trimmed : k.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (exists) {
+      onShowAlert(
+        tClean('keyword_dialog_duplicate_keyword_title'),
+        tClean('keyword_dialog_duplicate_keyword_message', { keyword: trimmed }),
+        'warning'
+      );
+      return;
+    }
+    setExcludeKeywords((prev) => [...prev, trimmed]);
+    setNewExcludeKeyword('');
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const selectedDayIndices = activeDays
@@ -203,6 +226,7 @@ export const ActiveLimitModal: React.FC<ActiveLimitModalProps> = ({
         ? {
             enabled: false,
             keywords: [],
+            exclude_keywords: [],
             case_sensitive: false,
             block_mode: 'full_app',
             reverse_keywords: false,
@@ -210,6 +234,7 @@ export const ActiveLimitModal: React.FC<ActiveLimitModalProps> = ({
         : {
             enabled: kwEnabled,
             keywords,
+            exclude_keywords: excludeKeywords,
             case_sensitive: kwCaseSensitive,
             block_mode: kwBlockMode,
             reverse_keywords: kwReverse,
@@ -649,6 +674,65 @@ export const ActiveLimitModal: React.FC<ActiveLimitModalProps> = ({
                     ))}
                   </div>
                 )}
+
+                {/* Exception Keywords (Always Ignore) */}
+                <div className="pt-1 space-y-2 border-t border-[#E4E7EC] dark:border-[#334155]">
+                  <label
+                    htmlFor="active-limit-exclude-input"
+                    className="block text-[12px] font-semibold text-[#344054] dark:text-[#E2E8F0]"
+                    title={tClean('tooltip_rule_exclude_keywords')}
+                  >
+                    {tClean('keyword_modal_exclude_label')}
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      id="active-limit-exclude-input"
+                      type="text"
+                      value={newExcludeKeyword}
+                      onChange={(e) => setNewExcludeKeyword(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddExcludeKeyword();
+                        }
+                      }}
+                      placeholder={tClean('keyword_modal_exclude_placeholder')}
+                      className="flex-1 h-8 px-3 rounded-[7px] bg-white dark:bg-[#1E293B] border border-[#E4E7EC] dark:border-[#334155] text-[12px] text-[#182230] dark:text-[#F1F5F9] focus:outline-none focus:border-[#2563EB]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleAddExcludeKeyword()}
+                      className="px-3.5 h-8 rounded-[7px] bg-white dark:bg-[#1E293B] border border-[#BFD3FF] dark:border-[#3B82F6]/50 hover:bg-[#EFF6FF] dark:hover:bg-[#1E3A8A]/40 text-[#2563EB] dark:text-[#93C5FD] font-semibold text-[12px] shrink-0 cursor-pointer"
+                    >
+                      {tClean('keyword_modal_exclude_add')}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-[#667085] dark:text-[#94A3B8]">
+                    {tClean('keyword_modal_exclude_hint')}
+                  </p>
+                  {excludeKeywords.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {excludeKeywords.map((kw, idx) => (
+                        <span
+                          key={`exc-${kw}-${idx}`}
+                          className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-full bg-[#FFFAEB] dark:bg-[#451A03]/70 border border-[#F59E0B]/60 dark:border-[#D97706] text-[12px] font-medium text-[#B45309] dark:text-[#FDE68A]"
+                        >
+                          <span>{kw}</span>
+                          <button
+                            type="button"
+                            aria-label={`Remove excluded keyword ${kw}`}
+                            onClick={() =>
+                              setExcludeKeywords((p) => p.filter((_, i) => i !== idx))
+                            }
+                            className="text-[#B45309] dark:text-[#FDE68A] hover:text-[#D92D20] cursor-pointer"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
                 <div className="flex flex-wrap items-center gap-4 text-[12px]">
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">

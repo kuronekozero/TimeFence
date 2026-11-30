@@ -695,5 +695,10 @@
   "bug_report_email_opened_msg": "Email draft opened! Attach the highlighted file ({file}) from File Explorer and hit send.",
   "bug_report_mailapp_fallback_msg": "No default desktop email app was detected, so {file} was highlighted in File Explorer and the text was copied to clipboard. Try 'Open in Gmail' or attach it in your webmail.",
   "bug_report_browser_error_msg": "Could not open Gmail automatically. Attach {file} from File Explorer and email {email} (text copied to clipboard).",
-  "bug_report_build_error": "Could not create the bug report package. Please check the logs folder manually."
+  "bug_report_build_error": "Could not create the bug report package. Please check the logs folder manually.",
+  "keyword_modal_exclude_label": "Exception keywords (always ignore)",
+  "keyword_modal_exclude_placeholder": "Add excluded keyword or URL…",
+  "keyword_modal_exclude_add": "Add exception",
+  "keyword_modal_exclude_hint": "Never count time or block when an exception matches (e.g., include \"web.telegram.org\" and exclude a specific chat URL).",
+  "tooltip_rule_exclude_keywords": "Any window, tab, or URL matching an exception keyword is always ignored—it will never count toward the timer or be blocked, even if it also matches your main keywords."
 }

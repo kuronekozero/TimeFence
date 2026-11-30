@@ -68,6 +68,7 @@ public sealed class KeywordRuleConfig
     public bool CaseSensitive { get; set; }
     public KeywordBlockMode BlockMode { get; set; } = KeywordBlockMode.FullApp;
     public List<string> Keywords { get; set; } = new();
+    public List<string> ExcludeKeywords { get; set; } = new();
 }
 
 public sealed class BackgroundDetectionConfig

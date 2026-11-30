@@ -237,7 +237,9 @@ export interface ResolvedScheduleTargetRule {
 
 export function hasActiveKeywordFilter(rule?: KeywordConfig): boolean {
   return Boolean(
-    rule?.enabled && rule.keywords?.some((k) => k.trim().length > 0)
+    rule?.enabled &&
+      (rule.keywords?.some((k) => k.trim().length > 0) ||
+        rule.exclude_keywords?.some((k) => k.trim().length > 0))
   );
 }
 
@@ -246,6 +248,9 @@ function cloneKeywordConfig(rule: KeywordConfig): KeywordConfig {
     enabled: Boolean(rule.enabled),
     keywords: Array.from(
       new Set((rule.keywords || []).map((k) => k.trim()).filter(Boolean))
+    ),
+    exclude_keywords: Array.from(
+      new Set((rule.exclude_keywords || []).map((k) => k.trim()).filter(Boolean))
     ),
     case_sensitive: Boolean(rule.case_sensitive),
     block_mode: rule.block_mode || 'full_app',
@@ -397,10 +402,7 @@ function calculatePreviousAppUsageSeconds(
     }
   }
 
-  const hasActiveKeywords = Boolean(
-    keywordConfig?.enabled &&
-      keywordConfig.keywords.some((k) => k.trim().length > 0)
-  );
+  const hasActiveKeywords = hasActiveKeywordFilter(keywordConfig);
   if (!hasActiveKeywords) {
     return todayAppSeconds;
   }
@@ -411,7 +413,15 @@ function calculatePreviousAppUsageSeconds(
 
   const positiveRule: KeywordConfig = {
     enabled: true,
-    keywords: keywordConfig!.keywords,
+    keywords: keywordConfig!.reverse_keywords
+      ? [
+          ...(keywordConfig!.keywords || []),
+          ...(keywordConfig!.exclude_keywords || []),
+        ]
+      : keywordConfig!.keywords || [],
+    exclude_keywords: keywordConfig!.reverse_keywords
+      ? []
+      : keywordConfig!.exclude_keywords || [],
     case_sensitive: Boolean(keywordConfig!.case_sensitive),
     block_mode: keywordConfig!.block_mode,
     reverse_keywords: false,
@@ -526,7 +536,7 @@ export function shouldIncrementTimerOnTick(
         return Boolean(bgConfig?.enabled) || proc.isForeground;
       }
       const effKw = getEffectiveMemberKeywordConfig(timer, groups, kwConfig, proc.app);
-      if (effKw?.enabled && effKw.keywords.length > 0) {
+      if (hasActiveKeywordFilter(effKw)) {
         const kwOk = matchesKeywords(effKw, proc.windowTitle);
         if (!kwOk) {
           return Boolean(bgConfig?.enabled) || proc.isForeground;
@@ -714,8 +724,7 @@ export function evaluateEnforcement(params: {
             );
             const inAllowSet =
               allowedSet.has(norm) &&
-              (!effKw?.enabled ||
-                effKw.keywords.length === 0 ||
+              (!hasActiveKeywordFilter(effKw) ||
                 matchesKeywords(effKw, proc.windowTitle));
 
             if (!inAllowSet) {
@@ -814,7 +823,7 @@ export function buildSelectiveBackupPackage(
           ? Object.fromEntries(
               Object.entries(g.member_rules).map(([appKey, rule]) => [
                 appKey,
-                { ...rule, keywords: [...(rule.keywords || [])] },
+                cloneKeywordConfig(rule),
               ])
             )
           : undefined,
@@ -824,8 +833,12 @@ export function buildSelectiveBackupPackage(
   }
   if (selection.includeRules) {
     pkg.keywordConfigs = {
-      apps: { ...state.keywordConfigs.apps },
-      timers: { ...state.keywordConfigs.timers },
+      apps: Object.fromEntries(
+        Object.entries(state.keywordConfigs.apps || {}).map(([k, r]) => [k, cloneKeywordConfig(r)])
+      ),
+      timers: Object.fromEntries(
+        Object.entries(state.keywordConfigs.timers || {}).map(([k, r]) => [k, cloneKeywordConfig(r)])
+      ),
     };
     pkg.backgroundConfigs = {
       apps: { ...state.backgroundConfigs.apps },
@@ -984,7 +997,7 @@ export function applySelectiveBackupImport(
         ? Object.fromEntries(
             Object.entries(grp.member_rules).map(([k, r]) => [
               normalizeAppKey(k),
-              { ...r, keywords: [...(r.keywords || [])] },
+              cloneKeywordConfig(r),
             ])
           )
         : undefined,
@@ -1047,15 +1060,21 @@ export function applySelectiveBackupImport(
 
   if (selection.includeRules) {
     if (pkg.keywordConfigs) {
+      const clonedIncomingApps = Object.fromEntries(
+        Object.entries(pkg.keywordConfigs.apps || {}).map(([k, r]) => [k, cloneKeywordConfig(r)])
+      );
+      const clonedIncomingTimers = Object.fromEntries(
+        Object.entries(pkg.keywordConfigs.timers || {}).map(([k, r]) => [k, cloneKeywordConfig(r)])
+      );
       next.keywordConfigs =
         mode === 'replace'
           ? {
-              apps: { ...(pkg.keywordConfigs.apps || {}) },
-              timers: { ...(pkg.keywordConfigs.timers || {}) },
+              apps: clonedIncomingApps,
+              timers: clonedIncomingTimers,
             }
           : {
-              apps: { ...next.keywordConfigs.apps, ...(pkg.keywordConfigs.apps || {}) },
-              timers: { ...next.keywordConfigs.timers, ...(pkg.keywordConfigs.timers || {}) },
+              apps: { ...next.keywordConfigs.apps, ...clonedIncomingApps },
+              timers: { ...next.keywordConfigs.timers, ...clonedIncomingTimers },
             };
     }
     if (pkg.backgroundConfigs) {
