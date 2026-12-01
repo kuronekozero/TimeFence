@@ -167,34 +167,39 @@
                         <TextBlock Text="{x:Bind ViewModel.DistributionLabelText, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextMutedBrush}" Margin="0,4,0,0" />
                         <TextBlock Text="{x:Bind ViewModel.DistributionValueText, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" TextWrapping="Wrap" />
 
+                        <TextBlock Text="{x:Bind ViewModel.GitHubLabelText, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextMutedBrush}" Margin="0,4,0,0" />
+                        <HyperlinkButton
+                            Content="{x:Bind ViewModel.GitHubUrl}"
+                            NavigateUri="{x:Bind ViewModel.GitHubUrl}"
+                            Padding="0"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource BrandPrimaryBrush}" />
+
                         <Border Height="1" Background="{ThemeResource BorderHairlineBrush}" Margin="0,4" />
 
                         <TextBlock Text="{x:Bind ViewModel.ContactLabelText, Mode=OneWay}" FontSize="12" FontWeight="Medium" Foreground="{ThemeResource TextMutedBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.ContactEmail}" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource BrandPrimaryBrush}" IsTextSelectionEnabled="True" />
+                        <HyperlinkButton
+                            Content="{x:Bind ViewModel.GitHubIssuesUrl}"
+                            NavigateUri="{x:Bind ViewModel.GitHubIssuesUrl}"
+                            Padding="0"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource BrandPrimaryBrush}" />
 
-                        <StackPanel Spacing="8" Margin="0,2,0,0">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button
-                                    x:Name="CopyEmailButton"
-                                    Content="{x:Bind ViewModel.CopyEmailButtonText, Mode=OneWay}"
-                                    Style="{StaticResource OutlineBlueButtonStyle}"
-                                    Padding="12,5"
-                                    FontSize="12"
-                                    Click="CopyEmailButton_Click" />
-                                <Button
-                                    Content="{x:Bind ViewModel.OpenLogsButtonText, Mode=OneWay}"
-                                    Style="{StaticResource SubtleNeutralButtonStyle}"
-                                    Padding="12,5"
-                                    FontSize="12"
-                                    Click="OpenLogsFolderButton_Click" />
-                            </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
                             <Button
                                 Content="{x:Bind ViewModel.ReportBugButtonText, Mode=OneWay}"
                                 Style="{StaticResource PrimaryBlueButtonStyle}"
                                 Padding="14,6"
                                 FontSize="12"
-                                HorizontalAlignment="Left"
                                 Click="ReportBugButton_Click" />
+                            <Button
+                                Content="{x:Bind ViewModel.OpenLogsButtonText, Mode=OneWay}"
+                                Style="{StaticResource SubtleNeutralButtonStyle}"
+                                Padding="12,6"
+                                FontSize="12"
+                                Click="OpenLogsFolderButton_Click" />
                         </StackPanel>
 
                         <TextBlock Text="{x:Bind ViewModel.FooterNoteText, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource TextCaptionBrush}" TextWrapping="Wrap" />
@@ -214,7 +219,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Card 6: LICENSE & COPYRIGHT -->
+                <!-- Card 6: OPEN SOURCE & MIT LICENSE -->
                 <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" Padding="22,18">
                     <StackPanel Spacing="10">
                         <TextBlock Text="{x:Bind ViewModel.LegalEyebrowText, Mode=OneWay}" Style="{StaticResource EyebrowLabelStyle}" />

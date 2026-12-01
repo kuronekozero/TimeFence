@@ -65,11 +65,9 @@ public sealed partial class MainWindow : Window
     private readonly GlobalInputHookService _inputHook;
     private readonly ThemeService _themeService;
     private readonly LocalizationService _localization;
-    private readonly SteamworksService _steamworks;
 
     private SubclassProc? _windowSubclassDelegate;
     private nint _subclassedHwnd;
-    private DispatcherQueueTimer? _steamCallbacksTimer;
     private bool _allowRealExit;
     private bool _isPromptingAuth;
     private bool _isWindowClosed;
@@ -101,8 +99,7 @@ public sealed partial class MainWindow : Window
         TrayIconService trayIconService,
         GlobalInputHookService inputHook,
         ThemeService themeService,
-        LocalizationService localization,
-        SteamworksService steamworks)
+        LocalizationService localization)
     {
         ViewModel = viewModel;
         _services = services;
@@ -111,7 +108,6 @@ public sealed partial class MainWindow : Window
         _inputHook = inputHook;
         _themeService = themeService;
         _localization = localization;
-        _steamworks = steamworks;
 
         InitializeComponent();
         FocusDismissHelper.Attach(ShellRootGrid, ShellFocusSink);
@@ -120,10 +116,8 @@ public sealed partial class MainWindow : Window
         {
             _isWindowClosed = true;
             DetachWindowSessionSubclass();
-            _steamCallbacksTimer?.Stop();
         };
         AttachWindowSessionSubclass();
-        StartSteamCallbacksPumpIfNeeded();
         ConfigureWindowChrome();
         ApplyTheme(_themeService.IsDarkMode);
         _themeService.ThemeChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
@@ -717,31 +711,9 @@ public sealed partial class MainWindow : Window
         }
         _isShutdownExecuted = true;
 
-        _steamCallbacksTimer?.Stop();
         _coordinator.PrepareCleanShutdown();
         _coordinator.Dispose();
         _trayIconService.Dispose();
-        _steamworks.Shutdown();
-    }
-
-    private void StartSteamCallbacksPumpIfNeeded()
-    {
-        if (!_steamworks.IsSteamInitialized)
-        {
-            return;
-        }
-
-        _steamCallbacksTimer = DispatcherQueue.CreateTimer();
-        _steamCallbacksTimer.Interval = TimeSpan.FromSeconds(1);
-        _steamCallbacksTimer.IsRepeating = true;
-        _steamCallbacksTimer.Tick += (_, _) =>
-        {
-            if (!_isWindowClosed)
-            {
-                _steamworks.RunCallbacks();
-            }
-        };
-        _steamCallbacksTimer.Start();
     }
 
     private void AttachWindowSessionSubclass()

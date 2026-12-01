@@ -7,7 +7,7 @@ param(
 
     [string]$Version = "1.0.0",
 
-    [ValidateSet("All", "Installer", "Steam")]
+    [ValidateSet("All", "Installer")]
     [string]$TargetMode = "All",
 
     [switch]$SkipTests
@@ -23,7 +23,6 @@ $WinUiProjPath = Join-Path $RepoRoot "TimeFence.WinUI\TimeFence.WinUI.csproj"
 $StagingDir = Join-Path $PSScriptRoot "staging\$Runtime"
 $WatchdogStageTemp = Join-Path $PSScriptRoot "staging\watchdog-$Runtime"
 $DistDir = Join-Path $RepoRoot "dist"
-$SteamStagingDir = Join-Path $DistDir "steam-staging"
 $IssScriptPath = Join-Path $PSScriptRoot "TimeFence.iss"
 
 $Platform = if ($Runtime -eq "win-arm64") { "ARM64" } else { "x64" }
@@ -104,33 +103,6 @@ foreach ($rel in $RequiredFiles) {
     if (-not (Test-Path $full)) {
         throw "Verification failed: missing required staged file '$full'"
     }
-}
-
-# Build SteamPipe clean depot staging directory
-if ($TargetMode -eq "All" -or $TargetMode -eq "Steam") {
-    Write-Host "`n[Steam] Preparing clean SteamPipe staging folder..." -ForegroundColor Yellow
-    if (Test-Path $SteamStagingDir) { Remove-Item -Recurse -Force $SteamStagingDir }
-    New-Item -ItemType Directory -Force -Path $SteamStagingDir | Out-Null
-    Copy-Item -Path (Join-Path $StagingDir "*") -Destination $SteamStagingDir -Recurse -Force
-
-    # Strip debug symbols, local logs, and dev-only steam_appid overrides
-    Get-ChildItem -Path $SteamStagingDir -Filter "*.pdb" -Recurse | Remove-Item -Force
-    Get-ChildItem -Path $SteamStagingDir -Filter "*.log" -Recurse | Remove-Item -Force
-    foreach ($devFile in @("steam_appid.txt", "steam_appid.dev.txt")) {
-        $devPath = Join-Path $SteamStagingDir $devFile
-        if (Test-Path $devPath) { Remove-Item -Force $devPath }
-    }
-
-    # Bundle steam_api64.dll automatically if developer placed it in steam/
-    $BundledSteamDll = Join-Path $RepoRoot "steam\steam_api64.dll"
-    if (Test-Path $BundledSteamDll) {
-        Copy-Item -Force $BundledSteamDll (Join-Path $SteamStagingDir "steam_api64.dll")
-        Write-Host "Bundled Steamworks SDK binary: steam_api64.dll" -ForegroundColor Green
-    } else {
-        Write-Warning "steam\steam_api64.dll not found. Optional Steamworks callbacks will remain inactive unless you place Valve's steam_api64.dll inside steam\ before packaging."
-    }
-
-    Write-Host "Steam depot staging folder ready: $SteamStagingDir" -ForegroundColor Green
 }
 
 if ($TargetMode -eq "All" -or $TargetMode -eq "Installer") {

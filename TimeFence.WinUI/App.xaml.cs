@@ -99,8 +99,6 @@ public partial class App : Application
             var localization = _serviceProvider.GetRequiredService<LocalizationService>();
             var coordinator = _serviceProvider.GetRequiredService<MonitoringCoordinatorService>();
             var themeService = _serviceProvider.GetRequiredService<ThemeService>();
-            var steamworks = _serviceProvider.GetRequiredService<SteamworksService>();
-            steamworks.InitializeIfLaunchedFromSteam(cmdArgs);
             if (coordinator.Settings.StartWithWindows)
             {
                 _serviceProvider.GetRequiredService<StartupRegistryService>().SetEnabled(true);
@@ -180,7 +178,6 @@ public partial class App : Application
 
         // Windows Native & Background Services
         services.AddSingleton<ThemeService>();
-        services.AddSingleton<SteamworksService>();
         services.AddSingleton<ProcessMonitorService>();
         services.AddSingleton<BrowserInspectorService>();
         services.AddSingleton<GlobalInputHookService>();

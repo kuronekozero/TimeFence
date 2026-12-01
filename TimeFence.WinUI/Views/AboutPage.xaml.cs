@@ -6,7 +6,6 @@ using TimeFence.WinUI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Windows.ApplicationModel.DataTransfer;
 
 namespace TimeFence.WinUI.Views;
 
@@ -50,24 +49,6 @@ public sealed partial class AboutPage : Page
         catch (Exception ex)
         {
             AppDiagnosticLogService.LogError("About.ReportBug", "Failed opening bug report dialog", ex);
-        }
-    }
-
-    private async void CopyEmailButton_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var package = new DataPackage();
-            package.SetText(ViewModel.ContactEmail);
-            Clipboard.SetContent(package);
-
-            CopyEmailButton.Content = ViewModel.CopiedEmailButtonText;
-            await Task.Delay(1800);
-            CopyEmailButton.Content = ViewModel.CopyEmailButtonText;
-        }
-        catch (Exception ex)
-        {
-            AppDiagnosticLogService.LogError("About.CopyEmail", "Failed copying support email to clipboard", ex);
         }
     }
 

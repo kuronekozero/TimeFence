@@ -780,7 +780,7 @@ public sealed class DomainServicesTests
     }
 
     [Fact]
-    public void BugReportService_PackagesLogsEvenWhenSharedLockedAndBuildsEmailUris()
+    public void BugReportService_PackagesLogsEvenWhenSharedLockedAndBuildsGitHubIssueUri()
     {
         var tempRoot = Path.Combine(Path.GetTempPath(), $"timefence-bugreport-test-{Guid.NewGuid():N}");
         var logsDir = Path.Combine(tempRoot, "logs");
@@ -811,16 +811,16 @@ public sealed class DomainServicesTests
                         "Clicked statistics tab and saw an issue.",
                         IncludeLogs: true,
                         AppVersion: "1.0.0",
-                        Edition: "Steam Software",
+                        Edition: "Windows Standalone",
                         LanguageCode: "en"),
                     customLogDirectory: logsDir,
                     customOutputDirectory: outDir);
 
                 Assert.True(File.Exists(withLogs.ZipFilePath));
                 Assert.Equal(2, withLogs.IncludedLogFiles);
-                Assert.StartsWith("mailto:prometheus.tim123@gmail.com?", withLogs.MailtoUri, StringComparison.Ordinal);
-                Assert.Contains("https://mail.google.com/mail/?view=cm", withLogs.GmailComposeUri, StringComparison.Ordinal);
-                Assert.Contains("Clicked statistics tab", withLogs.EmailBody, StringComparison.Ordinal);
+                Assert.StartsWith("https://github.com/kuronekozero/TimeFence/issues/new?", withLogs.GitHubNewIssueUri, StringComparison.Ordinal);
+                Assert.Contains("Clicked statistics tab", withLogs.IssueBody, StringComparison.Ordinal);
+                Assert.DoesNotContain("gmail", withLogs.IssueBody, StringComparison.OrdinalIgnoreCase);
 
                 using var archive = System.IO.Compression.ZipFile.OpenRead(withLogs.ZipFilePath);
                 var entryNames = archive.Entries.Select(e => e.FullName).ToList();
@@ -831,7 +831,7 @@ public sealed class DomainServicesTests
                 using var summaryReader = new StreamReader(archive.GetEntry("report_summary.txt")!.Open());
                 var summaryText = summaryReader.ReadToEnd();
                 Assert.Contains("Clicked statistics tab and saw an issue.", summaryText);
-                Assert.Contains("Steam Software", summaryText);
+                Assert.Contains("Windows Standalone", summaryText);
             }
 
             // When IncludeLogs is false, no log entries should be packed

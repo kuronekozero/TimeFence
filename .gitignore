@@ -1,9 +1,7 @@
-# Build artifacts & dependencies
-node_modules/
-dist/
-dist-ssr/
+# Build artifacts & IDE files
 bin/
 obj/
+dist/
 .vs/
 .vscode/
 *.user
@@ -14,7 +12,6 @@ obj/
 installer/staging/
 
 # Runtime & generated state
-.playwright-cli/
 screenshots/
 *.pyc
 __pycache__/

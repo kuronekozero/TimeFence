@@ -55,7 +55,7 @@
         <TextBlock
             x:Name="SubtitleText"
             Grid.Row="1"
-            Text="Describe what went wrong and send it with your diagnostic logs to prometheus.tim123@gmail.com."
+            Text="Describe what went wrong and open a bug report issue on the project's GitHub page (https://github.com/kuronekozero/TimeFence/issues)."
             FontSize="13"
             Foreground="{ThemeResource TextMutedBrush}"
             TextWrapping="Wrap" />
@@ -148,15 +148,10 @@
                     Style="{StaticResource SubtleNeutralButtonStyle}"
                     Click="CloseButton_Click" />
                 <Button
-                    x:Name="OpenGmailButton"
-                    Content="Open in Gmail"
-                    Style="{StaticResource OutlineBlueButtonStyle}"
-                    Click="OpenGmailButton_Click" />
-                <Button
-                    x:Name="OpenMailAppButton"
-                    Content="Open email app"
+                    x:Name="OpenGitHubButton"
+                    Content="Open GitHub Issues"
                     Style="{StaticResource PrimaryBlueButtonStyle}"
-                    Click="OpenMailAppButton_Click" />
+                    Click="OpenGitHubButton_Click" />
             </StackPanel>
         </Grid>
     </Grid>

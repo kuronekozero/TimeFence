@@ -9,7 +9,6 @@ namespace TimeFence.WinUI.ViewModels;
 public sealed partial class AboutViewModel : ObservableObject
 {
     private readonly LocalizationService _localization;
-    private readonly SteamworksService _steamworks;
 
     public string BrandNameText => "TimeFence";
     public string BrandSubtitleText => "APP & WEBSITE CONTROL";
@@ -30,30 +29,29 @@ public sealed partial class AboutViewModel : ObservableObject
     [ObservableProperty] private string _featuresHeadingText = "FEATURES";
     [ObservableProperty] private string _devHeadingText = "DEVELOPER & SUPPORT";
     [ObservableProperty] private string _devSublabelText = "Application details";
-    [ObservableProperty] private string _devBodyText = "TimeFence is privately developed and maintained as a dedicated Windows productivity utility.";
-    [ObservableProperty] private string _distributionLabelText = "Distribution";
-    [ObservableProperty] private string _distributionValueText = "Windows Desktop Software (Steam & Standalone)";
-    [ObservableProperty] private string _contactLabelText = "Contact & feedback";
-    [ObservableProperty] private string _copyEmailButtonText = "Copy email";
-    [ObservableProperty] private string _copiedEmailButtonText = "Copied!";
+    [ObservableProperty] private string _devBodyText = "TimeFence is open-source software, distributed under the MIT License.";
+    [ObservableProperty] private string _distributionLabelText = "License";
+    [ObservableProperty] private string _distributionValueText = "Open Source (MIT License)";
+    [ObservableProperty] private string _gitHubLabelText = "GitHub repository";
+    [ObservableProperty] private string _contactLabelText = "Bug reports & feedback";
     [ObservableProperty] private string _openLogsButtonText = "Open logs folder";
     [ObservableProperty] private string _reportBugButtonText = "Report a bug";
     [ObservableProperty] private string _footerNoteText = "All monitoring data stays locally on your device.";
     [ObservableProperty] private string _privacyEyebrowText = "PRIVACY & LOCAL DATA";
     [ObservableProperty] private string _privacyBodyText = "TimeFence runs 100% locally on your PC. Zero telemetry, zero analytics tracking, and no cloud uploads—your limits, schedules, and history stay in your local AppData folder and survive app updates.";
-    [ObservableProperty] private string _legalEyebrowText = "LICENSE & COPYRIGHT";
-    [ObservableProperty] private string _copyrightNoticeText = "© 2026 Timofei Popov. All rights reserved.";
-    [ObservableProperty] private string _openSourceNoticesText = "Built on Windows (.NET 8 & WinUI 3) using third-party runtime components provided under their respective authors' terms. Steamworks integration activates only when launched via Steam.";
+    [ObservableProperty] private string _legalEyebrowText = "OPEN SOURCE & MIT LICENSE";
+    [ObservableProperty] private string _copyrightNoticeText = "© 2026 Timofei Popov — Open source, distributed under the MIT License.";
+    [ObservableProperty] private string _openSourceNoticesText = "TimeFence is open-source software distributed under the MIT License. Built on Windows (.NET 8 & WinUI 3) using third-party runtime components provided under their respective authors' terms.";
 
     public string VersionText { get; }
-    public string ContactEmail => "prometheus.tim123@gmail.com";
+    public string GitHubUrl => BugReportService.GitHubRepoUrl;
+    public string GitHubIssuesUrl => BugReportService.GitHubIssuesUrl;
 
     public ObservableCollection<string> Features { get; } = new();
 
-    public AboutViewModel(LocalizationService localization, SteamworksService steamworks)
+    public AboutViewModel(LocalizationService localization)
     {
         _localization = localization;
-        _steamworks = steamworks;
         VersionText = ResolveAppVersion();
         _localization.LanguageChanged += (_, _) => RefreshLocalizedLabels();
         RefreshLocalizedLabels();
@@ -87,26 +85,23 @@ public sealed partial class AboutViewModel : ObservableObject
         UiFrameworkLabelText = _localization.GetClean("about_ui_label", "UI framework");
         UiFrameworkText = _localization.GetClean("about_ui_value", "WinUI 3 (Windows App SDK)");
         EditionLabelText = _localization.GetClean("about_edition_label", "Edition");
-        EditionValueText = _steamworks.IsSteamEnvironmentDetected
-            ? _localization.GetClean("about_edition_steam", "Steam Software Edition")
-            : _localization.GetClean("about_edition_standalone", "Windows Standalone Edition");
+        EditionValueText = _localization.GetClean("about_edition_standalone", "Windows Standalone Edition");
         FeaturesHeadingText = _localization.GetClean("about_features_heading", "FEATURES");
         DevHeadingText = _localization.GetClean("about_dev_heading", "DEVELOPER & SUPPORT");
         DevSublabelText = _localization.GetClean("about_dev_sublabel", "Application details");
-        DevBodyText = _localization.GetClean("about_dev_body", "TimeFence is privately developed and maintained as a dedicated Windows productivity utility.");
-        DistributionLabelText = _localization.GetClean("about_license_label", "Distribution");
-        DistributionValueText = _localization.GetClean("about_license_value", "Windows Desktop Software (Steam & Standalone)");
-        ContactLabelText = _localization.GetClean("about_contact_label", "Contact & feedback");
-        CopyEmailButtonText = _localization.GetClean("about_copy_email_btn", "Copy email");
-        CopiedEmailButtonText = _localization.GetClean("about_copied_email_btn", "Copied!");
+        DevBodyText = _localization.GetClean("about_dev_body", "TimeFence is open-source software, distributed under the MIT License.");
+        DistributionLabelText = _localization.GetClean("about_license_label", "License");
+        DistributionValueText = _localization.GetClean("about_license_value", "Open Source (MIT License)");
+        GitHubLabelText = _localization.GetClean("about_github_label", "GitHub repository");
+        ContactLabelText = _localization.GetClean("about_contact_label", "Bug reports & feedback");
         OpenLogsButtonText = _localization.GetClean("about_open_logs_btn", "Open logs folder");
         ReportBugButtonText = _localization.GetClean("about_report_bug_btn", "Report a bug");
         FooterNoteText = _localization.GetClean("about_footer_note", "All monitoring data stays locally on your device.");
         PrivacyEyebrowText = _localization.GetClean("about_privacy_title", "PRIVACY & LOCAL DATA");
         PrivacyBodyText = _localization.GetClean("about_privacy_body", "TimeFence runs 100% locally on your PC. Zero telemetry, zero analytics tracking, and no cloud uploads—your limits, schedules, and history stay in your local AppData folder and survive app updates.");
-        LegalEyebrowText = _localization.GetClean("about_legal_heading", "LICENSE & COPYRIGHT");
-        CopyrightNoticeText = _localization.GetClean("about_copyright_notice", "© 2026 Timofei Popov. All rights reserved.");
-        OpenSourceNoticesText = _localization.GetClean("about_oss_notices", "Built on Windows (.NET 8 & WinUI 3) using third-party runtime components provided under their respective authors' terms. Steamworks integration activates only when launched via Steam.");
+        LegalEyebrowText = _localization.GetClean("about_legal_heading", "OPEN SOURCE & MIT LICENSE");
+        CopyrightNoticeText = _localization.GetClean("about_copyright_notice", "© 2026 Timofei Popov — Open source, distributed under the MIT License.");
+        OpenSourceNoticesText = _localization.GetClean("about_oss_notices", "TimeFence is open-source software distributed under the MIT License. Built on Windows (.NET 8 & WinUI 3) using third-party runtime components provided under their respective authors' terms.");
 
         Features.Clear();
         Features.Add(_localization.GetClean("about_feature_item_1", "Flexible daily, weekday, or single-date app limits"));

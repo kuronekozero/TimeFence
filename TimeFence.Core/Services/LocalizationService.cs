@@ -142,7 +142,7 @@ public sealed class LocalizationService
             var isSymbolOrSpace =
                 hasVs16 ||
                 rune.Value == 0x2139 || // ℹ INFORMATION SOURCE (OtherLetter)
-                cat == System.Globalization.UnicodeCategory.OtherSymbol ||
+                (cat == System.Globalization.UnicodeCategory.OtherSymbol && rune.Value != 0x00A9) ||
                 cat == System.Globalization.UnicodeCategory.ModifierSymbol ||
                 cat == System.Globalization.UnicodeCategory.Format ||
                 cat == System.Globalization.UnicodeCategory.NonSpacingMark ||

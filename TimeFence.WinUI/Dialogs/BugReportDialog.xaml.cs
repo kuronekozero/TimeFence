@@ -14,7 +14,6 @@ public sealed partial class BugReportDialog : ContentDialog
 {
     private readonly BugReportService _bugReportService;
     private readonly LocalizationService _localization;
-    private readonly SteamworksService _steamworks;
 
     private BugReportBundleResult? _cachedBundle;
     private string _cachedDescription = string.Empty;
@@ -22,12 +21,10 @@ public sealed partial class BugReportDialog : ContentDialog
 
     public BugReportDialog(
         BugReportService bugReportService,
-        LocalizationService localization,
-        SteamworksService steamworks)
+        LocalizationService localization)
     {
         _bugReportService = bugReportService;
         _localization = localization;
-        _steamworks = steamworks;
         InitializeComponent();
         FocusDismissHelper.Attach(this, DialogFocusSink);
     }
@@ -43,8 +40,8 @@ public sealed partial class BugReportDialog : ContentDialog
         DialogTitleText.Text = _localization.GetClean("bug_report_title", "Report a bug");
         SubtitleText.Text = _localization.GetClean(
                 "bug_report_subtitle",
-                "Describe what went wrong and send it with your diagnostic logs to {email}.")
-            .Replace("{email}", BugReportService.SupportEmail, StringComparison.Ordinal);
+                "Describe what went wrong and open a bug report issue on the project's GitHub page ({github}).")
+            .Replace("{github}", BugReportService.GitHubIssuesUrl, StringComparison.Ordinal);
 
         DescriptionLabelText.Text = _localization.GetClean("bug_report_desc_label", "WHAT HAPPENED?");
         DescriptionBox.PlaceholderText = _localization.GetClean(
@@ -75,8 +72,7 @@ public sealed partial class BugReportDialog : ContentDialog
 
         SaveZipOnlyButton.Content = _localization.GetClean("bug_report_save_zip_btn", "Save .zip only");
         CloseButton.Content = _localization.GetClean("bug_report_close_btn", "Close");
-        OpenGmailButton.Content = _localization.GetClean("bug_report_gmail_btn", "Open in Gmail");
-        OpenMailAppButton.Content = _localization.GetClean("bug_report_mailapp_btn", "Open email app");
+        OpenGitHubButton.Content = _localization.GetClean("bug_report_github_btn", "Open GitHub Issues");
     }
 
     private void ReportInputs_Changed(object sender, RoutedEventArgs e)
@@ -100,52 +96,26 @@ public sealed partial class BugReportDialog : ContentDialog
 
         var msg = _localization.GetClean(
                 "bug_report_zip_ready_msg",
-                "Created {file} and highlighted it in File Explorer. Summary copied to clipboard — just attach the .zip when emailing {email}.")
+                "Created {file} and highlighted it in File Explorer. Summary copied to clipboard — attach the .zip when opening a bug report issue on GitHub ({github}).")
             .Replace("{file}", bundle.ZipFileName, StringComparison.Ordinal)
-            .Replace("{email}", BugReportService.SupportEmail, StringComparison.Ordinal);
+            .Replace("{github}", BugReportService.GitHubIssuesUrl, StringComparison.Ordinal);
 
         ShowStatusBanner(msg, bundle.ZipFilePath, isError: false);
     }
 
-    private void OpenMailAppButton_Click(object sender, RoutedEventArgs e)
+    private void OpenGitHubButton_Click(object sender, RoutedEventArgs e)
     {
         if (!TryBuildBundleAndPrepareHelpers(out var bundle))
         {
             return;
         }
 
-        var launched = TryLaunchShellUri(bundle.MailtoUri);
+        var launched = TryLaunchShellUri(bundle.GitHubNewIssueUri);
         if (launched)
         {
             var msg = _localization.GetClean(
-                    "bug_report_email_opened_msg",
-                    "Email draft opened! Attach the highlighted file ({file}) from File Explorer and hit send.")
-                .Replace("{file}", bundle.ZipFileName, StringComparison.Ordinal);
-            ShowStatusBanner(msg, bundle.ZipFilePath, isError: false);
-        }
-        else
-        {
-            var msg = _localization.GetClean(
-                    "bug_report_mailapp_fallback_msg",
-                    "No default desktop email app was detected, so {file} was highlighted in File Explorer and the text was copied to clipboard. Try 'Open in Gmail' or attach it in your webmail.")
-                .Replace("{file}", bundle.ZipFileName, StringComparison.Ordinal);
-            ShowStatusBanner(msg, bundle.ZipFilePath, isError: true);
-        }
-    }
-
-    private void OpenGmailButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (!TryBuildBundleAndPrepareHelpers(out var bundle))
-        {
-            return;
-        }
-
-        var launched = TryLaunchShellUri(bundle.GmailComposeUri);
-        if (launched)
-        {
-            var msg = _localization.GetClean(
-                    "bug_report_email_opened_msg",
-                    "Email draft opened! Attach the highlighted file ({file}) from File Explorer and hit send.")
+                    "bug_report_github_opened_msg",
+                    "GitHub issue page opened! Review the prefilled details and attach the highlighted file ({file}) from File Explorer.")
                 .Replace("{file}", bundle.ZipFileName, StringComparison.Ordinal);
             ShowStatusBanner(msg, bundle.ZipFilePath, isError: false);
         }
@@ -153,9 +123,9 @@ public sealed partial class BugReportDialog : ContentDialog
         {
             var msg = _localization.GetClean(
                     "bug_report_browser_error_msg",
-                    "Could not open Gmail automatically. Attach {file} from File Explorer and email {email} (text copied to clipboard).")
+                    "Could not open GitHub automatically. Open {github} in your browser and attach {file} from File Explorer (summary copied to clipboard).")
                 .Replace("{file}", bundle.ZipFileName, StringComparison.Ordinal)
-                .Replace("{email}", BugReportService.SupportEmail, StringComparison.Ordinal);
+                .Replace("{github}", BugReportService.GitHubIssuesUrl, StringComparison.Ordinal);
             ShowStatusBanner(msg, bundle.ZipFilePath, isError: true);
         }
     }
@@ -181,7 +151,7 @@ public sealed partial class BugReportDialog : ContentDialog
             else
             {
                 var version = ResolveAppVersion();
-                var edition = _steamworks.IsSteamEnvironmentDetected ? "Steam Software" : "Windows Standalone";
+                var edition = "Windows Standalone";
                 var req = new BugReportRequest(
                     description,
                     includeLogs,
@@ -195,7 +165,7 @@ public sealed partial class BugReportDialog : ContentDialog
                 _cachedIncludeLogs = includeLogs;
             }
 
-            TryCopyTextToClipboard(bundle.EmailBody);
+            TryCopyTextToClipboard(bundle.IssueBody);
             RevealFileInExplorer(bundle.ZipFilePath);
             return true;
         }

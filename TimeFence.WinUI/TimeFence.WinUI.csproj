@@ -22,7 +22,7 @@
     <Product>TimeFence</Product>
     <Company>Timofei Popov</Company>
     <Authors>Timofei Popov</Authors>
-    <Copyright>© 2026 Timofei Popov. All rights reserved.</Copyright>
+    <Copyright>© 2026 Timofei Popov. Open source, distributed under the MIT License.</Copyright>
     <Description>TimeFence — Application and website time limits, focus scheduling, and usage analytics for Windows.</Description>
   </PropertyGroup>
 

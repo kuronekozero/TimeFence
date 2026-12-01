@@ -22,14 +22,15 @@ public sealed record BugReportBundleResult(
     string ZipFileName,
     int IncludedLogFiles,
     long TotalLogBytes,
-    string EmailSubject,
-    string EmailBody,
-    string MailtoUri,
-    string GmailComposeUri);
+    string IssueTitle,
+    string IssueBody,
+    string GitHubNewIssueUri);
 
 public sealed class BugReportService
 {
-    public const string SupportEmail = "prometheus.tim123@gmail.com";
+    public const string GitHubRepoUrl = "https://github.com/kuronekozero/TimeFence";
+    public const string GitHubIssuesUrl = "https://github.com/kuronekozero/TimeFence/issues";
+    public const string GitHubNewIssueUrl = "https://github.com/kuronekozero/TimeFence/issues/new";
     private const int MaxUrlBodyLength = 1200;
 
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
@@ -127,14 +128,12 @@ public sealed class BugReportService
         var versionLabel = string.IsNullOrWhiteSpace(request.AppVersion) ? "1.0.0" : request.AppVersion.Trim();
         var editionLabel = string.IsNullOrWhiteSpace(request.Edition) ? "Windows" : request.Edition.Trim();
 
-        var subject = $"[TimeFence Bug Report] v{versionLabel} ({editionLabel})";
-        var fullEmailBody = BuildEmailBody(description, versionLabel, editionLabel, zipFileName, packedFiles.Count(p => p.Note is null), request.IncludeLogs, truncateDescription: false);
-        var urlEmailBody = BuildEmailBody(description, versionLabel, editionLabel, zipFileName, packedFiles.Count(p => p.Note is null), request.IncludeLogs, truncateDescription: true);
+        var issueTitle = $"[Bug Report] v{versionLabel} ({editionLabel})";
+        var fullIssueBody = BuildIssueBody(description, versionLabel, editionLabel, zipFileName, packedFiles.Count(p => p.Note is null), request.IncludeLogs, truncateDescription: false);
+        var urlIssueBody = BuildIssueBody(description, versionLabel, editionLabel, zipFileName, packedFiles.Count(p => p.Note is null), request.IncludeLogs, truncateDescription: true);
 
-        var mailtoUri =
-            $"mailto:{SupportEmail}?subject={Uri.EscapeDataString(subject)}&body={Uri.EscapeDataString(urlEmailBody)}";
-        var gmailUri =
-            $"https://mail.google.com/mail/?view=cm&fs=1&to={Uri.EscapeDataString(SupportEmail)}&su={Uri.EscapeDataString(subject)}&body={Uri.EscapeDataString(urlEmailBody)}";
+        var gitHubNewIssueUri =
+            $"{GitHubNewIssueUrl}?title={Uri.EscapeDataString(issueTitle)}&body={Uri.EscapeDataString(urlIssueBody)}";
 
         var successfullyIncluded = packedFiles.Count(p => p.Note is null);
         AppDiagnosticLogService.LogInfo(
@@ -146,10 +145,9 @@ public sealed class BugReportService
             zipFileName,
             successfullyIncluded,
             totalLogBytes,
-            subject,
-            fullEmailBody,
-            mailtoUri,
-            gmailUri);
+            issueTitle,
+            fullIssueBody,
+            gitHubNewIssueUri);
     }
 
     public static string FormatByteSize(long bytes)
@@ -291,7 +289,7 @@ public sealed class BugReportService
         return sb.ToString();
     }
 
-    private static string BuildEmailBody(
+    private static string BuildIssueBody(
         string description,
         string version,
         string edition,
@@ -311,17 +309,15 @@ public sealed class BugReportService
             : "Logs omitted by user";
 
         var sb = new StringBuilder();
-        sb.AppendLine("Hi Timofei,");
-        sb.AppendLine();
-        sb.AppendLine("What happened:");
+        sb.AppendLine("## What happened");
         sb.AppendLine(desc);
         sb.AppendLine();
-        sb.AppendLine("--- System Info ---");
-        sb.AppendLine($"TimeFence: v{version} ({edition})");
-        sb.AppendLine($"OS: {RuntimeInformation.OSDescription}");
-        sb.AppendLine($"Diagnostics: {logsNote}");
+        sb.AppendLine("## System Info");
+        sb.AppendLine($"- **TimeFence:** v{version} ({edition})");
+        sb.AppendLine($"- **OS:** {RuntimeInformation.OSDescription}");
+        sb.AppendLine($"- **Diagnostics:** {logsNote}");
         sb.AppendLine();
-        sb.AppendLine($"[Please attach this generated bundle to your email: {zipFileName}]");
+        sb.AppendLine($"_[Please attach the generated diagnostic bundle `{zipFileName}` to this GitHub issue if logs are helpful]_");
         return sb.ToString();
     }
 }
