@@ -1,6 +1,10 @@
-![TimeFence Logo](logo/logo_large.png)
+<div align="center">
 
-# TimeFence — Monitor. Schedule. Control.
+<img src="logo/logo_large.png" alt="TimeFence Logo" width="112" height="112" />
+
+# TimeFence
+
+### **Monitor. Schedule. Control.**
 
 A native, privacy-first **Windows 10 & 11** application and website time-management suite built with **C# (.NET 8)** and **WinUI 3**.
 
@@ -11,26 +15,52 @@ A native, privacy-first **Windows 10 & 11** application and website time-managem
 [![Architecture](https://img.shields.io/badge/Arch-x64%20%7C%20ARM64-1E293B?style=for-the-badge)](TimeFence.sln)
 [![Build Windows Installer](https://img.shields.io/github/actions/workflow/status/kuronekozero/TimeFence/build-windows-installer.yml?style=for-the-badge&label=CI%20Build)](https://github.com/kuronekozero/TimeFence/actions/workflows/build-windows-installer.yml)
 
-[Why TimeFence](#why-timefence) • [Feature Tour](#feature-tour) • [Download](#download--installation) • [Build from Source](#building-from-source) • [Architecture](#architecture) • [Privacy](#privacy--security) • [License](#license)
+<p>
+  <a href="#why-timefence">Why TimeFence</a> •
+  <a href="#feature-tour">Feature Tour</a> •
+  <a href="#download--installation">Download</a> •
+  <a href="#building-from-source">Build from Source</a> •
+  <a href="#architecture">Architecture</a> •
+  <a href="#privacy--security">Privacy</a> •
+  <a href="#license">License</a>
+</p>
 
----
+<br />
 
-![TimeFence Dashboard — Application Groups, Active Limits & Schedules](docs/screenshots/dashboard.png)
+<img src="screenshots/dashboard.png" alt="TimeFence Dashboard — Application Groups, Active Limits & Schedules" width="100%" />
 
-*TimeFence Dashboard in Dark Mode — unified application groups, per-member keyword filters, daily budgets, and live monitoring protection.*
+<sub><i>TimeFence Dashboard in Dark Mode — unified app groups, per-member keyword filters, daily budgets, and live monitoring protection.</i></sub>
+
+</div>
 
 ---
 
 ## Why TimeFence?
 
-Most screen-time tools either lock your data behind subscriptions and cloud accounts, rely on fragile browser extensions that are easy to disable, or lag behind as heavy web wrappers. **TimeFence** is engineered from the ground up as a fast, self-contained Windows desktop application that keeps everything on your device.
+Most screen-time tools either lock your data behind subscriptions and cloud accounts, rely on fragile browser extensions that are easy to disable, or lag behind as heavy Electron wrappers. **TimeFence** is engineered from the ground up as a fast, self-contained Windows desktop application that keeps everything on your device.
 
-| Pillar | What TimeFence Delivers |
-| :--- | :--- |
-| **100% Local & Private** | Zero accounts, zero cloud sync, zero telemetry. All limits, schedules, and history stay in `%LOCALAPPDATA%\TimeFence` protected with Windows DPAPI and AES-GCM encryption. |
-| **Extension-Free Web Control** | Uses native Windows UI Automation to inspect active browser address bars, open tabs, and window titles across Chrome, Edge, Firefox, Brave, Opera, Vivaldi, and Arc. |
-| **Tamper-Resistant Watchdog** | Includes a lightweight headless companion process (`TimeFence.Watchdog.exe`), password-locked rules & uninstallation, and configurable reopen cooldown delays. |
-| **Native WinUI 3 Performance** | Built with C# (.NET 8) and Windows App SDK for crisp Per-Monitor V2 DPI scaling, instant Light/Dark themes, and low-overhead background tray monitoring. |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🔒 100% Local &amp; Private</h3>
+      No accounts, no cloud sync, no background telemetry. Your usage history, limits, and schedules stay in <code>%LOCALAPPDATA%\TimeFence</code> protected by Windows DPAPI and AES-GCM encryption.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🌐 Extension-Free Web Control</h3>
+      Uses native Windows UI Automation to inspect active browser address bars, open tab titles, and window titles directly — works across Chrome, Edge, Firefox, Brave, Opera, Vivaldi, and Arc.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🛡️ Tamper-Resistant Watchdog</h3>
+      Includes a lightweight headless companion process (<code>TimeFence.Watchdog.exe</code>), password-locked configuration &amp; uninstall checks, and intentional reopen cooldown delays.
+    </td>
+    <td width="50%" valign="top">
+      <h3>⚡ Native WinUI 3 Performance</h3>
+      Built with C# (.NET 8) and the Windows App SDK for crisp Per-Monitor V2 DPI scaling, instant Light/Dark themes, and low-overhead background tray monitoring.
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -40,11 +70,13 @@ Most screen-time tools either lock your data behind subscriptions and cloud acco
 
 Get clear visibility into how your day is spent across **Day**, **Week**, and **Month** views without guessing.
 
-![TimeFence Statistics — Hourly Breakdown, Category Share & Website Analytics](docs/screenshots/statistics.png)
+<div align="center">
+  <img src="screenshots/statistics.png" alt="TimeFence Statistics — Hourly Breakdown, Category Share & Website Analytics" width="100%" />
+</div>
 
 - **24-Hour Stacked Activity Chart** — Inspect hour-by-hour usage broken down across **Work & Dev**, **Browsers**, **Social**, **Media**, **Games**, and **Other**.
 - **Top Apps & Browser Domains** — Automatically surfaces your most-used programs and captured browser websites (`youtube.com`, `github.com`, `notion.so`, etc.) with live tracking indicators.
-- **One-Click Rule Creation** — Spot a distraction in the list and apply a limit straight from the **+ Set limit** button.
+- **One-Click Rule Creation** — Spot a distraction in the list and apply a limit straight from the **+ Set limit** action button.
 
 ---
 
@@ -52,11 +84,14 @@ Get clear visibility into how your day is spent across **Day**, **Week**, and **
 
 Design distraction-free work blocks, evening gaming budgets, or late-night wind-down routines on an interactive weekly timetable.
 
-![TimeFence Weekly Scheduler — Color-Coded Full Blocks & Timed Budgets](docs/screenshots/scheduler.png)
+<div align="center">
+  <img src="screenshots/scheduler.png" alt="TimeFence Weekly Scheduler — Color-Coded Full Blocks & Timed Budgets" width="100%" />
+</div>
 
-- **Full Block Windows** — Completely restrict selected apps or entire groups during scheduled focus hours.
-- **Time Limit Windows** — Grant a capped usage allowance exclusively inside a specific time block (for example, *45 min* of browser video between `12:15 – 17:30`).
-- **Recurring & One-Off Rules** — Repeat blocks across weekdays/weekends or drop single-date schedules onto any slot, with optional per-app keyword filters.
+- **Dual Rule Modes**:
+  - **Full Block** — Completely blocks selected apps or entire groups during the scheduled window.
+  - **Time Limit** — Grants a capped usage allowance exclusively inside that time block (e.g., *45 min* of browser video between `12:15 – 17:30`).
+- **Recurring & One-Off Blocks** — Repeat rules across weekdays/weekends or drop single-date blocks onto any slot, with optional per-app keyword filters.
 
 ---
 
@@ -64,33 +99,60 @@ Design distraction-free work blocks, evening gaming budgets, or late-night wind-
 
 Fine-tune enforcement strictness, warning behavior, and portability from a clean single-page control panel.
 
-![TimeFence Settings — Watchdog, AFK Detection, Warnings & Portable Backups](docs/screenshots/settings.png)
+<div align="center">
+  <img src="screenshots/settings.png" alt="TimeFence Settings — Watchdog, AFK Detection, Warnings & Portable Backups" width="100%" />
+</div>
 
-- **Hardened Enforcement** — Enable **Watchdog protection**, **Password protection** (locks rule edits and uninstallation), **Blocking delay** cooldowns, and **Start with Windows** + system tray mode.
+- **Hardened Enforcement** — Enable **Watchdog protection**, **Password protection** (locks rule changes and uninstallation), **Blocking delay** cooldowns, and **Start with Windows** + system tray mode.
 - **Smart Warnings & Idle Detection** — Trigger floating warning cards and audio alerts at custom minute thresholds (`15 min`, `5 min`, `1 min`), pause timers automatically via **AFK detection**, and configure **Daily reset** times.
 - **Portable Backup & Transfer (v2)** — Export and import settings, timers, groups, keyword rules, schedules, and multi-month usage history selectively using **Replace** or **Merge** mode.
 
 ---
 
-## Core Capabilities
+## Core Capabilities at a Glance
 
-### Smart Limits & App Groups
-- **Flexible Timer Schedules** — Apply limits **Every day**, on **Specific days of the week**, or on **One specific day**.
-- **Shared Application Groups** — Bundle related executables (e.g., all browsers or game launchers) under a single combined budget with optional per-member keyword filters.
-- **Background Detection** — Optionally track apps even when they are not in the active foreground window.
-- **Include Previous Usage** — Credit already-recorded screen time toward newly created timers immediately.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>🎯 Smart Limits &amp; App Groups</strong>
+      <ul>
+        <li>Set limits for <strong>Every day</strong>, <strong>Specific days of the week</strong>, or a <strong>One specific day</strong>.</li>
+        <li>Bundle related apps into shared <strong>Application Groups</strong> (e.g. all browsers or game launchers) with combined budgets.</li>
+        <li>Optional <strong>Background detection</strong> to count apps running outside foreground focus.</li>
+        <li><strong>Include previous usage</strong> option to credit already-recorded screen time when creating a new limit.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <strong>🔍 Granular Keyword &amp; Allow-Only Rules</strong>
+      <ul>
+        <li><strong>Full App vs. Keyword Only</strong> — Terminate the entire app or close only the offending browser tab/window.</li>
+        <li><strong>Exclude Keywords</strong> — Block <code>youtube.com</code> while whitelisting <code>tutorial</code> or <code>documentation</code>.</li>
+        <li><strong>Reverse (Allow-Only) Mode</strong> — Restrict an app to only approved keywords/domains during focus sessions.</li>
+        <li><strong>Per-Member Overrides</strong> — Assign distinct keyword filters to individual apps inside a shared group.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
-### Granular Keyword & Allow-Only Filtering
-- **Full App vs. Keyword Only** — Terminate the entire application or close only the matching browser tab/window.
-- **Exclude Keywords** — Block `youtube.com` while whitelisting `tutorial`, `lecture`, or `documentation`.
-- **Reverse (Allow-Only) Mode** — Restrict an app exclusively to approved domains or window titles during focus sessions.
-- **Case-Sensitive Matching** — Optional exact-case keyword matching.
+<details>
+<summary><strong>Deep Dive: How Keyword, Browser &amp; Schedule Rules Work Together</strong></summary>
 
-### How Rule Evaluation Works Under the Hood
-1. **Window & Browser Inspection** — `MonitoringCoordinatorService` polls active windows and uses `BrowserInspectorService` (UI Automation on a dedicated MTA thread) to inspect browser URLs, open tabs, and window titles natively.
-2. **Rule Resolution** — `RuleEngineService` evaluates active daily/weekday/date timers, `ScheduleBlock` windows, group memberships, `ExcludeKeywords`, and `ReverseMatching` allowlists.
-3. **Graceful Warnings & Enforcement** — `NotificationTrackerService` fires pre-limit countdown popups and sounds before `DelayManagerService` enforces targeted window/tab or full-process closure.
-4. **Live Activity Feed** — Every warning, rule trigger, block action, and setting change is logged in the in-app **Activities** feed.
+1. **Active Window &amp; Browser Inspection** — `MonitoringCoordinatorService` polls active windows and uses `BrowserInspectorService` (UI Automation on a dedicated MTA thread) to read live browser URLs, open tab titles, and window titles with zero browser extension overhead.
+2. **Rule Evaluation** — `RuleEngineService` evaluates active daily/weekday/date timers, `ScheduleBlock` windows (Full Block or Time Limit), group memberships, `ExcludeKeywords`, and `ReverseMatching` allowlists.
+3. **Graceful Warnings &amp; Enforcement** — `NotificationTrackerService` triggers pre-limit countdown popups and sounds before `DelayManagerService` and enforcement close either targeted windows/tabs or the full process.
+4. **Live Activity Feed** — Every warning, rule trigger, block event, and configuration change is recorded in the in-app **Activities** feed for full transparency.
+
+</details>
+
+<details>
+<summary><strong>Deep Dive: Local Data Storage &amp; Security Architecture</strong></summary>
+
+- **Encrypted Settings** — User settings and password credentials are protected with `AES-GCM` and Windows `DPAPI` (`CryptoSettingsService`).
+- **Tamper Resistance** — When enabled, `TimeFence.Watchdog.exe` monitors the main `TimeFence.exe` PID via a synchronized `EventWaitHandle` to guard against forced task termination.
+- **Protected Uninstallation** — If password protection is active, the Inno Setup uninstaller invokes TimeFence's unlock verification dialog before allowing removal.
+- **Persistent User Data** — All state and daily snapshots live under `%LOCALAPPDATA%\TimeFence` so your history survives application updates.
+
+</details>
 
 ---
 
@@ -150,7 +212,7 @@ TimeFence/
 ├── installer/                         # Inno Setup 6 wizard (TimeFence.iss) & PowerShell packager
 ├── languages/                         # Multi-language JSON localization packs (8 languages)
 ├── logo/ & sounds/                    # Application icons, brand assets & warning audio
-├── docs/screenshots/                  # Application screenshots featured in README
+├── screenshots/                       # Application screenshots featured in README
 └── .github/workflows/                 # GitHub Actions CI for automated Windows installer builds
 ```
 
@@ -167,7 +229,7 @@ TimeFence/
 
 Switch interface languages anytime in **Settings** — no restart required:
 
-| Flag | Language | Code | Flag | Language | Code |
+| | Language | Code | | Language | Code |
 | :---: | :--- | :---: | :---: | :--- | :---: |
 | 🇺🇸 | English | `en` | 🇩🇪 | Deutsch (German) | `ge` |
 | 🇷🇺 | Русский (Russian) | `ru` | 🇵🇹 | Português (Portuguese) | `pt` |
@@ -179,8 +241,7 @@ Switch interface languages anytime in **Settings** — no restart required:
 ## Privacy & Security
 
 - **Zero Telemetry** — TimeFence never phones home, collects analytics, or connects to external servers.
-- **Encrypted Local Storage** — Settings and password credentials are protected with `AES-GCM` and Windows `DPAPI`, stored locally in `%LOCALAPPDATA%\TimeFence`.
-- **Tamper-Resistant Design** — `TimeFence.Watchdog.exe` guards against forced process termination, and password-protected setups verify unlock credentials before uninstallation.
+- **Local-First Persistence** — All logs, usage snapshots, and encrypted settings reside strictly in `%LOCALAPPDATA%\TimeFence`.
 - **Safe Bug Reporting** — Clicking **Report a bug** in **Settings** or **About** packages recent diagnostic logs locally into a `.zip` file on your machine so you can review and attach it manually to an issue.
 
 ---
