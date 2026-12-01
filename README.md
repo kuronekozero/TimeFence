@@ -12,8 +12,7 @@ A native, privacy-first **Windows 10 & 11** application and website time-managem
 [![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/kuronekozero/TimeFence/releases)
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download/dotnet/8.0)
 [![WinUI 3](https://img.shields.io/badge/UI-WinUI%203-0EA5E9?style=for-the-badge)](https://learn.microsoft.com/windows/apps/winui/winui3/)
-[![Architecture](https://img.shields.io/badge/Arch-x64%20%7C%20ARM64-1E293B?style=for-the-badge)](TimeFence.sln)
-[![Build Windows Installer](https://img.shields.io/github/actions/workflow/status/kuronekozero/TimeFence/build-windows-installer.yml?style=for-the-badge&label=CI%20Build)](https://github.com/kuronekozero/TimeFence/actions/workflows/build-windows-installer.yml)
+[![Architecture](https://img.shields.io/badge/Arch-x64-1E293B?style=for-the-badge)](TimeFence.sln)
 
 <p>
   <a href="#why-timefence">Why TimeFence</a> •
@@ -109,53 +108,6 @@ Fine-tune enforcement strictness, warning behavior, and portability from a clean
 
 ---
 
-## Core Capabilities at a Glance
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>🎯 Smart Limits &amp; App Groups</strong>
-      <ul>
-        <li>Set limits for <strong>Every day</strong>, <strong>Specific days of the week</strong>, or a <strong>One specific day</strong>.</li>
-        <li>Bundle related apps into shared <strong>Application Groups</strong> (e.g. all browsers or game launchers) with combined budgets.</li>
-        <li>Optional <strong>Background detection</strong> to count apps running outside foreground focus.</li>
-        <li><strong>Include previous usage</strong> option to credit already-recorded screen time when creating a new limit.</li>
-      </ul>
-    </td>
-    <td width="50%" valign="top">
-      <strong>🔍 Granular Keyword &amp; Allow-Only Rules</strong>
-      <ul>
-        <li><strong>Full App vs. Keyword Only</strong> — Terminate the entire app or close only the offending browser tab/window.</li>
-        <li><strong>Exclude Keywords</strong> — Block <code>youtube.com</code> while whitelisting <code>tutorial</code> or <code>documentation</code>.</li>
-        <li><strong>Reverse (Allow-Only) Mode</strong> — Restrict an app to only approved keywords/domains during focus sessions.</li>
-        <li><strong>Per-Member Overrides</strong> — Assign distinct keyword filters to individual apps inside a shared group.</li>
-      </ul>
-    </td>
-  </tr>
-</table>
-
-<details>
-<summary><strong>Deep Dive: How Keyword, Browser &amp; Schedule Rules Work Together</strong></summary>
-
-1. **Active Window &amp; Browser Inspection** — `MonitoringCoordinatorService` polls active windows and uses `BrowserInspectorService` (UI Automation on a dedicated MTA thread) to read live browser URLs, open tab titles, and window titles with zero browser extension overhead.
-2. **Rule Evaluation** — `RuleEngineService` evaluates active daily/weekday/date timers, `ScheduleBlock` windows (Full Block or Time Limit), group memberships, `ExcludeKeywords`, and `ReverseMatching` allowlists.
-3. **Graceful Warnings &amp; Enforcement** — `NotificationTrackerService` triggers pre-limit countdown popups and sounds before `DelayManagerService` and enforcement close either targeted windows/tabs or the full process.
-4. **Live Activity Feed** — Every warning, rule trigger, block event, and configuration change is recorded in the in-app **Activities** feed for full transparency.
-
-</details>
-
-<details>
-<summary><strong>Deep Dive: Local Data Storage &amp; Security Architecture</strong></summary>
-
-- **Encrypted Settings** — User settings and password credentials are protected with `AES-GCM` and Windows `DPAPI` (`CryptoSettingsService`).
-- **Tamper Resistance** — When enabled, `TimeFence.Watchdog.exe` monitors the main `TimeFence.exe` PID via a synchronized `EventWaitHandle` to guard against forced task termination.
-- **Protected Uninstallation** — If password protection is active, the Inno Setup uninstaller invokes TimeFence's unlock verification dialog before allowing removal.
-- **Persistent User Data** — All state and daily snapshots live under `%LOCALAPPDATA%\TimeFence` so your history survives application updates.
-
-</details>
-
----
-
 ## Download & Installation
 
 Grab the latest build from [**GitHub Releases**](https://github.com/kuronekozero/TimeFence/releases):
@@ -166,7 +118,7 @@ Grab the latest build from [**GitHub Releases**](https://github.com/kuronekozero
 | **Portable Archive** | `TimeFence-<version>-win-x64-portable.zip` | Zero-install usage — extract to any folder or USB drive and launch `TimeFence.exe`. |
 
 > [!NOTE]
-> Release binaries are **self-contained** for **Windows 10 (1809 / build 17763+) & Windows 11** (`x64` / `ARM64`). You do **not** need to install the .NET Desktop Runtime separately.
+> Release binaries are **self-contained** for **Windows 10 (1809 / build 17763+) & Windows 11** (`x64`). You do **not** need to install the .NET Desktop Runtime separately.
 
 ---
 
@@ -235,6 +187,9 @@ Switch interface languages anytime in **Settings** — no restart required:
 | 🇷🇺 | Русский (Russian) | `ru` | 🇵🇹 | Português (Portuguese) | `pt` |
 | 🇪🇸 | Español (Spanish) | `es` | 🇯🇵 | 日本語 (Japanese) | `jp` |
 | 🇫🇷 | Français (French) | `fr` | 🇨🇳 | 中文 (Chinese) | `ch` |
+
+> [!NOTE]
+> The non-English translations were generated with AI, since I don't speak all of these languages myself. If you speak any of them fluently and want to improve the wording, feel free to edit the files in [`languages/`](languages/) and commit a pull request!
 
 ---
 
