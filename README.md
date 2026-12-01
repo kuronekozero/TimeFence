@@ -28,8 +28,6 @@ A native, privacy-first **Windows 10 & 11** application and website time-managem
 
 <img src="screenshots/dashboard.png" alt="TimeFence Dashboard — Application Groups, Active Limits & Schedules" width="100%" />
 
-<sub><i>TimeFence Dashboard in Dark Mode — unified app groups, per-member keyword filters, daily budgets, and live monitoring protection.</i></sub>
-
 </div>
 
 ---
@@ -46,13 +44,13 @@ Most screen-time tools either lock your data behind subscriptions and cloud acco
     </td>
     <td width="50%" valign="top">
       <h3>🌐 Extension-Free Web Control</h3>
-      Uses native Windows UI Automation to inspect active browser address bars, open tab titles, and window titles directly — works across Chrome, Edge, Firefox, Brave, Opera, Vivaldi, and Arc.
+      Uses native Windows UI Automation to inspect active browser address bars, open tab titles, and window titles directly — works across any browser.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <h3>🛡️ Tamper-Resistant Watchdog</h3>
-      Includes a lightweight headless companion process (<code>TimeFence.Watchdog.exe</code>), password-locked configuration &amp; uninstall checks, and intentional reopen cooldown delays.
+      Includes a lightweight headless companion process, password-locked configuration &amp; uninstall checks, and intentional reopen cooldown delays.
     </td>
     <td width="50%" valign="top">
       <h3>⚡ Native WinUI 3 Performance</h3>
@@ -67,15 +65,15 @@ Most screen-time tools either lock your data behind subscriptions and cloud acco
 
 ### 1. Screen-Time & Website Analytics
 
-Get clear visibility into how your day is spent across **Day**, **Week**, and **Month** views without guessing.
+Get clear visibility into how your day is spent across **Day**, **Week**, and **Month**.
 
 <div align="center">
   <img src="screenshots/statistics.png" alt="TimeFence Statistics — Hourly Breakdown, Category Share & Website Analytics" width="100%" />
 </div>
 
-- **24-Hour Stacked Activity Chart** — Inspect hour-by-hour usage broken down across **Work & Dev**, **Browsers**, **Social**, **Media**, **Games**, and **Other**.
-- **Top Apps & Browser Domains** — Automatically surfaces your most-used programs and captured browser websites (`youtube.com`, `github.com`, `notion.so`, etc.) with live tracking indicators.
-- **One-Click Rule Creation** — Spot a distraction in the list and apply a limit straight from the **+ Set limit** action button.
+- **24-Hour Stacked Activity Chart** — Inspect hour-by-hour usage broken down across all of your websites and applications.
+- **Top Apps & Browser Domains** — Automatically surfaces your most-used programs and captured browser websites with live tracking indicators.
+- **One-Click Rule Creation** — Spot a distraction in the list and apply a limit right away.
 
 ---
 
@@ -89,7 +87,7 @@ Design distraction-free work blocks, evening gaming budgets, or late-night wind-
 
 - **Dual Rule Modes**:
   - **Full Block** — Completely blocks selected apps or entire groups during the scheduled window.
-  - **Time Limit** — Grants a capped usage allowance exclusively inside that time block (e.g., *45 min* of browser video between `12:15 – 17:30`).
+  - **Time Limit** — Grants a capped usage allowance exclusively inside that time block.
 - **Recurring & One-Off Blocks** — Repeat rules across weekdays/weekends or drop single-date blocks onto any slot, with optional per-app keyword filters.
 
 ---
@@ -102,9 +100,9 @@ Fine-tune enforcement strictness, warning behavior, and portability from a clean
   <img src="screenshots/settings.png" alt="TimeFence Settings — Watchdog, AFK Detection, Warnings & Portable Backups" width="100%" />
 </div>
 
-- **Hardened Enforcement** — Enable **Watchdog protection**, **Password protection** (locks rule changes and uninstallation), **Blocking delay** cooldowns, and **Start with Windows** + system tray mode.
-- **Smart Warnings & Idle Detection** — Trigger floating warning cards and audio alerts at custom minute thresholds (`15 min`, `5 min`, `1 min`), pause timers automatically via **AFK detection**, and configure **Daily reset** times.
-- **Portable Backup & Transfer (v2)** — Export and import settings, timers, groups, keyword rules, schedules, and multi-month usage history selectively using **Replace** or **Merge** mode.
+- **Hardened Enforcement** — Enable **Watchdog protection**, **Password protection**, **Blocking delay** cooldowns, and **Start with Windows** + system tray mode.
+- **Smart Warnings & Idle Detection** — Trigger floating warning cards and audio alerts at custom minute thresholds, pause timers automatically via **AFK detection**, and configure **Daily reset** times.
+- **Portable Backup & Transfer** — Export and import settings, timers, groups, keyword rules, schedules, and multi-month usage history selectively using **Replace** or **Merge** mode.
 
 ---
 
