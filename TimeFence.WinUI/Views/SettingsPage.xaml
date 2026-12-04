@@ -219,15 +219,21 @@
                     CornerRadius="9"
                     Padding="16,14"
                     controls:QuickHoverTip.Text="{x:Bind ViewModel.LanguageTooltipText, Mode=OneWay}">
-                    <Grid>
-                        <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,170,0">
+                    <Grid ColumnSpacing="14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="3">
                             <TextBlock Text="{x:Bind ViewModel.LanguageTitleText, Mode=OneWay}" Style="{StaticResource CardTitleStyle}" />
                             <TextBlock Text="{x:Bind ViewModel.LanguageDescText, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" />
                         </StackPanel>
                         <ComboBox
-                            ItemsSource="{x:Bind ViewModel.LanguageDisplayNames}"
+                            Grid.Column="1"
+                            ItemsSource="{x:Bind ViewModel.LanguageDisplayNames, Mode=OneWay}"
                             SelectedIndex="{x:Bind ViewModel.SelectedLanguageIndex, Mode=TwoWay}"
-                            Width="168"
+                            MinWidth="210"
+                            MaxWidth="280"
                             Background="{ThemeResource SurfaceSubtleBrush}"
                             BorderBrush="{ThemeResource BorderHairlineBrush}"
                             CornerRadius="6"

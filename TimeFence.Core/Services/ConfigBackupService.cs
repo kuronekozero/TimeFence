@@ -723,7 +723,7 @@ public sealed class ConfigBackupService
         SoundEnabled = s.SoundEnabled,
         DelayEnabled = s.DelayEnabled,
         DelayDurationSeconds = Math.Clamp(s.DelayDurationSeconds, 1, 600),
-        Language = string.IsNullOrWhiteSpace(s.Language) ? "en" : s.Language.Trim().ToLowerInvariant(),
+        Language = LocalizationService.NormalizeLanguageCode(s.Language),
         DarkModeEnabled = s.DarkModeEnabled,
         IncludePreviousUsage = s.IncludePreviousUsage,
         StartWithWindows = s.StartWithWindows,

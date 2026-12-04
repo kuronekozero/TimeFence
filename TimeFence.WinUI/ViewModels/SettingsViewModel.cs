@@ -17,6 +17,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private string _savedSnapshotKey = string.Empty;
     private bool _isReloading;
+    private bool _isRefreshingLanguageList;
 
     [ObservableProperty] private bool _notificationsEnabled;
     [ObservableProperty] private bool _warningWidgetEnabled = true;
@@ -106,8 +107,12 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<int> WarningTimesMinutes { get; } = new();
     public IReadOnlyList<LanguageOption> LanguageOptions => LocalizationService.AvailableLanguages;
-    public IReadOnlyList<string> LanguageDisplayNames { get; } =
-        LocalizationService.AvailableLanguages.Select(l => l.DisplayName).ToList();
+    private IReadOnlyList<string> _languageDisplayNames = Array.Empty<string>();
+    public IReadOnlyList<string> LanguageDisplayNames
+    {
+        get => _languageDisplayNames;
+        private set => SetProperty(ref _languageDisplayNames, value);
+    }
 
     public int SelectedLanguageIndex
     {
@@ -124,13 +129,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         set
         {
-            if (value < 0 || value >= LocalizationService.AvailableLanguages.Count)
+            if (_isRefreshingLanguageList || value < 0 || value >= LocalizationService.AvailableLanguages.Count)
             {
                 return;
             }
 
             var code = LocalizationService.AvailableLanguages[value].Code;
-            if (!string.Equals(SelectedLanguageCode, code, StringComparison.Ordinal))
+            if (!string.Equals(SelectedLanguageCode, code, StringComparison.OrdinalIgnoreCase))
             {
                 SelectedLanguageCode = code;
                 OnPropertyChanged();
@@ -258,7 +263,23 @@ public sealed partial class SettingsViewModel : ObservableObject
         LanguageTooltipText = _localization.GetClean("tooltip_settings_language", "Switch the app language. Apologies in advance—several translations were done with AI, so a few phrases might sound a bit awkward here and there!");
         WatchdogTooltipText = _localization.GetClean("tooltip_settings_watchdog", "Automatically restarts TimeFence if it gets closed unexpectedly (for example, from Task Manager), making it much harder to bypass your limits.");
         BlockingDelayTooltipText = _localization.GetClean("tooltip_settings_delay", "Gives you a brief grace period before blocking kicks in again. Super helpful if a browser reopens your last blocked tab automatically and would otherwise get closed in an instant loop.");
+        RefreshLocalizedLanguageOptions();
         OnPropertyChanged(nameof(ManagePasswordButtonText));
+    }
+
+    private void RefreshLocalizedLanguageOptions()
+    {
+        _isRefreshingLanguageList = true;
+        try
+        {
+            LanguageDisplayNames = _localization.GetLocalizedLanguageDisplayNames();
+        }
+        finally
+        {
+            _isRefreshingLanguageList = false;
+        }
+
+        OnPropertyChanged(nameof(SelectedLanguageIndex));
     }
 
     public void ReloadFromCoordinator()
@@ -280,7 +301,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             NewPassword = string.Empty;
             ConfirmPassword = string.Empty;
             IsPasswordEditorExpanded = false;
-            SelectedLanguageCode = string.IsNullOrWhiteSpace(s.Language) ? "en" : s.Language;
+            SelectedLanguageCode = LocalizationService.NormalizeLanguageCode(s.Language);
             StartWithWindows = s.StartWithWindows;
             RunInBackground = s.RunInBackground;
             WatchdogEnabled = s.WatchdogEnabled;

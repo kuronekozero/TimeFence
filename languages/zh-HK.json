@@ -739,5 +739,9 @@
   "faq_a_14": "在「設定」或「關於 TimeFence」頁面按一下「報告錯誤」，說明發生的問題，並選取「開啟 GitHub Issues」或「僅儲存 .zip」。\n\nTimeFence 會將診斷記錄檔、程式崩潰報告及基本 Windows 系統資訊打包成一個 .zip 檔案，不包含密碼、規則或瀏覽記錄。你可以在項目的 GitHub 頁面建立錯誤報告 Issue 時附加此檔案：https://github.com/kuronekozero/TimeFence/issues",
   "about_github_label": "GitHub 儲存庫",
   "bug_report_github_btn": "開啟 GitHub Issues",
-  "bug_report_github_opened_msg": "已開啟 GitHub Issue 頁面！請確認預先填入的內容，並附加檔案總管中已選取的檔案（{file}）。"
+  "bug_report_github_opened_msg": "已開啟 GitHub Issue 頁面！請確認預先填入的內容，並附加檔案總管中已選取的檔案（{file}）。",
+  "about_contributors_heading": "貢獻者",
+  "about_contributors_intro": "特別感謝協助翻譯與改進 TimeFence 的貢獻者：",
+  "about_contributor_olekxiiy_role": "協助將 TimeFence 翻譯為日語、中文（簡體與香港）以及台灣繁體中文。",
+  "about_contributor_translation_badge": "翻譯"
 }

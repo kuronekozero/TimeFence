@@ -135,7 +135,9 @@
   "language_option_german": "Deutsch",
   "language_option_portuguese": "Português (Portugiesisch)",
   "language_option_japanese": "日本語 (Japanisch)",
-  "language_option_chinese": "中文 (Chinesisch)",
+  "language_option_chinese": "简体中文 (Chinesisch vereinfacht)",
+  "language_option_chinese_traditional": "繁體中文 (Chinesisch traditionell, Taiwan)",
+  "language_option_chinese_hongkong": "繁體中文 (Chinesisch traditionell, Hongkong)",
   "autostart_card_title": "Automatischer Start",
   "autostart_card_subtitle": "Legen Sie fest, ob die Anwendung zusammen mit Windows gestartet wird",
   "enable_autostart_checkbox": "🚀 Mit Windows starten",
@@ -737,5 +739,9 @@
   "faq_a_14": "Klicken Sie unter Einstellungen oder Über auf „Fehler melden“, beschreiben Sie kurz das Problem und wählen Sie „GitHub Issues öffnen“ oder „Nur .zip speichern“.\n\nTimeFence packt Diagnose-Logs, Absturzberichte und grundlegende Windows-Infos in ein .zip-Archiv (ohne Passwörter, Regeln oder Verlauf), das Sie direkt an ein Fehlerbericht-Issue auf der GitHub-Seite des Projekts anhängen können: https://github.com/kuronekozero/TimeFence/issues",
   "about_github_label": "GitHub-Repository",
   "bug_report_github_btn": "GitHub Issues öffnen",
-  "bug_report_github_opened_msg": "GitHub-Issue-Seite geöffnet! Prüfe die vorausgefüllten Angaben und hänge die markierte Datei ({file}) aus dem Explorer an."
+  "bug_report_github_opened_msg": "GitHub-Issue-Seite geöffnet! Prüfe die vorausgefüllten Angaben und hänge die markierte Datei ({file}) aus dem Explorer an.",
+  "about_contributors_heading": "MITWIRKENDE",
+  "about_contributors_intro": "Besonderer Dank gilt den Mitwirkenden, die geholfen haben, TimeFence zu übersetzen und zu verbessern:",
+  "about_contributor_olekxiiy_role": "Hat geholfen, TimeFence ins Japanische, Chinesische (Vereinfacht & Hongkong) und Taiwanesische (Traditionelles Chinesisch) zu übersetzen.",
+  "about_contributor_translation_badge": "Übersetzung"
 }

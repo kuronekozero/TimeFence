@@ -42,7 +42,12 @@ public sealed partial class AboutViewModel : ObservableObject
     [ObservableProperty] private string _legalEyebrowText = "OPEN SOURCE & MIT LICENSE";
     [ObservableProperty] private string _copyrightNoticeText = "© 2026 Timofei Popov — Open source, distributed under the MIT License.";
     [ObservableProperty] private string _openSourceNoticesText = "TimeFence is open-source software distributed under the MIT License. Built on Windows (.NET 8 & WinUI 3) using third-party runtime components provided under their respective authors' terms.";
+    [ObservableProperty] private string _contributorsEyebrowText = "CONTRIBUTORS";
+    [ObservableProperty] private string _contributorsIntroText = "Special thanks to the contributors who helped translate and improve TimeFence:";
+    [ObservableProperty] private string _contributorOlekxiiyRoleText = "Helped translate TimeFence into Japanese, Chinese (Simplified & Hong Kong), and Taiwanese (Traditional Chinese).";
+    [ObservableProperty] private string _contributorTranslationBadgeText = "Translation";
 
+    public string ContributorOlekxiiyNameText => "Olekxiiy";
     public string VersionText { get; }
     public string GitHubUrl => BugReportService.GitHubRepoUrl;
     public string GitHubIssuesUrl => BugReportService.GitHubIssuesUrl;
@@ -102,6 +107,10 @@ public sealed partial class AboutViewModel : ObservableObject
         LegalEyebrowText = _localization.GetClean("about_legal_heading", "OPEN SOURCE & MIT LICENSE");
         CopyrightNoticeText = _localization.GetClean("about_copyright_notice", "© 2026 Timofei Popov — Open source, distributed under the MIT License.");
         OpenSourceNoticesText = _localization.GetClean("about_oss_notices", "TimeFence is open-source software distributed under the MIT License. Built on Windows (.NET 8 & WinUI 3) using third-party runtime components provided under their respective authors' terms.");
+        ContributorsEyebrowText = _localization.GetClean("about_contributors_heading", "CONTRIBUTORS");
+        ContributorsIntroText = _localization.GetClean("about_contributors_intro", "Special thanks to the contributors who helped translate and improve TimeFence:");
+        ContributorOlekxiiyRoleText = _localization.GetClean("about_contributor_olekxiiy_role", "Helped translate TimeFence into Japanese, Chinese (Simplified & Hong Kong), and Taiwanese (Traditional Chinese).");
+        ContributorTranslationBadgeText = _localization.GetClean("about_contributor_translation_badge", "Translation");
 
         Features.Clear();
         Features.Add(_localization.GetClean("about_feature_item_1", "Flexible daily, weekday, or single-date app limits"));

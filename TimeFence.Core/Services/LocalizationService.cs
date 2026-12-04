@@ -2,20 +2,22 @@ using System.Text.Json;
 
 namespace TimeFence.Core.Services;
 
-public sealed record LanguageOption(string Code, string DisplayName);
+public sealed record LanguageOption(string Code, string DisplayName, string LocalizationKey = "");
 
 public sealed class LocalizationService
 {
     public static readonly IReadOnlyList<LanguageOption> AvailableLanguages = new[]
     {
-        new LanguageOption("en", "English"),
-        new LanguageOption("ru", "Русский (Russian)"),
-        new LanguageOption("es", "Español (Spanish)"),
-        new LanguageOption("fr", "Français (French)"),
-        new LanguageOption("ge", "Deutsch (German)"),
-        new LanguageOption("pt", "Português (Portuguese)"),
-        new LanguageOption("jp", "日本語 (Japanese)"),
-        new LanguageOption("ch", "中文 (Chinese)")
+        new LanguageOption("en", "English", "language_option_english"),
+        new LanguageOption("ru", "Русский (Russian)", "language_option_russian"),
+        new LanguageOption("es", "Español (Spanish)", "language_option_spanish"),
+        new LanguageOption("fr", "Français (French)", "language_option_french"),
+        new LanguageOption("ge", "Deutsch (German)", "language_option_german"),
+        new LanguageOption("pt", "Português (Portuguese)", "language_option_portuguese"),
+        new LanguageOption("jp", "日本語 (Japanese)", "language_option_japanese"),
+        new LanguageOption("zh-CN", "简体中文 (Simplified Chinese)", "language_option_chinese"),
+        new LanguageOption("zh-TW", "繁體中文 (Traditional Chinese, Taiwan)", "language_option_chinese_traditional"),
+        new LanguageOption("zh-HK", "繁體中文 (Traditional Chinese, Hong Kong)", "language_option_chinese_hongkong")
     };
 
     private Dictionary<string, string> _fallbackStrings = new(StringComparer.OrdinalIgnoreCase);
@@ -34,16 +36,44 @@ public sealed class LocalizationService
         SetLanguage("en");
     }
 
-    public void SetLanguage(string languageCode)
+    public static string NormalizeLanguageCode(string? languageCode)
     {
-        var normalized = string.IsNullOrWhiteSpace(languageCode) ? "en" : languageCode.Trim().ToLowerInvariant();
-        if (!AvailableLanguages.Any(l => l.Code == normalized))
+        if (string.IsNullOrWhiteSpace(languageCode))
         {
-            normalized = "en";
+            return "en";
         }
 
+        var candidate = languageCode.Trim().Replace('_', '-');
+        if (string.Equals(candidate, "ch", StringComparison.OrdinalIgnoreCase))
+        {
+            return "zh-CN";
+        }
+
+        foreach (var option in AvailableLanguages)
+        {
+            if (string.Equals(option.Code, candidate, StringComparison.OrdinalIgnoreCase))
+            {
+                return option.Code;
+            }
+        }
+
+        return "en";
+    }
+
+    public IReadOnlyList<string> GetLocalizedLanguageDisplayNames() =>
+        AvailableLanguages.Select(GetLanguageDisplayName).ToList();
+
+    public string GetLanguageDisplayName(LanguageOption option) =>
+        string.IsNullOrWhiteSpace(option.LocalizationKey)
+            ? option.DisplayName
+            : GetClean(option.LocalizationKey, option.DisplayName);
+
+    public void SetLanguage(string languageCode)
+    {
+        var normalized = NormalizeLanguageCode(languageCode);
+
         CurrentLanguage = normalized;
-        if (normalized == "en")
+        if (string.Equals(normalized, "en", StringComparison.OrdinalIgnoreCase))
         {
             _activeStrings = new Dictionary<string, string>(_fallbackStrings, StringComparer.OrdinalIgnoreCase);
         }
@@ -163,8 +193,8 @@ public sealed class LocalizationService
 
     private void LoadDictionary(string code, bool isFallback)
     {
-        var path = Path.Combine(_languagesDirectory, $"{code}.json");
-        if (!File.Exists(path))
+        var path = ResolveDictionaryPath(code);
+        if (path is null || !File.Exists(path))
         {
             if (!isFallback)
             {
@@ -196,5 +226,39 @@ public sealed class LocalizationService
                 _activeStrings = new Dictionary<string, string>(_fallbackStrings, StringComparer.OrdinalIgnoreCase);
             }
         }
+    }
+
+    private string? ResolveDictionaryPath(string code)
+    {
+        var exactPath = Path.Combine(_languagesDirectory, $"{code}.json");
+        if (File.Exists(exactPath))
+        {
+            return exactPath;
+        }
+
+        if (!Directory.Exists(_languagesDirectory))
+        {
+            return null;
+        }
+
+        var targetFileName = $"{code}.json";
+        foreach (var file in Directory.EnumerateFiles(_languagesDirectory, "*.json"))
+        {
+            if (string.Equals(Path.GetFileName(file), targetFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                return file;
+            }
+        }
+
+        if (string.Equals(code, "zh-CN", StringComparison.OrdinalIgnoreCase))
+        {
+            var legacyPath = Path.Combine(_languagesDirectory, "ch.json");
+            if (File.Exists(legacyPath))
+            {
+                return legacyPath;
+            }
+        }
+
+        return null;
     }
 }

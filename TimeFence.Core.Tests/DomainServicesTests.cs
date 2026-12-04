@@ -174,6 +174,54 @@ public sealed class DomainServicesTests
     }
 
     [Fact]
+    public void LocalizationService_SupportsChineseVariantsAndLocalizedLanguageDisplayNames()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "ab_lang_variants_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(tempDir);
+            File.WriteAllText(Path.Combine(tempDir, "en.json"), """{"language_option_japanese": "日本語 (Japanese)", "language_option_chinese": "简体中文 (Simplified Chinese)", "language_option_chinese_traditional": "繁體中文 (Traditional Chinese, Taiwan)", "language_option_chinese_hongkong": "繁體中文 (Traditional Chinese, Hong Kong)", "about_contributors_heading": "CONTRIBUTORS"}""");
+            File.WriteAllText(Path.Combine(tempDir, "jp.json"), """{"language_option_japanese": "日本語", "language_option_chinese": "简体中文（簡体中国語・中国大陸）", "language_option_chinese_traditional": "繁體中文（繁体中国語・台湾）", "language_option_chinese_hongkong": "繁體中文（繁体中国語・香港）", "about_contributors_heading": "協力者・翻訳者"}""");
+            File.WriteAllText(Path.Combine(tempDir, "zh-CN.json"), """{"language_option_japanese": "日本語（日语）", "language_option_chinese": "简体中文（中国大陆）", "language_option_chinese_traditional": "繁體中文（繁体中文・台湾）", "language_option_chinese_hongkong": "繁體中文（繁体中文・香港）", "about_contributors_heading": "贡献者"}""");
+            File.WriteAllText(Path.Combine(tempDir, "zh-TW.json"), """{"language_option_japanese": "日本語（日文）", "language_option_chinese": "简体中文（簡體中文・中國大陸）", "language_option_chinese_traditional": "繁體中文（台灣）", "language_option_chinese_hongkong": "繁體中文（香港）", "about_contributors_heading": "貢獻者"}""");
+            File.WriteAllText(Path.Combine(tempDir, "zh-HK.json"), """{"language_option_japanese": "日本語（日文）", "language_option_chinese": "简体中文（簡體中文・中國大陸）", "language_option_chinese_traditional": "繁體中文（台灣）", "language_option_chinese_hongkong": "繁體中文（香港）", "about_contributors_heading": "貢獻者"}""");
+
+            Assert.Equal(10, LocalizationService.AvailableLanguages.Count);
+            Assert.Equal("zh-CN", LocalizationService.NormalizeLanguageCode("ch"));
+            Assert.Equal("zh-CN", LocalizationService.NormalizeLanguageCode("zh_cn"));
+            Assert.Equal("zh-TW", LocalizationService.NormalizeLanguageCode("zh-tw"));
+            Assert.Equal("zh-HK", LocalizationService.NormalizeLanguageCode("ZH_HK"));
+            Assert.Equal("en", LocalizationService.NormalizeLanguageCode("unknown"));
+
+            var loc = new LocalizationService(tempDir);
+
+            loc.SetLanguage("ch");
+            Assert.Equal("zh-CN", loc.CurrentLanguage);
+            Assert.Equal("贡献者", loc.GetClean("about_contributors_heading"));
+
+            loc.SetLanguage("zh-tw");
+            Assert.Equal("zh-TW", loc.CurrentLanguage);
+            Assert.Equal("貢獻者", loc.GetClean("about_contributors_heading"));
+            var twNames = loc.GetLocalizedLanguageDisplayNames();
+            Assert.Equal("繁體中文（台灣）", twNames[8]);
+            Assert.Equal("繁體中文（香港）", twNames[9]);
+
+            loc.SetLanguage("zh-HK");
+            Assert.Equal("zh-HK", loc.CurrentLanguage);
+            Assert.Equal("繁體中文（香港）", loc.GetLocalizedLanguageDisplayNames()[9]);
+
+            loc.SetLanguage("jp");
+            Assert.Equal("jp", loc.CurrentLanguage);
+            Assert.Equal("協力者・翻訳者", loc.GetClean("about_contributors_heading"));
+            Assert.Equal("繁體中文（繁体中国語・台湾）", loc.GetLocalizedLanguageDisplayNames()[8]);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ScheduleEvaluator_EvaluatesTimerScheduleTypesAndTimedBlocks()
     {
         var evaluator = new ScheduleEvaluatorService();

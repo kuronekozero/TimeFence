@@ -135,7 +135,9 @@
   "language_option_german": "Deutsch (Немецкий)",
   "language_option_portuguese": "Português (Португальский)",
   "language_option_japanese": "日本語 (Японский)",
-  "language_option_chinese": "中文 (Китайский)",
+  "language_option_chinese": "简体中文 (Упрощённый китайский)",
+  "language_option_chinese_traditional": "繁體中文 (Традиционный китайский, Тайвань)",
+  "language_option_chinese_hongkong": "繁體中文 (Традиционный китайский, Гонконг)",
   "autostart_card_title": "Автозапуск",
   "autostart_card_subtitle": "Настройте запуск приложения вместе с Windows",
   "enable_autostart_checkbox": "🚀 Запускать вместе с Windows",
@@ -737,5 +739,9 @@
   "faq_a_14": "Нажмите «Сообщить об ошибке» на вкладке «Настройки» или «О программе», кратко опишите проблему и выберите «Открыть GitHub Issues» или «Только сохранить .zip».\n\nTimeFence сам соберёт журналы диагностики, отчёты о сбоях и базовую информацию о системе в один .zip-архив (без паролей, правил и истории сайтов), который можно прикрепить при создании issue об ошибке на странице проекта на GitHub: https://github.com/kuronekozero/TimeFence/issues",
   "about_github_label": "Репозиторий GitHub",
   "bug_report_github_btn": "Открыть GitHub Issues",
-  "bug_report_github_opened_msg": "Страница создания issue на GitHub открыта! Проверьте заполненные данные и прикрепите выделенный файл ({file}) из Проводника."
+  "bug_report_github_opened_msg": "Страница создания issue на GitHub открыта! Проверьте заполненные данные и прикрепите выделенный файл ({file}) из Проводника.",
+  "about_contributors_heading": "УЧАСТНИКИ ПРОЕКТА",
+  "about_contributors_intro": "Особая благодарность участникам, которые помогли перевести и улучшить TimeFence:",
+  "about_contributor_olekxiiy_role": "Помог перевести TimeFence на японский, китайский (упрощённый и гонконгский) и тайваньский (традиционный китайский) языки.",
+  "about_contributor_translation_badge": "Перевод"
 }

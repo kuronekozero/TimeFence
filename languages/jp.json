@@ -739,5 +739,9 @@
   "faq_a_14": "設定画面または「TimeFence について」の「バグを報告」をクリックし、発生した問題を入力して「GitHub Issues を開く」または「.zip のみ保存」を選択してください。\n\nTimeFence は診断ログ、クラッシュレポート、基本的な Windows システム情報を1つの .zip ファイルにまとめます。パスワード、ルール、閲覧履歴は含まれません。プロジェクトの GitHub ページでバグ報告の Issue を作成する際に添付できます：https://github.com/kuronekozero/TimeFence/issues",
   "about_github_label": "GitHub リポジトリ",
   "bug_report_github_btn": "GitHub Issues を開く",
-  "bug_report_github_opened_msg": "GitHub の Issue ページを開きました！入力内容を確認し、エクスプローラーで選択中のファイル（{file}）を添付してください。"
+  "bug_report_github_opened_msg": "GitHub の Issue ページを開きました！入力内容を確認し、エクスプローラーで選択中のファイル（{file}）を添付してください。",
+  "about_contributors_heading": "協力者・翻訳者",
+  "about_contributors_intro": "TimeFence の翻訳や改善にご協力いただいた皆さまに心より感謝いたします：",
+  "about_contributor_olekxiiy_role": "日本語、中国語（簡体字・香港）、台湾語（繁体字中国語）への翻訳にご協力いただきました。",
+  "about_contributor_translation_badge": "翻訳"
 }

@@ -133,7 +133,9 @@
   "language_option_german": "Deutsch (德文)",
   "language_option_portuguese": "Português (葡萄牙文)",
   "language_option_japanese": "日本語 (日文)",
-  "language_option_chinese": "中文 (Chinese)",
+  "language_option_chinese": "简体中文 (中国大陆)",
+  "language_option_chinese_traditional": "繁體中文 (台湾)",
+  "language_option_chinese_hongkong": "繁體中文 (香港)",
   "autostart_card_title": "系统启动",
   "autostart_card_subtitle": "配置应用是否随 Windows 自动启动",
   "enable_autostart_checkbox": "🚀 随 Windows 启动",
@@ -737,5 +739,9 @@
   "faq_a_14": "在“设置”或“关于”页面点击“报告错误”，简述遇到的问题，然后选择“打开 GitHub Issues”或“仅保存 .zip”。\n\nTimeFence 会将诊断日志、崩溃报告和基础 Windows 系统信息打包为一个 .zip 压缩包（不包含密码、规则或浏览记录），方便您在项目的 GitHub 页面提交错误报告 Issue 时直接附加：https://github.com/kuronekozero/TimeFence/issues",
   "about_github_label": "GitHub 仓库",
   "bug_report_github_btn": "打开 GitHub Issues",
-  "bug_report_github_opened_msg": "已打开 GitHub Issue 页面！请核对预填信息，并从文件资源管理器附上选中的文件（{file}）。"
+  "bug_report_github_opened_msg": "已打开 GitHub Issue 页面！请核对预填信息，并从文件资源管理器附上选中的文件（{file}）。",
+  "about_contributors_heading": "贡献者",
+  "about_contributors_intro": "特别感谢协助翻译与改进 TimeFence 的贡献者：",
+  "about_contributor_olekxiiy_role": "协助将 TimeFence 翻译为日语、中文（简体与香港）以及台湾繁体中文。",
+  "about_contributor_translation_badge": "翻译"
 }
