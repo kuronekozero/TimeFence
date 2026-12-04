@@ -742,6 +742,6 @@
   "bug_report_github_opened_msg": "GitHub の Issue ページを開きました！入力内容を確認し、エクスプローラーで選択中のファイル（{file}）を添付してください。",
   "about_contributors_heading": "協力者・翻訳者",
   "about_contributors_intro": "TimeFence の翻訳や改善にご協力いただいた皆さまに心より感謝いたします：",
-  "about_contributor_olekxiiy_role": "日本語、中国語（簡体字・香港）、台湾語（繁体字中国語）への翻訳にご協力いただきました。",
+  "about_contributor_olekxiiy_role": "日本語、簡体字中国語、繁體中文（台灣）、繁體中文（香港）への翻訳にご協力いただきました。",
   "about_contributor_translation_badge": "翻訳"
 }

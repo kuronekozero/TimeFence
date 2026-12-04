@@ -44,7 +44,7 @@ public sealed partial class AboutViewModel : ObservableObject
     [ObservableProperty] private string _openSourceNoticesText = "TimeFence is open-source software distributed under the MIT License. Built on Windows (.NET 8 & WinUI 3) using third-party runtime components provided under their respective authors' terms.";
     [ObservableProperty] private string _contributorsEyebrowText = "CONTRIBUTORS";
     [ObservableProperty] private string _contributorsIntroText = "Special thanks to the contributors who helped translate and improve TimeFence:";
-    [ObservableProperty] private string _contributorOlekxiiyRoleText = "Helped translate TimeFence into Japanese, Chinese (Simplified & Hong Kong), and Taiwanese (Traditional Chinese).";
+    [ObservableProperty] private string _contributorOlekxiiyRoleText = "Helped translate TimeFence into Japanese, Simplified Chinese, 繁體中文（台灣）, and 繁體中文（香港）.";
     [ObservableProperty] private string _contributorTranslationBadgeText = "Translation";
 
     public string ContributorOlekxiiyNameText => "Olekxiiy";
@@ -109,7 +109,7 @@ public sealed partial class AboutViewModel : ObservableObject
         OpenSourceNoticesText = _localization.GetClean("about_oss_notices", "TimeFence is open-source software distributed under the MIT License. Built on Windows (.NET 8 & WinUI 3) using third-party runtime components provided under their respective authors' terms.");
         ContributorsEyebrowText = _localization.GetClean("about_contributors_heading", "CONTRIBUTORS");
         ContributorsIntroText = _localization.GetClean("about_contributors_intro", "Special thanks to the contributors who helped translate and improve TimeFence:");
-        ContributorOlekxiiyRoleText = _localization.GetClean("about_contributor_olekxiiy_role", "Helped translate TimeFence into Japanese, Chinese (Simplified & Hong Kong), and Taiwanese (Traditional Chinese).");
+        ContributorOlekxiiyRoleText = _localization.GetClean("about_contributor_olekxiiy_role", "Helped translate TimeFence into Japanese, Simplified Chinese, 繁體中文（台灣）, and 繁體中文（香港）.");
         ContributorTranslationBadgeText = _localization.GetClean("about_contributor_translation_badge", "Translation");
 
         Features.Clear();

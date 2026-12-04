@@ -180,7 +180,7 @@ public sealed class DomainServicesTests
         try
         {
             Directory.CreateDirectory(tempDir);
-            File.WriteAllText(Path.Combine(tempDir, "en.json"), """{"language_option_japanese": "日本語 (Japanese)", "language_option_chinese": "简体中文 (Simplified Chinese)", "language_option_chinese_traditional": "繁體中文 (Traditional Chinese, Taiwan)", "language_option_chinese_hongkong": "繁體中文 (Traditional Chinese, Hong Kong)", "about_contributors_heading": "CONTRIBUTORS"}""");
+            File.WriteAllText(Path.Combine(tempDir, "en.json"), """{"language_option_japanese": "日本語 (Japanese)", "language_option_chinese": "简体中文 (Simplified Chinese)", "language_option_chinese_traditional": "繁體中文（台灣）", "language_option_chinese_hongkong": "繁體中文（香港）", "about_contributors_heading": "CONTRIBUTORS"}""");
             File.WriteAllText(Path.Combine(tempDir, "jp.json"), """{"language_option_japanese": "日本語", "language_option_chinese": "简体中文（簡体中国語・中国大陸）", "language_option_chinese_traditional": "繁體中文（繁体中国語・台湾）", "language_option_chinese_hongkong": "繁體中文（繁体中国語・香港）", "about_contributors_heading": "協力者・翻訳者"}""");
             File.WriteAllText(Path.Combine(tempDir, "zh-CN.json"), """{"language_option_japanese": "日本語（日语）", "language_option_chinese": "简体中文（中国大陆）", "language_option_chinese_traditional": "繁體中文（繁体中文・台湾）", "language_option_chinese_hongkong": "繁體中文（繁体中文・香港）", "about_contributors_heading": "贡献者"}""");
             File.WriteAllText(Path.Combine(tempDir, "zh-TW.json"), """{"language_option_japanese": "日本語（日文）", "language_option_chinese": "简体中文（簡體中文・中國大陸）", "language_option_chinese_traditional": "繁體中文（台灣）", "language_option_chinese_hongkong": "繁體中文（香港）", "about_contributors_heading": "貢獻者"}""");
@@ -194,6 +194,8 @@ public sealed class DomainServicesTests
             Assert.Equal("en", LocalizationService.NormalizeLanguageCode("unknown"));
 
             var loc = new LocalizationService(tempDir);
+            Assert.Equal("繁體中文（台灣）", loc.GetLocalizedLanguageDisplayNames()[8]);
+            Assert.Equal("繁體中文（香港）", loc.GetLocalizedLanguageDisplayNames()[9]);
 
             loc.SetLanguage("ch");
             Assert.Equal("zh-CN", loc.CurrentLanguage);
