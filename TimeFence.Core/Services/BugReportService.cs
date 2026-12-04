@@ -125,7 +125,7 @@ public sealed class BugReportService
             writer.Write(summaryText);
         }
 
-        var versionLabel = string.IsNullOrWhiteSpace(request.AppVersion) ? "1.0.0" : request.AppVersion.Trim();
+        var versionLabel = string.IsNullOrWhiteSpace(request.AppVersion) ? "1.0.1" : request.AppVersion.Trim().TrimStart('v', 'V');
         var editionLabel = string.IsNullOrWhiteSpace(request.Edition) ? "Windows" : request.Edition.Trim();
 
         var issueTitle = $"[Bug Report] v{versionLabel} ({editionLabel})";
@@ -225,7 +225,8 @@ public sealed class BugReportService
         sb.AppendLine("=== TIMEFENCE BUG REPORT ===");
         sb.AppendLine($"Created (Local): {nowLocal:yyyy-MM-dd HH:mm:ss zzz}");
         sb.AppendLine($"Created (UTC):   {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss}Z");
-        sb.AppendLine($"App Version:     {request.AppVersion}");
+        var versionLabel = string.IsNullOrWhiteSpace(request.AppVersion) ? "1.0.1" : request.AppVersion.Trim().TrimStart('v', 'V');
+        sb.AppendLine($"App Version:     v{versionLabel}");
         sb.AppendLine($"Edition:         {request.Edition}");
         sb.AppendLine($"UI Language:     {request.LanguageCode}");
         sb.AppendLine($"OS:              {RuntimeInformation.OSDescription} ({Environment.OSVersion})");

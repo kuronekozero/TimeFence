@@ -66,14 +66,20 @@ public sealed partial class AboutViewModel : ObservableObject
     {
         var asm = Assembly.GetExecutingAssembly();
         var infoVer = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        string raw;
         if (!string.IsNullOrWhiteSpace(infoVer))
         {
             var plusIdx = infoVer.IndexOf('+');
-            return plusIdx > 0 ? infoVer[..plusIdx] : infoVer;
+            raw = (plusIdx > 0 ? infoVer[..plusIdx] : infoVer).Trim();
+        }
+        else
+        {
+            var v = asm.GetName().Version;
+            raw = v is not null ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "1.0.1";
         }
 
-        var v = asm.GetName().Version;
-        return v is not null ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "1.0.0";
+        raw = raw.TrimStart('v', 'V');
+        return $"v{raw}";
     }
 
     public void RefreshLocalizedLabels()

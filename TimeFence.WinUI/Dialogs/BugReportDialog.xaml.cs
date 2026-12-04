@@ -228,7 +228,7 @@ public sealed partial class BugReportDialog : ContentDialog
         }
 
         var v = asm.GetName().Version;
-        return v is not null ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "1.0.0";
+        return v is not null ? $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "1.0.1";
     }
 
     private static bool TryLaunchShellUri(string uri)

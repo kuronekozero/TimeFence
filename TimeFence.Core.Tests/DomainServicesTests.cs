@@ -860,7 +860,7 @@ public sealed class DomainServicesTests
                     new BugReportRequest(
                         "Clicked statistics tab and saw an issue.",
                         IncludeLogs: true,
-                        AppVersion: "1.0.0",
+                        AppVersion: "1.0.1",
                         Edition: "Windows Standalone",
                         LanguageCode: "en"),
                     customLogDirectory: logsDir,
@@ -869,6 +869,7 @@ public sealed class DomainServicesTests
                 Assert.True(File.Exists(withLogs.ZipFilePath));
                 Assert.Equal(2, withLogs.IncludedLogFiles);
                 Assert.StartsWith("https://github.com/kuronekozero/TimeFence/issues/new?", withLogs.GitHubNewIssueUri, StringComparison.Ordinal);
+                Assert.Contains("v1.0.1", withLogs.IssueTitle, StringComparison.Ordinal);
                 Assert.Contains("Clicked statistics tab", withLogs.IssueBody, StringComparison.Ordinal);
                 Assert.DoesNotContain("gmail", withLogs.IssueBody, StringComparison.OrdinalIgnoreCase);
 
@@ -880,13 +881,14 @@ public sealed class DomainServicesTests
 
                 using var summaryReader = new StreamReader(archive.GetEntry("report_summary.txt")!.Open());
                 var summaryText = summaryReader.ReadToEnd();
+                Assert.Contains("App Version:     v1.0.1", summaryText, StringComparison.Ordinal);
                 Assert.Contains("Clicked statistics tab and saw an issue.", summaryText);
                 Assert.Contains("Windows Standalone", summaryText);
             }
 
             // When IncludeLogs is false, no log entries should be packed
             var noLogs = svc.CreateBugReportBundle(
-                new BugReportRequest("UI typo report", IncludeLogs: false, "1.0.0", "Windows Standalone", "en"),
+                new BugReportRequest("UI typo report", IncludeLogs: false, "1.0.1", "Windows Standalone", "en"),
                 customLogDirectory: logsDir,
                 customOutputDirectory: outDir);
             Assert.Equal(0, noLogs.IncludedLogFiles);
