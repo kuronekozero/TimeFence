@@ -26,7 +26,7 @@ A native, privacy-first **Windows 10 & 11** application and website time-managem
 
 <br />
 
-<img src="screenshots/dashboard.png" alt="TimeFence Dashboard — Application Groups, Active Limits & Schedules" width="100%" />
+<img src="screenshots/dashboard.webp" alt="TimeFence Dashboard — Application Groups, Active Limits & Schedules" width="100%" />
 
 </div>
 
@@ -68,7 +68,7 @@ Most screen-time tools either lock your data behind subscriptions and cloud acco
 Get clear visibility into how your day is spent across **Day**, **Week**, and **Month**.
 
 <div align="center">
-  <img src="screenshots/statistics.png" alt="TimeFence Statistics — Hourly Breakdown, Category Share & Website Analytics" width="100%" />
+  <img src="screenshots/statistics.webp" alt="TimeFence Statistics — Hourly Breakdown, Category Share & Website Analytics" width="100%" />
 </div>
 
 - **24-Hour Stacked Activity Chart** — Inspect hour-by-hour usage broken down across all of your websites and applications.
@@ -82,7 +82,7 @@ Get clear visibility into how your day is spent across **Day**, **Week**, and **
 Design distraction-free work blocks, evening gaming budgets, or late-night wind-down routines on an interactive weekly timetable.
 
 <div align="center">
-  <img src="screenshots/scheduler.png" alt="TimeFence Weekly Scheduler — Color-Coded Full Blocks & Timed Budgets" width="100%" />
+  <img src="screenshots/scheduler.webp" alt="TimeFence Weekly Scheduler — Color-Coded Full Blocks & Timed Budgets" width="100%" />
 </div>
 
 - **Dual Rule Modes**:
@@ -97,7 +97,7 @@ Design distraction-free work blocks, evening gaming budgets, or late-night wind-
 Fine-tune enforcement strictness, warning behavior, and portability from a clean single-page control panel.
 
 <div align="center">
-  <img src="screenshots/settings.png" alt="TimeFence Settings — Watchdog, AFK Detection, Warnings & Portable Backups" width="100%" />
+  <img src="screenshots/settings.webp" alt="TimeFence Settings — Watchdog, AFK Detection, Warnings & Portable Backups" width="100%" />
 </div>
 
 - **Hardened Enforcement** — Enable **Watchdog protection**, **Password protection**, **Blocking delay** cooldowns, and **Start with Windows** + system tray mode.
