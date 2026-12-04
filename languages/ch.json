@@ -134,8 +134,8 @@
   "language_option_portuguese": "Português (葡萄牙文)",
   "language_option_japanese": "日本語 (日文)",
   "language_option_chinese": "简体中文 (中国大陆)",
-  "language_option_chinese_traditional": "繁體中文（台灣）",
-  "language_option_chinese_hongkong": "繁體中文（香港）",
+  "language_option_chinese_traditional": "繁體中文（繁体中文・台湾）",
+  "language_option_chinese_hongkong": "繁體中文（繁体中文・香港）",
   "autostart_card_title": "系统启动",
   "autostart_card_subtitle": "配置应用是否随 Windows 自动启动",
   "enable_autostart_checkbox": "🚀 随 Windows 启动",
@@ -742,6 +742,6 @@
   "bug_report_github_opened_msg": "已打开 GitHub Issue 页面！请核对预填信息，并从文件资源管理器附上选中的文件（{file}）。",
   "about_contributors_heading": "贡献者",
   "about_contributors_intro": "特别感谢协助翻译与改进 TimeFence 的贡献者：",
-  "about_contributor_olekxiiy_role": "协助将 TimeFence 翻译为日语、简体中文、繁體中文（台灣）以及 繁體中文（香港）。",
+  "about_contributor_olekxiiy_role": "协助将 TimeFence 翻译为日语、简体中文以及繁体中文（台湾与香港）。",
   "about_contributor_translation_badge": "翻译"
 }

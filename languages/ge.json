@@ -136,8 +136,8 @@
   "language_option_portuguese": "Português (Portugiesisch)",
   "language_option_japanese": "日本語 (Japanisch)",
   "language_option_chinese": "简体中文 (Chinesisch vereinfacht)",
-  "language_option_chinese_traditional": "繁體中文（台灣）",
-  "language_option_chinese_hongkong": "繁體中文（香港）",
+  "language_option_chinese_traditional": "繁體中文（台灣） (Chinesisch traditionell, Taiwan)",
+  "language_option_chinese_hongkong": "繁體中文（香港） (Chinesisch traditionell, Hongkong)",
   "autostart_card_title": "Automatischer Start",
   "autostart_card_subtitle": "Legen Sie fest, ob die Anwendung zusammen mit Windows gestartet wird",
   "enable_autostart_checkbox": "🚀 Mit Windows starten",
@@ -742,6 +742,6 @@
   "bug_report_github_opened_msg": "GitHub-Issue-Seite geöffnet! Prüfe die vorausgefüllten Angaben und hänge die markierte Datei ({file}) aus dem Explorer an.",
   "about_contributors_heading": "MITWIRKENDE",
   "about_contributors_intro": "Besonderer Dank gilt den Mitwirkenden, die geholfen haben, TimeFence zu übersetzen und zu verbessern:",
-  "about_contributor_olekxiiy_role": "Hat geholfen, TimeFence ins Japanische, vereinfachte Chinesische sowie in 繁體中文（台灣） und 繁體中文（香港） zu übersetzen.",
+  "about_contributor_olekxiiy_role": "Hat geholfen, TimeFence ins Japanische, vereinfachte Chinesische und traditionelle Chinesische (Taiwan & Hongkong) zu übersetzen.",
   "about_contributor_translation_badge": "Übersetzung"
 }

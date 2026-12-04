@@ -16,8 +16,8 @@ public sealed class LocalizationService
         new LanguageOption("pt", "Português (Portuguese)", "language_option_portuguese"),
         new LanguageOption("jp", "日本語 (Japanese)", "language_option_japanese"),
         new LanguageOption("zh-CN", "简体中文 (Simplified Chinese)", "language_option_chinese"),
-        new LanguageOption("zh-TW", "繁體中文（台灣）", "language_option_chinese_traditional"),
-        new LanguageOption("zh-HK", "繁體中文（香港）", "language_option_chinese_hongkong")
+        new LanguageOption("zh-TW", "繁體中文（台灣） (Traditional Chinese, Taiwan)", "language_option_chinese_traditional"),
+        new LanguageOption("zh-HK", "繁體中文（香港） (Traditional Chinese, Hong Kong)", "language_option_chinese_hongkong")
     };
 
     private Dictionary<string, string> _fallbackStrings = new(StringComparer.OrdinalIgnoreCase);

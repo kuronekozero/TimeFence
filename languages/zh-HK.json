@@ -742,6 +742,6 @@
   "bug_report_github_opened_msg": "已開啟 GitHub Issue 頁面！請確認預先填入的內容，並附加檔案總管中已選取的檔案（{file}）。",
   "about_contributors_heading": "貢獻者",
   "about_contributors_intro": "特別感謝協助翻譯與改進 TimeFence 的貢獻者：",
-  "about_contributor_olekxiiy_role": "協助將 TimeFence 翻譯為日語、簡體中文、繁體中文（台灣）與 繁體中文（香港）。",
+  "about_contributor_olekxiiy_role": "協助將 TimeFence 翻譯為日語、簡體中文以及繁體中文（台灣與香港）。",
   "about_contributor_translation_badge": "翻譯"
 }

@@ -233,7 +233,7 @@
                             ItemsSource="{x:Bind ViewModel.LanguageDisplayNames, Mode=OneWay}"
                             SelectedIndex="{x:Bind ViewModel.SelectedLanguageIndex, Mode=TwoWay}"
                             MinWidth="210"
-                            MaxWidth="280"
+                            MaxWidth="300"
                             Background="{ThemeResource SurfaceSubtleBrush}"
                             BorderBrush="{ThemeResource BorderHairlineBrush}"
                             CornerRadius="6"
